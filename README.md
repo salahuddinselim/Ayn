@@ -1,96 +1,134 @@
-# Ayn — العين
+<p align="center">
+  <img src="assets/brand/ayn-lockup.svg" alt="Ayn — العين — by SabrWare" width="620">
+</p>
 
-**Ayn** ("the eye" in Arabic) is a free, open-source Windows companion by **SabrWare**.
-It places a small animated notch at the top of your screen with eyes, widgets and modules.
-Everything stays on your PC — no account, no subscription, no license key, no purchase.
+<p align="center">
+  <strong>Ayn (العين) — the monochrome notch for Windows</strong><br>
+  Free and open source by <strong>SabrWare</strong>. No account, no subscription, no mandatory telemetry.
+</p>
 
-## Download
+---
 
-**One-click installer (Windows x64):** [Download Ayn-Setup.msi](https://github.com/salahuddinselim/Ayn/raw/main/Installer/Ayn-Setup.msi)
+## Overview
 
-Double-click the downloaded `Ayn-Setup.msi` and follow the installer. A Start Menu entry and
-an optional desktop shortcut are created. No administrator rights are required.
+**Ayn** ("the eye" in Arabic) is a Windows 10/11 companion that lives in the screen notch:
+an animated monochrome companion, live status pills, a dock of local productivity tools,
+health and routine reminders, and an optional **100% CPU-only** local AI agent.
 
-- Source and releases: <https://github.com/salahuddinselim/Ayn>
-- Latest release page: <https://github.com/salahuddinselim/Ayn/releases/latest>
+Everything runs on your PC. There is no cloud account, no licence purchase, and no GPU
+requirement. The default palette is pure black (`#000000`) with white (`#FFFFFF`) accents
+and `#A3A3A3` secondary text; the Glass theme is a neutral greyscale material.
 
-## Credit and acknowledgements
+## Feature matrix
+
+| Area | What is included |
+|---|---|
+| **Notch UI** | Always-on-top capsule with resting pill and spring-eased expanded view, top status bar, context card, and a 14-slot icon dock. Live opacity/blur controls in **Appearance → Glass Studio**; Geist typography and Fluent System Icons. |
+| **Animated companion** | Cursor-tracking eyes (`EyesView`, `CompositionTarget.Rendering`, smoothed gaze), blink/glance scheduler, a pose-based pet (`PetView` + `Ayn.Pet.eye-areas.json`) with idle, wave, sleepy, charging and music states. |
+| **Routine & Salat watchdog** | `RoutineWatchdogService` (pure state machine) + `RoutineWatchdogHost` (5 s sampler): YouTube session escalation (30/45/60 min, 15 min repeats, 5 min away reset), 60–90 min sitting goal with 10 min stand-up break and one snooze, 50 min water nudge with fasting mode, Dhaka preset (Karachi + Hanafi Asr), 10 min Azan heads-up, prayer-relative Lunch/Asr+20 Gym/Isha+15 Dinner, and a priority dispatcher that protects sticky Salat/StandUp cards. |
+| **CPU-only AI agent** | `Ayn.Agent`: OllamaSharp client (default `qwen3.5:4b`, alternatives `gemma4:e2b`, `qwen2.5-coder:3b`), streaming agent loop with tool calling, Plan Mode/goal tracking, `/plan /note /todo /ask /status /voice` parsing, SQLite **FTS5** session memory with 12-turn compaction, and a lazily loaded **KokoroSharp.CPU** 82M voice with a `System.Speech` fallback on battery power. Masked clipboard text is never injected into prompts or the FTS index. |
+| **Productivity suite** | Home widgets, screen time, clipboard (DPAPI-protected history), notes, file shelf, Wi-Fi QR sharing, Drop, timer/hydration, to-do, calendar, weather, clock, breaks & meals, file/document conversion, and local AI coding usage statistics. |
+
+> **Implementation note:** the Windows UI is built imperatively in C# — this repository
+> contains no `.xaml` files. The character is the `EyesView`/`PetView` renderer pair, and
+> the slash-command parser lives in `Ayn.Agent`. The notch input surface for invoking slash
+> commands directly from the pill is not yet wired; commands can currently be driven through
+> `AynAgentHost` from application code.
+
+## Requirements
+
+- Windows 10 1809+ or Windows 11 (x64)
+- .NET 8 SDK (verified with 8.0.428)
+- CPU only. No GPU, CUDA or DirectML runtime is required.
+- Optional for AI: [Ollama](https://ollama.com) listening on `http://localhost:11434`.
+  Force CPU execution with `OLLAMA_NUM_GPU=0` and pull a small model:
+  ```powershell
+  ollama pull qwen2.5-coder:3b
+  ```
+  Kokoro voice model (~320 MB) downloads on first use; until then the library holds only an
+  uninitialised `Lazy`, so idle overhead stays minimal.
+
+## Build and test
+
+```powershell
+dotnet build Ayn.sln -c Release
+dotnet test  Ayn.sln -c Release
+```
+
+The solution contains five projects:
+
+| Project | Purpose |
+|---|---|
+| `src/Ayn` | The WPF application (imperative UI, services, tools). |
+| `src/Ayn.Routine` | Pure, UI-free routine watchdog state machine. |
+| `src/Ayn.Agent` | CPU-only agent loop, tool registry, FTS5 memory, Kokoro voice, sandbox validator. |
+| `tests/Ayn.Routine.Tests` | 9 xUnit tests for YouTube/sitting/water/Salat/schedule/priority logic. |
+| `tests/Ayn.Agent.Tests` | 15 xUnit tests for tool calling, slash parsing, privacy masking, compaction and command injection. |
+
+### Built-in E2E QA
+
+QA verbs refuse to run against the real user profile. Point `AYN_DATA_DIR` at a throwaway folder:
+
+```powershell
+$env:AYN_DATA_DIR = Join-Path $env:TEMP 'AynQaProfile'
+$exe = '.\src\Ayn\bin\Release\net8.0-windows10.0.19041.0\Ayn.exe'
+
+& $exe theme-contrast-qa     # WCAG text/icon contrast across all themes
+& $exe theme-qa              # screenshots + listener/heap regression checks
+& $exe defaults-qa           # fresh-profile defaults
+& $exe run-notch-qa          # 14 live-notch scenarios
+& $exe run-message-qa        # mouse + touch message banner flows
+& $exe tab-switch-qa 20      # real-click tab switching and leak checks
+& $exe edge-qa               # requires a live Windows compositor backend
+```
+
+`edge-qa` and the dock-pill pixel assertion in `tab-switch-qa` depend on a composited
+interactive desktop; in headless/remote sessions they fall back to the WPF edge-light
+surface and report failures that do not occur on a normal desktop.
+
+## Architecture
+
+```
+Program.cs ── ThemeTokens / ToolRegistry / window bootstrap
+   ├── CapsuleWindow (notch UI, dock, pills, edge light, approval gate)
+   ├── AynExtrasService ── Salat, breaks, meals, city lookup
+   ├── RoutineWatchdogHost ── 5 s sampler ──> Ayn.Routine (pure state machine)
+   │        └── AynNudgeService ── priority dispatcher ──> notch cards
+   └── AynAgentHost ──> Ayn.Agent
+            ├── OllamaLlm (CPU-only local model)
+            ├── AynToolRegistry (todo / notes / clipboard / routine / system / gated sandbox)
+            ├── AynSessionStore (SQLite FTS5, masked content only)
+            └── KokoroCpuVoice ── System.Speech fallback
+```
+
+User data lives in `%LOCALAPPDATA%\Ayn\`. Agent sessions are under `agent\sessions.db`,
+routine state is in memory, and clipboard history is DPAPI-protected at rest.
+
+## Security and privacy
+
+- Clipboard text is masked before it can enter LLM context or the SQLite FTS index;
+  `clipboard_search` returns metadata only.
+- `powershell_sandbox` uses a strict read-only allow-list and requires an explicit notch
+  approval click. All helper processes run with `UseShellExecute=false`, bounded output,
+  and a timeout.
+- Drop helper paths are confined to the configured save folder, with `..`, alternate data
+  streams and reparse points rejected.
+- The Wi-Fi QR share server binds only to a private LAN address with a random one-time token,
+  exact-path and `Host` header validation, and a five-minute lifetime.
+- Credentials use Windows Credential Manager plus a DPAPI-protected mirror; secrets,
+  `.bak`, crash dumps and build artifacts are excluded by `.gitignore`.
+
+## Credits
 
 Ayn's interface and original module set were reconstructed from the shipped Windows app
 **Vayli** by **Modi Studio** (Microsoft Store, version 1.1.62.0) using static reverse
-engineering. Full credit for the original design, eye renderer, edge-light effects,
-notch behaviour and module architecture goes to **Modi Studio**. Ayn is a separate,
-independent, free and open-source rebuild by SabrWare, with the original commercial
-licensing, activation and payment flows removed and new personal features added.
+engineering. Full credit for the original design, eye renderer, edge-light effects, notch
+behaviour and module architecture goes to Modi Studio. Ayn is a separate, independent, free
+and open-source rebuild by SabrWare, with the original commercial licensing, activation and
+payment flows removed and new personal features added.
 
-Thanks also to the open-source projects used by Ayn: WiX Toolset (installer), QRCoder
-(QR codes), Microsoft.Data.Sqlite (local OpenCode usage), LibreOffice (optional document
-conversion) and the .NET/WPF platform.
+Open-source components: .NET/WPF, WiX Toolset, QRCoder, Microsoft.Data.Sqlite,
+SQLitePCLRaw, OllamaSharp, KokoroSharp.CPU, ONNX Runtime, Geist (OFL), Fluent System Icons
+and Fluent Emoji (MIT), and LibreOffice for optional document conversion.
 
-## Features
-
-- **The notch** — an always-on-top pill with two animated eyes that follow the cursor.
-- **Home** — screen time, CPU/RAM/disk, weather, focus timer, clipboard, notes and live
-  internet speed.
-- **Breaks & Meals** — a nudge after configurable computer time, plus lunch and dinner reminders.
-- **Salat times** — calculated from your city or IP-detected area.
-- **QR & Wi-Fi Share** — make a QR for any text, generate a Wi-Fi QR from saved networks,
-  and serve it on your LAN so other devices can scan it.
-- **To-Do List** — add, complete and remove tasks; stored locally.
-- **File Converter** — images/PDF to JPG, PNG, PDF, ICO, BMP, GIF and TIFF.
-- **Doc Converter** — documents to PDF, DOCX, XLSX, PPTX, RTF, TXT, HTML, ODT and CSV
-  (uses LibreOffice if installed).
-- **AI token usage** — totals from local Claude Code, Codex and OpenCode sessions.
-- **Appearances** — Pure Black, Ember Dark, Vivid, Silver and **Glass** (warm frosted
-  glass with translucent cards and a Mica backdrop on Windows 11). Dark themes stay
-  available; Glass is just another choice.
-- **Glass Studio** — in Appearance, a live hero preview with sliders for outer-frame
-  opacity, action-card opacity, blur intensity and border visibility.
-
-- **Ayn Liquid Glass skill** — installed for OpenCode and Claude at `~/.config/opencode/skills/ayn-liquid-glass` and `~/.claude/skills/ayn-liquid-glass`, covering the material recipe, theme tokens, opacity controls and performance guardrails.
-
-## Design and performance
-
-All five appearances (Pure Black, Ember Dark, Vivid, Silver and Glass) now share a liquid-glass material: translucent functional surfaces, hairline specular edges, nested bezel cards and a soft elevated shadow. The notch, settings cards, dialogs and Glass Studio follow the selected theme. Window transparency sliders let any appearance become see-through.
-
-Performance work: the eye renderer now uses one background presentation tick instead of overlapping render-priority loops, the Glass Studio caches its effects and brushes, prayer times are cached per day/location, high-frequency notch and screen-time polling were reduced, and DropTool reuses its progress pens.
-
-## Where things are
-
-Open **Settings** from the notch gear icon. Your features have their own sidebar pages:
-**Breaks & Meals**, **Salat Times**, **To-Do List**, **Wi-Fi QR**, plus the standard
-**Notch** and **Appearance** pages. Choose the Glass look in **Appearance → Theme**.
-
-To share Wi-Fi: Settings → **Wi-Fi QR** → **Open in notch** → choose your network →
-**Make Wi-Fi QR** → optionally **Share on LAN** (`http://<your-pc>:8787`).
-
-## Build from source
-
-Requirements: Windows 10 1809 or newer, .NET 8 SDK, x64.
-
-```powershell
-git clone https://github.com/salahuddinselim/Ayn.git
-cd Ayn
-dotnet build src\Ayn\Ayn.csproj -c Release
-dotnet run --project src\Ayn\Ayn.csproj
-```
-
-Build the installer:
-
-```powershell
-dotnet tool install -g wix --version 5.0.2
-dotnet publish src\Ayn\Ayn.csproj -c Release -r win-x64 --self-contained true -o AynSetup\app
-powershell -File Installer\generate-files.ps1
-wix build Installer\Product.wxs Installer\Files.wxs -o Installer\Ayn-Setup.msi
-```
-
-## Privacy and data
-
-Settings and data live in `%LOCALAPPDATA%\Ayn`. Nothing is uploaded. Network requests are
-limited to optional city/IP lookup for prayer times and the LAN share you explicitly start.
-
-## License
-
-MIT — see [LICENSE](LICENSE). Free for personal and commercial use, modification and redistribution.
-
-Made by SabrWare. Ayn / العين.
+Source and releases: <https://github.com/salahuddinselim/Ayn>

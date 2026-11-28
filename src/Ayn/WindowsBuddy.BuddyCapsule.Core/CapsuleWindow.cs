@@ -1354,6 +1354,22 @@ public class CapsuleWindow : Window, INotchSurface
 
 	internal NotchEdgeLight EdgeLightForQa => _edgeLight;
 
+	/// <summary>Pulse the edge light for a routine watchdog alert (YouTube / stand-up).</summary>
+	internal void TriggerWatchdogEdgeLight()
+	{
+		try { _edgeLight?.Trigger(); } catch { }
+	}
+
+	/// <summary>Explicit notch approval gate for the sandboxed PowerShell tool.</summary>
+	internal bool AskSandboxApproval(string command)
+	{
+		if (Dispatcher.CheckAccess())
+			return SUI.Confirm(this, "Allow sandboxed command?", command, "Allow", true);
+		var approved = false;
+		Dispatcher.Invoke(() => approved = SUI.Confirm(this, "Allow sandboxed command?", command, "Allow", true));
+		return approved;
+	}
+
 	internal TimeSpan BeatUiTime => TimeSpan.FromSeconds((double)_beatUiTicks / (double)Stopwatch.Frequency);
 
 	internal long BeatUiFrames => _beatUiFrames;

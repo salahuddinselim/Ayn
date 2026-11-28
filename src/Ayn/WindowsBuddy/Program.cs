@@ -492,6 +492,8 @@ public class Program
 					}
 					UiHangWatchdog.Start(app.Dispatcher, Thread.CurrentThread);
 					WindowsBuddy.Extras.AynExtrasService.Instance.Start();
+					WindowsBuddy.Extras.RoutineWatchdogHost.Start();
+					WindowsBuddy.Extras.AynAgentHost.Start();
 					CapsuleWindow win = new CapsuleWindow();
 					win.ContentRendered += delegate
 					{
@@ -936,6 +938,9 @@ public class Program
 		};
 		app.Exit += delegate
 		{
+			WindowsBuddy.Extras.RoutineWatchdogHost.Instance?.Dispose();
+			WindowsBuddy.Extras.AynAgentHost.Instance?.Dispose();
+			WindowsBuddy.Extras.AynSafeShutdown.Run();
 			CrashDiagnostics.EndSession();
 		};
 		app.DispatcherUnhandledException += delegate(object sender, DispatcherUnhandledExceptionEventArgs e)

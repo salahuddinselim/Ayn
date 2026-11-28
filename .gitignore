@@ -8,3 +8,20 @@ AynSetup/*.zip
 reference/
 Ayn-Setup.zip
 *.tmp
+AynJit/
+
+# Local user data and backups
+AppData/
+*.bak
+*.dmp
+e2e_results.log
+
+# Secrets and credentials — never commit
+.env
+.env.*
+*.key
+*.pfx
+*.p12
+*.snk
+secrets.json
+*.secret

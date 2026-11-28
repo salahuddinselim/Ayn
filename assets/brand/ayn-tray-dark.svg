@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ayn tray icon for dark taskbars">
+  <title>Ayn tray — light mark for dark taskbar</title>
+  <path fill="#FFFFFF" d="M128 18C190 18 231 47 236 106C241 166 216 224 152 236C95 247 35 224 22 168C9 112 27 48 78 28C94 21 111 18 128 18Z"/>
+  <ellipse cx="92" cy="116" rx="20" ry="38" fill="#000000"/>
+  <ellipse cx="164" cy="116" rx="20" ry="38" fill="#000000"/>
+</svg>

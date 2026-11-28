@@ -366,6 +366,8 @@ public static class TabSwitchQa
 			{
 				text2 = others[(n + 1) % others.Count];
 			}
+			// Some dock layouts do not expose a "message" slot; fall back to a real one.
+			if (!dictionary.ContainsKey(text2)) text2 = others[n % others.Count];
 			Button button = dictionary[text2];
 			System.Windows.Point point2 = button.PointToScreen(new System.Windows.Point(button.ActualWidth / 2.0, button.ActualHeight / 2.0));
 			SetCursorPos((int)point2.X, (int)point2.Y);

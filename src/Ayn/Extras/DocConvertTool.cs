@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.Theme;
+using WindowsBuddy.Extras;
 using Microsoft.Win32;
 
 namespace WindowsBuddy.Tools.Personal;
@@ -111,11 +112,9 @@ public sealed class DocConvertTool : AynPersonalToolBase
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            using var process = Process.Start(psi);
-            if (process != null && !process.WaitForExit(60000))
+            if (!SafeProcessRunner.Run(psi, 60000, out _, out _))
             {
-                try { process.Kill(true); } catch { }
-                _status.Text = "Conversion timed out and was stopped.";
+                _status.Text = "Conversion failed or timed out. No helper output was trusted.";
                 return;
             }
             var expected = Path.Combine(outDir, Path.GetFileNameWithoutExtension(_source) + "." + target);

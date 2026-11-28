@@ -17,6 +17,7 @@ using Microsoft.Win32;
 using QRCoder;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.Theme;
+using WindowsBuddy.Tools.Drop;
 
 namespace WindowsBuddy.Tools.Personal;
 
@@ -30,6 +31,7 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
     private TcpListener _server;
     private bool _sharing;
     private string _shareToken = "";
+    private string _expectedHost = "";
     private DateTime _shareDeadline;
     private readonly SemaphoreSlim _clientSlots = new(8);
     private readonly object _pngLock = new();
@@ -215,7 +217,11 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         {
             _shareToken = Guid.NewGuid().ToString("N");
             _shareDeadline = DateTime.Now.AddMinutes(5);
-            _server = new TcpListener(IPAddress.Any, 8787);
+            // Bind only to the selected private LAN adapter, never to 0.0.0.0.
+            var lanAddress = LocalAddress();
+            if (lanAddress == null) { _status.Text = "No private LAN address is available."; return; }
+            _expectedHost = lanAddress.ToString() + ":8787";
+            _server = new TcpListener(lanAddress, 8787);
             _server.Start();
             _sharing = true;
             _shareTimer.Start();
@@ -266,7 +272,13 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
                 if (parts.Length < 2 || !parts[0].Equals("GET", StringComparison.OrdinalIgnoreCase)) return;
                 var path = parts[1];
                 var token = _shareToken;
-                if (string.IsNullOrEmpty(token) || !path.StartsWith("/" + token, StringComparison.Ordinal)) return;
+                if (string.IsNullOrEmpty(token)) return;
+                // Exact paths only; StartsWith would accept unrelated resources.
+                if (!path.Equals("/" + token, StringComparison.Ordinal) &&
+                    !path.Equals("/" + token + "/qr.png", StringComparison.OrdinalIgnoreCase)) return;
+                // Reject DNS rebinding / proxy confusion via Host header validation.
+                if (string.IsNullOrEmpty(_expectedHost) ||
+                    request.IndexOf("Host: " + _expectedHost, StringComparison.OrdinalIgnoreCase) < 0) return;
 
                 byte[] png;
                 lock (_pngLock) png = _qrPng;
@@ -286,16 +298,19 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         catch { }
     }
 
-    private static string LocalIp()
+    private static IPAddress? LocalAddress()
     {
         try
         {
-            var address = Dns.GetHostAddresses(Dns.GetHostName())
-                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a));
-            return address?.ToString() ?? "<this-pc>";
+            return Dns.GetHostAddresses(Dns.GetHostName())
+                .FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork &&
+                                     !IPAddress.IsLoopback(a) &&
+                                     DropNetwork.IsPrivate(a));
         }
-        catch { return "<this-pc>"; }
+        catch { return null; }
     }
+
+    private static string LocalIp() => LocalAddress()?.ToString() ?? "<this-pc>";
 
     public void Dispose()
     {

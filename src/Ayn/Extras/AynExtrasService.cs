@@ -59,7 +59,7 @@ public sealed class AynExtrasService : IDisposable
                     _onBreak = false;
                     _activeBreak = TimeSpan.Zero;
                     _activeWork = TimeSpan.Zero;
-                    CapsuleWindow.ShowToast("Break over", "Welcome back — ready to focus again?");
+                    AynNudgeService.Instance.Show("break-over", "Break over", "Welcome back - ready to focus again?", AynNudgePriority.Break);
                 }
             }
             else
@@ -69,8 +69,9 @@ public sealed class AynExtrasService : IDisposable
                 {
                     _onBreak = true;
                     _activeBreak = TimeSpan.Zero;
-                    CapsuleWindow.ShowToast("Time for a break",
-                        $"You have been at the computer for {Config.WorkMinutes} minutes. Rest for {Config.BreakMinutes} minutes.");
+                    AynNudgeService.Instance.Show("break", "Time for a break",
+                        $"You have been at the computer for {Config.WorkMinutes} minutes. Rest for {Config.BreakMinutes} minutes.",
+                        AynNudgePriority.Break);
                 }
             }
         }
@@ -99,7 +100,7 @@ public sealed class AynExtrasService : IDisposable
         var now = TimeOnly.FromDateTime(DateTime.Now);
         if (now < target || now > target.AddMinutes(20)) return;
         _firedToday.Add(key);
-        CapsuleWindow.ShowToast(title, message);
+        AynNudgeService.Instance.Show(key, title, message, AynNudgePriority.Salat);
     }
 
     public void StartBreak()

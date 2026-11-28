@@ -2125,6 +2125,31 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		return stringBuilder.ToString();
 	}
 
+	/// <summary>Validates a path reported by the external Drop helper before it enters the shelf.</summary>
+	private static bool IsSafeReceivedPath(string path)
+	{
+		try
+		{
+			if (string.IsNullOrWhiteSpace(path) || !System.IO.Path.IsPathRooted(path)) return false;
+			if (path.Contains("..", StringComparison.Ordinal)) return false;
+			var remainder = path.Contains(':') ? path.Substring(path.IndexOf(':') + 1) : path;
+			if (remainder.Contains(':', StringComparison.Ordinal)) return false; // alternate data stream
+			var full = System.IO.Path.GetFullPath(path);
+			var root = System.IO.Path.GetFullPath(SaveFolder).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
+			if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) return false;
+			if (!File.Exists(full)) return false;
+			if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) return false;
+			var directory = new DirectoryInfo(System.IO.Path.GetDirectoryName(full)!);
+			while (directory != null && directory.Exists)
+			{
+				if ((directory.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+				directory = directory.Parent;
+			}
+			return true;
+		}
+		catch { return false; }
+	}
+
 	private void Handle(string json)
 	{
 		try
@@ -2182,6 +2207,8 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				break;
 			case "received":
 				latestReceived = (string)dictionary["path"];
+				// Never trust a helper-supplied path: enforce containment and reparse-point checks.
+				if (!IsSafeReceivedPath(latestReceived)) break;
 				received.Add(latestReceived);
 				incomingPercent = -1;
 				FileShelfService.Instance.AddFiles(new string[1] { latestReceived });

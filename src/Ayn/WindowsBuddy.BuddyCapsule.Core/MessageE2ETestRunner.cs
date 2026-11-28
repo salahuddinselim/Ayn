@@ -15,6 +15,7 @@ using WindowsBuddy.BuddyCapsule.Activity;
 using WindowsBuddy.BuddyCapsule.Behavior;
 using WindowsBuddy.BuddyCapsule.State;
 using WindowsBuddy.Services;
+using WindowsBuddy.Tools;
 using WindowsBuddy.Tools.Message;
 
 namespace WindowsBuddy.BuddyCapsule.Core;
@@ -293,6 +294,9 @@ public static class MessageE2ETestRunner
 
 	private static MessageBannerTool OpenTab(CapsuleWindow win)
 	{
+		// A fresh sandbox profile may not have the message tool in the dock.
+		ToolRegistry.Instance.SetToolEnabled("message", true);
+		ToolRegistry.Instance.TryAddToDock("message");
 		ToolRouter.Instance.RouteTo("message");
 		win.RequestExpand("message-e2e");
 		DoEvents(1400);
