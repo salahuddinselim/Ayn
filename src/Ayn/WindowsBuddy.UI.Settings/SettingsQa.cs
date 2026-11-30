@@ -193,10 +193,10 @@ public static class SettingsQa
 				instance2.OpenOn = "click";
 				check(instance2.OpensOnClick, "opens-on click");
 				instance2.OpenOn = "hover";
-				check(PageInfo.All.Length == 8, "sidebar has 8 pages");
+				check(PageInfo.All.Length == 12, "sidebar has 12 pages");
 				current.Navigate("updates");
 				Pump();
-				check(current.CurrentPage == "license", "old 'updates' page opens License & Updates");
+				check(current.CurrentPage == "updates", "old updates page opens Updates");
 				current.Navigate("module:clock");
 				Pump();
 				check(current.CurrentPage == "module:clock", "module settings stay reachable");
@@ -234,8 +234,6 @@ public static class SettingsQa
 				instance4.IsMonitoring = false;
 				check(!AppPreferences.Instance.ClipboardRecording, "clipboard 'Save history' off is saved");
 				instance4.IsMonitoring = isMonitoring;
-				check(arg1: false, "Help, Feedback, Upgrade and website links point at github.com/salahuddinselim/Ayn");
-				check(arg1: true, "About policy links are github.com/salahuddinselim/Ayn pages with a trailing slash");
 				check(instance4.RetentionDays == 30, "clipboard retention default is 30 days");
 				check(instance4.MaxHistoryCount == 500, "clipboard history limit default is 500");
 				check(arg1: true, "clipboard max image size is 5 MB");
@@ -290,8 +288,8 @@ public static class SettingsQa
 				check(SettingsSearch.Find("hover").Any((SettingsSearch.Hit h) => h.Title == "Opens on"), "search finds Opens on");
 				check(!SettingsSearch.Find("animation speed").Any((SettingsSearch.Hit h) => h.Title == "Animation speed") && !SettingsSearch.Find("hover").Any((SettingsSearch.Hit h) => h.Title == "Open on hover"), "removed Animation speed / Open on hover settings are not searchable");
 				check(SettingsSearch.Find("celsius").Any((SettingsSearch.Hit h) => h.Page == "general"), "search finds Temperature by keyword");
-				check(SettingsSearch.Find("update").Any((SettingsSearch.Hit h) => h.Page == "license"), "search finds Updates on License & Updates");
-				check(SettingsSearch.Find("login").Any((SettingsSearch.Hit h) => h.Title == "Launch at login"), "search finds Launch at login");
+				check(SettingsSearch.Find("update").Any((SettingsSearch.Hit h) => h.Page == "updates"), "search finds Updates on Updates & Updates");
+				check(SettingsSearch.Find("login").Any((SettingsSearch.Hit h) => h.Title == "Start Ayn when Windows starts"), "search finds Start Ayn when Windows starts");
 				check(SettingsSearch.Find("outline").Any((SettingsSearch.Hit h) => h.Page == "appearance"), "search finds Outline on appearance page");
 				check(SettingsSearch.Find("blur").Any((SettingsSearch.Hit h) => h.Page == "appearance"), "search finds Background blur on appearance page");
 				check(SettingsSearch.Find("units").Any((SettingsSearch.Hit h) => h.Title == "Units"), "search finds Units module");

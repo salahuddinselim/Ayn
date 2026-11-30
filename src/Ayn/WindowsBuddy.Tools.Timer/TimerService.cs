@@ -10,6 +10,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Threading;
 using WindowsBuddy.BuddyCapsule.Activity;
+using WindowsBuddy.BuddyCapsule.Core;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
@@ -367,6 +368,7 @@ public class TimerService
 					_pomoAccumulatedTicks = 0L;
 					_timerGeneration++;
 					TriggerAlert(flag ? "Cycles complete. Take a long break" : "Focus done. Take a break");
+					NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Success));
 					string focusTitle = (flag ? "Cycles complete" : "Focus done");
 					string breakText = (flag ? "" : (Clock(PomoWorkSeconds) + " · ")) + "Take a " + ReminderDuration(num4) + " break";
 					ReminderDelivery.Deliver(ActivityType.TimerComplete, delegate
@@ -403,6 +405,7 @@ public class TimerService
 					_pomoAccumulatedTicks = 0L;
 					_timerGeneration++;
 					TriggerAlert("Break over. Start your next focus session");
+					NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Success));
 					EventHandler timerCompleted2 = this.TimerCompleted;
 					if (timerCompleted2 != null)
 					{
@@ -439,6 +442,7 @@ public class TimerService
 				_timerGeneration++;
 				PlayChime();
 				TriggerAlert(string.IsNullOrEmpty(CountLabel) ? "Timer done" : ("Timer done · " + CountLabel));
+				NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Success));
 				EventHandler timerCompleted3 = this.TimerCompleted;
 				if (timerCompleted3 != null)
 				{
@@ -478,7 +482,7 @@ public class TimerService
 					}, "Drink some water", glasses ?? "Click to log a glass", delegate
 					{
 						AddHydrationGlass();
-					});
+					}, alwaysToast: true);
 					SaveState();
 				}
 			}

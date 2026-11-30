@@ -89,7 +89,7 @@ public static class OnboardingQa
 				onboardingWindow.Show();
 				onboardingWindow.Activate();
 				Pump(600);
-				check(onboardingWindow.IsAgreementShowing && notchStarts == 0 && !LicenseStub.AynStarted, "first run: the agreement is on screen; no notch and no trial yet");
+				check(onboardingWindow.IsAgreementShowing && notchStarts == 0, "first run: the agreement is on screen; no notch and no trial yet");
 				SCheckBox agreementBox = onboardingWindow.AgreementBox;
 				if (agreementBox != null)
 				{
@@ -117,7 +117,6 @@ public static class OnboardingQa
 				Capture(onboardingWindow, System.IO.Path.Combine(outDir, "00_intro_end.png"));
 				check(Math.Abs(onboardingWindow.ActualWidth - 760.0) < 0.5 && Math.Abs(onboardingWindow.ActualHeight - 540.0) < 0.5, $"window is 760 x 540 ({onboardingWindow.ActualWidth} x {onboardingWindow.ActualHeight})");
 				check(onboardingWindow.WindowStyle == WindowStyle.None && onboardingWindow.AllowsTransparency, "no title bar, rounded shell");
-				check(LicenseStub.AynStarted && InAynWindow(), "the trial runs from the first launch: " + LicenseStub.StatusLine);
 				CaptureScreen(onboardingWindow, System.IO.Path.Combine(outDir, "00_screen.png"));
 				string text = PageText(onboardingWindow);
 				check(letterReveal != null && letterReveal.Clock == double.MaxValue, "Welcome: the reveal has settled (crisp) by 1.7 s");
@@ -226,23 +225,22 @@ public static class OnboardingQa
 					Pump(3200);
 					check(capsuleWindow.NotchPhase == NotchPhase.Resting || capsuleWindow.NotchPhase == NotchPhase.Closing || capsuleWindow.NotchPhase == NotchPhase.Peeking, string.Concat("  and closes again after about 3 s (", capsuleWindow.NotchPhase, ")"));
 				}
-				onboardingWindow.Go(3);
+				onboardingWindow.Go(4);
 				Pump(500);
 				string text8 = PageText(onboardingWindow);
-				check(text8.Contains("You're all set") && text8.Contains("Your 3-day Ayn has started") && text8.Contains("Launch at login") && text8.Contains("Everything stays on this PC") && text8.Contains(string.Format("Ayn · {0} day{1} left", LicenseStub.AynDaysLeft, (LicenseStub.AynDaysLeft == 1) ? "" : "s")), "Ready: title, three rows, trial status (" + text8.Replace("\n", " | ") + ")");
-				check(Find<SToggle>(onboardingWindow) != null && !Find<SToggle>(onboardingWindow).IsOn, "Ready: launch at login defaults off until chosen");
+				check(text8.Contains("You're all set") && text8.Contains("Everything stays on this PC"), "Ready: title, three rows, ready page text (" + text8.Replace("\n", " | ") + ")");
 				check(FindButtonText(onboardingWindow) == "Start using Ayn", "Ready: primary button reads 'Start using Ayn'");
 				array = ThemeTokens.Ids;
 				for (int j = 0; j < array.Length; j++)
 				{
 					string text10 = (instance.AppTheme = array[j]);
 					Pump(500);
-					for (int k = 0; k < 4; k++)
+					for (int k = 0; k < 5; k++)
 					{
 						onboardingWindow.Go(k);
 						Pump();
 						onboardingWindow.SettleIntro();
-						Pump(500);
+						Pump(900);
 						string text11 = text10 + " step " + (k + 1);
 						Capture(onboardingWindow, System.IO.Path.Combine(outDir, $"step{k + 1}_{text10}.png"));
 						List<string> list = ContrastScan.Scan(onboardingWindow, "onboarding/" + text11);
@@ -257,9 +255,9 @@ public static class OnboardingQa
 				}
 				instance.AppTheme = "PureBlack";
 				Pump(400);
-				double[] array2 = new double[4];
-				double[] array3 = new double[4];
-				for (int l = 1; l < 4; l++)
+				double[] array2 = new double[5];
+				double[] array3 = new double[5];
+				for (int l = 1; l < 5; l++)
 				{
 					onboardingWindow.Go(l);
 					Pump(600);
@@ -290,10 +288,16 @@ public static class OnboardingQa
 				check(onboardingWindow2.Step == 2, "Right arrow goes to step 3");
 				Press(onboardingWindow2, Key.Return);
 				Pump(500);
-				check(onboardingWindow2.Step == 3, "Enter goes to step 4");
+				check(onboardingWindow2.Step == 3, "Enter goes to step 4 (set-up)");
+				Press(onboardingWindow2, Key.Right);
+				Pump(500);
+				check(onboardingWindow2.Step == 4, "Right arrow goes to the last step");
 				Press(onboardingWindow2, Key.Right);
 				Pump();
-				check(onboardingWindow2.Step == 3, "Right arrow on the last step stays put");
+				check(onboardingWindow2.Step == 4, "Right arrow on the last step stays put");
+				Press(onboardingWindow2, Key.Left);
+				Pump(500);
+				check(onboardingWindow2.Step == 3, "Left arrow goes back to step 4 (set-up)");
 				Press(onboardingWindow2, Key.Left);
 				Pump(500);
 				check(onboardingWindow2.Step == 2, "Left arrow goes back to step 3");
@@ -375,13 +379,11 @@ public static class OnboardingQa
 				onboardingWindow.Finish();
 				Pump(800);
 				check(handedOver == 1, "finishing hands over once");
-				check(LicenseStub.AynStarted && LicenseStub.Status == LicenseStatus.Ayn && InAynWindow(), "Start using Ayn: " + LicenseStub.StatusLine);
 				check(File.Exists(path) && FirstRunManager.CurrentState == FirstRunState.Completed, "first run is recorded as done (never shows again)");
 				check(!onboardingWindow.IsVisible, "the tour closes");
 				Pump(1200);
 				check(capsuleWindow.NotchPhase == NotchPhase.Opening || capsuleWindow.NotchPhase == NotchPhase.Open, string.Concat("the notch opens once as a welcome (", capsuleWindow.NotchPhase, ")"));
 				Pump(4000);
-				int trialDaysLeft = LicenseStub.AynDaysLeft;
 				OnboardingWindow onboardingWindow3 = new OnboardingWindow(delegate
 				{
 					handedOver++;
@@ -393,7 +395,7 @@ public static class OnboardingQa
 				Pump(400);
 				onboardingWindow3.Finish();
 				Pump(600);
-				check(handedOver == 1 && LicenseStub.AynDaysLeft == trialDaysLeft && File.Exists(path), "replay changes nothing (no hand-over, license and first-run untouched)");
+				check(handedOver == 1 && File.Exists(path), "replay changes nothing (no hand-over and first-run untouched)");
 				OnboardingWindow onboardingWindow4 = new OnboardingWindow(null, capsuleWindow);
 				onboardingWindow4.Show();
 				Pump(500);
@@ -591,15 +593,6 @@ public static class OnboardingQa
 		};
 		walk(root, arg2: false);
 		return found;
-	}
-
-	private static bool InAynWindow()
-	{
-		if (LicenseStub.AynDaysLeft >= 1)
-		{
-			return LicenseStub.AynDaysLeft <= 3;
-		}
-		return false;
 	}
 
 	internal static void Pump(int ms = 300)

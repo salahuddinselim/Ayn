@@ -31,8 +31,6 @@ public static class BuddyToolIcons
 		Register(new BuddyToolDefinition("units", "Units", "units", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("message", "Message", "message", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("screentime", "Screen Time", "screentime", ToolCategory.Utility));
-		Register(new BuddyToolDefinition("analytics", "Analytics", "analytics", ToolCategory.System));
-		Register(new BuddyToolDefinition("revenue", "Revenue", "revenue", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("aicoding", "AI Coding", "aicoding", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("settings", "Settings", "settings", ToolCategory.Core));
 		Register(new BuddyToolDefinition("notch_customization", "Notch Contour", "notch_customization", ToolCategory.Core));
@@ -42,6 +40,8 @@ public static class BuddyToolIcons
 		Register(new BuddyToolDefinition("qr", "QR & Wi-Fi Share", "qr", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("docs", "Doc Converter", "docs", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("todo", "To-Do List", "todo", ToolCategory.Productivity));
+		Register(new BuddyToolDefinition("mail", "Mail", "mail", ToolCategory.Productivity));
+		Register(new BuddyToolDefinition("gcal", "Google Calendar", "gcal", ToolCategory.Productivity));
 	}
 
 	private static void Register(BuddyToolDefinition def)
@@ -90,14 +90,14 @@ public static class BuddyToolIcons
 			"units" => "ruler", 
 			"message" => "slide_text", 
 			"screentime" => "data_bar_vertical", 
-			"analytics" => "data_trending", 
-			"revenue" => "money", 
 			"aicoding" => "bot", 
 			"breaks" => "timer", 
 			"salat" => "calendar_ltr", 
 			"qr" => "developer_board", 
 			"docs" => "folder", 
 			"todo" => "clipboard_text_ltr", 
+			"mail" => "mail", 
+			"gcal" => "calendar_ltr", 
 			"settings" => "settings", 
 			"notch_customization" => "rectangle_landscape", 
 			_ => null, 
@@ -212,12 +212,6 @@ public static class BuddyToolIcons
 			break;
 		case "units":
 			element = VectorIcons.CreateUnitsIcon(size, stroke2);
-			break;
-		case "analytics":
-			element = VectorIcons.CreateAnalyticsIcon(size, stroke2);
-			break;
-		case "revenue":
-			element = VectorIcons.CreateRevenueIcon(size, stroke2);
 			break;
 		case "aicoding":
 			element = VectorIcons.CreateCodeIcon(size, stroke2);

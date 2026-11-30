@@ -136,7 +136,7 @@ internal sealed class AgreementWindow : Window
 			Height = 36.0,
 			Padding = new Thickness(24.0, 0.0, 24.0, 0.0),
 			MinWidth = 112.0,
-			CornerRadius = new CornerRadius(18.0)
+			CornerRadius = new CornerRadius(10.0)
 		};
 		((FrameworkElement)_accept.Child).HorizontalAlignment = HorizontalAlignment.Center;
 		AutomationProperties.SetHelpText(_accept, "Available after you tick the agreement box");

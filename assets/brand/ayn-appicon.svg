@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ayn app icon">
-  <title>Ayn app icon — SabrWare</title>
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="#000000"/>
-  <path fill="#FFFFFF" d="M128 34C181 34 217 58 221 108C225 160 205 209 150 219C101 228 53 208 43 162C33 116 48 68 92 51C104 46 116 34 128 34Z"/>
-  <ellipse cx="98" cy="119" rx="15" ry="29" fill="#000000"/>
-  <ellipse cx="158" cy="119" rx="15" ry="29" fill="#000000"/>
-  <path d="M95 180C114 189 142 189 161 180" fill="none" stroke="#000000" stroke-width="5" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect x="0" y="0" width="256" height="256" rx="64" ry="64" fill="#000000" />
+  <rect x="76" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF" />
+  <rect x="142" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF" />
 </svg>

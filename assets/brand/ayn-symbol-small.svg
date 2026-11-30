@@ -1,7 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Ayn small-size mark">
-  <title>Ayn — 16 px cut</title>
-  <!-- Simplified cut: no baseline sweep, heavier eye slits survive 16 px -->
-  <path fill="#FFFFFF" d="M128 14C194 14 238 48 240 112C242 178 212 240 142 242C80 244 22 218 16 158C10 98 34 34 90 18C102 15 115 14 128 14Z"/>
-  <rect x="76" y="82" width="28" height="88" rx="14" fill="#000000"/>
-  <rect x="152" y="82" width="28" height="88" rx="14" fill="#000000"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <rect x="0" y="0" width="256" height="256" rx="64" ry="64" fill="#000000" />
+  <rect x="76" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF" />
+  <rect x="142" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF" />
 </svg>

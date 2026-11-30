@@ -58,8 +58,8 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
 
     protected override FrameworkElement BuildView()
     {
+        // The capsule header already shows the tool title; no second heading here.
         var root = new StackPanel { Margin = new Thickness(18, 12, 18, 12) };
-        root.Children.Add(BreaksTool.Heading("QR & Wi-Fi Share"));
 
         _input = new System.Windows.Controls.TextBox
         {
@@ -89,7 +89,9 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 14, 0, 6)
         });
-        _profiles = new ComboBox { Width = 260, Height = 28, Foreground = ThemeTokens.Text, Background = ThemeTokens.Surface2 };
+        // BuddyComboBox carries the themed item template (no Aero light-grey popup with white text).
+        _profiles = WindowsBuddy.BuddyCapsule.UI.BuddyComboBox.Create(13.0, 260);
+        _profiles.Height = 28;
         root.Children.Add(_profiles);
         var wifiRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         wifiRow.Children.Add(BreaksTool.ActionButton("Make Wi-Fi QR", UseProfile));

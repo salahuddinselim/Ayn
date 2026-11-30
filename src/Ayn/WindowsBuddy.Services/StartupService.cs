@@ -362,6 +362,32 @@ public static class StartupService
 
 	public static string GetExecutablePath()
 	{
+		// Single-file publish returns an empty Assembly.Location, so the real
+		// process image path is resolved first. Assembly.Location is only a
+		// last-resort fallback for non-single-file runs.
+		try
+		{
+			string processPath = Environment.ProcessPath;
+			if (!string.IsNullOrEmpty(processPath))
+			{
+				return processPath;
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
+			using Process current = Process.GetCurrentProcess();
+			string mainModule = current.MainModule?.FileName;
+			if (!string.IsNullOrEmpty(mainModule))
+			{
+				return mainModule;
+			}
+		}
+		catch
+		{
+		}
 		try
 		{
 			Assembly entryAssembly = Assembly.GetEntryAssembly();
@@ -369,12 +395,11 @@ public static class StartupService
 			{
 				return entryAssembly.Location;
 			}
-			return Assembly.GetExecutingAssembly().Location;
 		}
 		catch
 		{
-			return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Ayn.exe");
 		}
+		return Path.Combine(AppContext.BaseDirectory, "Ayn.exe");
 	}
 
 	public static bool IsAutoStartEnabled()

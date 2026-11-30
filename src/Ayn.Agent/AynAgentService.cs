@@ -27,15 +27,21 @@ public sealed class AynAgentService
 
     public AgentConfig Config => _config;
 
+    /// <param name="onToken">Called with each text chunk as the model produces it.</param>
+    /// <param name="recordUserTurn">False when retrying the same user message, so it is not stored twice.</param>
+    /// <remarks>
+    /// If generation is cancelled or fails, the text produced so far is stored as an assistant turn marked
+    /// "[interrupted]" and the exception is rethrown. The session therefore stays consistent for the next request.
+    /// </remarks>
     public async Task<AgentTurn> RunAsync(string sessionId, string userInput,
-        IReadOnlyList<string>? context = null, CancellationToken ct = default)
+        IReadOnlyList<string>? context = null, CancellationToken ct = default,
+        Action<string>? onToken = null, bool recordUserTurn = true)
     {
         var messages = new List<AynMessage>();
         if (_config.PlanMode)
             messages.Add(new AynMessage("system", "Plan mode: describe the steps before acting."));
         if (!string.IsNullOrEmpty(_config.Goal))
             messages.Add(new AynMessage("system", "Active goal: " + _config.Goal));
-
         if (context is not null)
         {
             foreach (var item in context)
@@ -45,39 +51,48 @@ public sealed class AynAgentService
                     messages.Add(new AynMessage("context", safe));
             }
         }
-
         foreach (var turn in _sessions.Recent(sessionId))
             messages.Add(new AynMessage(turn.Role, turn.Content));
         messages.Add(new AynMessage("user", userInput));
-        _sessions.Append(sessionId, "user", userInput);
+        if (recordUserTurn)
+            _sessions.Append(sessionId, "user", userInput);
 
         var output = new StringBuilder();
-        var toolCalls = new List<ToolCall>();
-
-        for (var round = 0; round <= _config.MaxToolRounds; round++)
+        try
         {
-            var chunkText = new StringBuilder();
-            await foreach (var chunk in _llm.StreamAsync(messages, _config.Model, ct).ConfigureAwait(false))
+            var toolCalls = new List<ToolCall>();
+            for (var round = 0; round <= _config.MaxToolRounds; round++)
             {
-                chunkText.Append(chunk);
-                output.Append(chunk);
-                ct.ThrowIfCancellationRequested();
+                var chunkText = new StringBuilder();
+                await foreach (var chunk in _llm.StreamAsync(messages, _config.Model, ct).ConfigureAwait(false))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    chunkText.Append(chunk);
+                    output.Append(chunk);
+                    onToken?.Invoke(chunk);
+                }
+
+                var text = chunkText.ToString();
+                if (!ToolCallParser.TryParse(text, out var call)) break;
+                if (call.Name.Equals("finish", StringComparison.OrdinalIgnoreCase)) break;
+                toolCalls.Add(call);
+                var result = await _tools.InvokeAsync(call, ct).ConfigureAwait(false);
+                messages.Add(new AynMessage("assistant", text));
+                messages.Add(new AynMessage("tool", SensitiveDataGate.SanitizeForContext(result)));
+                output.AppendLine();
             }
 
-            var text = chunkText.ToString();
-            if (!ToolCallParser.TryParse(text, out var call)) break;
-            if (call.Name.Equals("finish", StringComparison.OrdinalIgnoreCase)) break;
-
-            toolCalls.Add(call);
-            var result = await _tools.InvokeAsync(call, ct).ConfigureAwait(false);
-            messages.Add(new AynMessage("assistant", text));
-            messages.Add(new AynMessage("tool", SensitiveDataGate.SanitizeForContext(result)));
-            output.AppendLine();
+            _sessions.Append(sessionId, "assistant", output.ToString());
+            _sessions.CompactIfNeeded(sessionId);
+            return new AgentTurn(output.ToString(), toolCalls, toolCalls.Count > 0);
         }
-
-        _sessions.Append(sessionId, "assistant", output.ToString());
-        _sessions.CompactIfNeeded(sessionId);
-        return new AgentTurn(output.ToString(), toolCalls, toolCalls.Count > 0);
+        catch (Exception)
+        {
+            var partial = output.ToString();
+            _sessions.Append(sessionId, "assistant",
+                partial.Length > 0 ? partial.TrimEnd() + "\n[interrupted]" : "[interrupted]");
+            throw;
+        }
     }
 }
 

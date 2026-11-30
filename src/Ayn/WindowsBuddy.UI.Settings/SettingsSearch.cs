@@ -44,14 +44,12 @@ internal static class SettingsSearch
 
 	private static readonly List<Entry> Entries = new List<Entry>
 	{
-		new Entry("general", "Startup", "Launch at login", "startup start with windows boot sign in autostart"),
+		new Entry("general", "Startup", "Start Ayn when Windows starts", "startup start with windows boot sign in login logon autostart"),
 		new Entry("general", "Keyboard", "Open the notch", "shortcut hotkey keyboard key combination"),
 		new Entry("general", "Time & units", "Time format", "12 24 hour clock system am pm"),
 		new Entry("general", "Time & units", "Temperature", "celsius fahrenheit units degrees"),
 		new Entry("general", "Time & units", "Wind speed", "kmh mph units"),
 		new Entry("general", "Language", "Language", "english locale translation"),
-		new Entry("notch", "Ayn Pet (Beta)", "Ayn Pet (Beta)", "pet mascot companion eyes cursor greetings suggestions name"),
-		new Entry("notch", "Eyes", "Eyes", "eyes follow cursor animated blink ember aurora nebula mercury skin fire chrome galaxy"),
 		new Entry("notch", "Preview", "Preview", "live preview resting hover"),
 		new Entry("notch", "Style", "Style", "line notch island shape pill bar"),
 		new Entry("notch", "Style", "Notch shape", "default compact wide circular minimal dynamic silhouette"),
@@ -109,11 +107,8 @@ internal static class SettingsSearch
 		new Entry("privacy", "Your settings", "Import settings", "restore load import"),
 		new Entry("privacy", "Your settings", "Open data folder", "folder files appdata"),
 		new Entry("privacy", "Start over", "Clear all data", "reset delete everything wipe"),
-		new Entry("license", "Plan", "Plan", "license pro trial buy purchase upgrade price status"),
-		new Entry("license", "License key", "License key", "activate key serial pro deactivate seat"),
-		new Entry("license", "License key", "Activate", "activate key serial enter paste"),
-		new Entry("license", "Updates", "Current version", "version build update"),
-		new Entry("license", "Updates", "Updates", "update store download latest new version"),
+		new Entry("updates", "Updates", "Current version", "version build update"),
+		new Entry("updates", "Updates", "Updates", "update store download latest new version"),
 		new Entry("about", null, "Support", "help email contact"),
 		new Entry("about", null, "Privacy policy", "privacy"),
 		new Entry("about", null, "Terms of use", "terms"),
@@ -138,8 +133,6 @@ internal static class SettingsSearch
 		new Entry("module:weather", "Location", "Use my location", "weather city location"),
 		new Entry("module:screentime", "Daily limit", "Daily limit", "screen time limit hours"),
 		new Entry("module:screentime", "Tracking", "Track screen time", "pause screen time"),
-		new Entry("module:analytics", "Sites", "Sites", "analytics sites plausible datafast"),
-		new Entry("module:analytics", "Notch", "Live visitors on the notch", "analytics realtime"),
 		new Entry("module:aicoding", "Monthly budget", "All tools", "ai coding budget spend dollars"),
 		new Entry("module:aicoding", "Notch", "Budget alerts", "ai coding alert")
 	};

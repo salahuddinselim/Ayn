@@ -7,7 +7,6 @@ using System.Web.Script.Serialization;
 using WindowsBuddy.BuddyCapsule.Behavior;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Tools;
-using WindowsBuddy.Tools.Analytics;
 using WindowsBuddy.Tools.Clock;
 using WindowsBuddy.Tools.Links;
 using WindowsBuddy.Tools.Weather;
@@ -18,30 +17,30 @@ public static class SettingsTransaction
 {
 	public class Item
 	{
-		public string Root;
+		public string Root { get; set; }
 
-		public string Relative;
+		public string Relative { get; set; }
 
-		public string Kind;
+		public string Kind { get; set; }
 
-		public string Text;
+		public string Text { get; set; }
 
-		public bool Started;
+		public bool Started { get; set; }
 
-		public bool HadOriginal;
+		public bool HadOriginal { get; set; }
 
-		public bool WasDirectory;
+		public bool WasDirectory { get; set; }
 	}
 
 	public class Journal
 	{
-		public string Id;
+		public string Id { get; set; }
 
-		public string State;
+		public string State { get; set; }
 
-		public bool ClearAll;
+		public bool ClearAll { get; set; }
 
-		public List<Item> Items = new List<Item>();
+		public List<Item> Items { get; set; } = new List<Item>();
 	}
 
 	private class LegacyScratchpadSettings
@@ -55,9 +54,9 @@ public static class SettingsTransaction
 
 	private static readonly object Gate = new object();
 
-	private static readonly string[] Areas = new string[12]
+	private static readonly string[] Areas = new string[11]
 	{
-		"clipboard", "notes", "screentime", "shelf", "calendar", "weather", "analytics", "timer", "links", "message",
+		"clipboard", "notes", "screentime", "shelf", "calendar", "weather", "timer", "links", "message",
 		"settings", "logs"
 	};
 
@@ -74,7 +73,6 @@ public static class SettingsTransaction
 			"settings\\clock_settings.json" => typeof(ClockSettingsModel), 
 			"settings\\scratchpad_state.json" => typeof(LegacyScratchpadSettings), 
 			"weather\\prefs.json" => typeof(WeatherPrefs), 
-			"analytics\\settings.json" => typeof(AnalyticsSettings), 
 			"links\\links_prefs.json" => typeof(LinksPreferences), 
 			_ => null, 
 		};
@@ -106,7 +104,7 @@ public static class SettingsTransaction
 				hashSet.Add("settings\\" + Path.GetFileName(item2).Replace(".json.bak", ".json"));
 			}
 		}
-		string[] array = new string[4] { "weather\\prefs.json", "analytics\\settings.json", "links\\links_prefs.json", "message\\settings.json" };
+		string[] array = new string[3] { "weather\\prefs.json", "links\\links_prefs.json", "message\\settings.json" };
 		foreach (string item in array)
 		{
 			hashSet.Add(item);
@@ -188,11 +186,6 @@ public static class SettingsTransaction
 		{
 			throw new InvalidDataException("Invalid weather preferences.");
 		}
-		if (!(model is AnalyticsSettings analyticsSettings) || (analyticsSettings.Sites != null && !analyticsSettings.Sites.Any((AnalyticsSite s) => s == null || string.IsNullOrWhiteSpace(s.Key) || s.Key.Any((char c) => !char.IsLetterOrDigit(c)) || !new string[3] { "plausible", "datafast", "ga4" }.Contains(s.Provider))))
-		{
-			return;
-		}
-		throw new InvalidDataException("Invalid analytics settings.");
 	}
 
 	private static void ValidateShape(object value, Type type)
@@ -457,9 +450,30 @@ public static class SettingsTransaction
 	{
 		lock (Gate)
 		{
+			// Two roots can resolve to the same folder (the sandboxed QA profile does), and the
+			// journal validator rejects duplicate targets, so collapse them before writing.
+			journal.Items = journal.Items.GroupBy((Item i) => Target(i), StringComparer.OrdinalIgnoreCase).Select((IGrouping<string, Item> g) => g.First()).ToList();
 			if (File.Exists(JournalPath))
 			{
-				throw new IOException("A data operation is already pending. Restart Ayn to finish it first.");
+				// Clears requested before the next restart are applied together, so merge them
+				// into the queued journal instead of refusing the second request.
+				Journal pending = ReadJournal();
+				bool mergeable = pending != null && pending.State == "Queued" && pending.Items != null && pending.Items.TrueForAll((Item i) => i.Kind == "Clear") && journal.Items.TrueForAll((Item i) => i.Kind == "Clear");
+				if (!mergeable)
+				{
+					throw new IOException("A data operation is already pending. Restart Ayn to finish it first.");
+				}
+				foreach (Item item in journal.Items)
+				{
+					Target(item);
+					if (!pending.Items.Exists((Item p) => p.Root == item.Root && string.Equals(p.Relative, item.Relative, StringComparison.OrdinalIgnoreCase)))
+					{
+						pending.Items.Add(item);
+					}
+				}
+				pending.Items = pending.Items.GroupBy((Item i) => Target(i), StringComparer.OrdinalIgnoreCase).Select((IGrouping<string, Item> g) => g.First()).ToList();
+				WriteJournal(pending);
+				return;
 			}
 			foreach (Item item in journal.Items)
 			{

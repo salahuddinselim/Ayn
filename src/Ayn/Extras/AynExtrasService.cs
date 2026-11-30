@@ -8,6 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WindowsBuddy.BuddyCapsule.Core;
+using WindowsBuddy.Core;
+using WindowsBuddy.BuddyCapsule.Theme;
 
 namespace WindowsBuddy.Extras;
 
@@ -18,6 +20,7 @@ public sealed class AynExtrasService : IDisposable
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
     private TimeSpan _activeWork;
+    private int _tickCount;
     private TimeSpan _activeBreak;
     private bool _onBreak;
     private readonly HashSet<string> _firedToday = [];
@@ -47,9 +50,14 @@ public sealed class AynExtrasService : IDisposable
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         if (_firedDate != today) { _firedDate = today; _firedToday.Clear(); }
-        if (IsIdle()) return;
+        // Idle time only pauses the work and break counting. Prayer and meal alerts are time-based, so they always fire.
+        bool idle = IsIdle();
+        if (++_tickCount % 4 == 0)
+        {
+            TransactionLogger.Info($"[Break] idle={idle} workSec={_activeWork.TotalSeconds:0} onBreak={_onBreak} enabled={Config.BreakEnabled} limit={Config.WorkMinutes}m");
+        }
 
-        if (Config.BreakEnabled)
+        if (Config.BreakEnabled && !idle)
         {
             if (_onBreak)
             {
@@ -69,8 +77,8 @@ public sealed class AynExtrasService : IDisposable
                 {
                     _onBreak = true;
                     _activeBreak = TimeSpan.Zero;
-                    AynNudgeService.Instance.Show("break", "Time for a break",
-                        $"You have been at the computer for {Config.WorkMinutes} minutes. Rest for {Config.BreakMinutes} minutes.",
+                    AynNudgeService.Instance.Show("break", "Walk break",
+                        $"You have been at the screen for {Config.WorkMinutes} minute{(Config.WorkMinutes == 1 ? "" : "s")}. Stand up and walk for {Config.BreakMinutes} minute{(Config.BreakMinutes == 1 ? "" : "s")}.",
                         AynNudgePriority.Break);
                 }
             }
@@ -101,6 +109,8 @@ public sealed class AynExtrasService : IDisposable
         if (now < target || now > target.AddMinutes(20)) return;
         _firedToday.Add(key);
         AynNudgeService.Instance.Show(key, title, message, AynNudgePriority.Salat);
+        if (key.StartsWith("salat-", StringComparison.Ordinal))
+            NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Warning));
     }
 
     public void StartBreak()
@@ -149,9 +159,37 @@ public sealed class AynExtrasService : IDisposable
             if (first.TryGetProperty("country", out var country)) Config.Country = country.GetString() ?? Config.Country;
             if (first.TryGetProperty("timezone", out var zone)) Config.TimezoneId = zone.GetString() ?? Config.TimezoneId;
             Config.Save();
+            SharedLocation.Push(Config.City, Config.Latitude, Config.Longitude);
             return true;
         }
         catch { return false; }
+    }
+
+    /// <summary>
+    /// Resolves a place name from coordinates (BigDataCloud reverse geocode, no key needed).
+    /// Used so the stored City always matches the stored latitude/longitude.
+    /// </summary>
+    public async Task<string> ReverseGeocodeAsync(double latitude, double longitude)
+    {
+        try
+        {
+            var url = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={0:F6}&longitude={1:F6}&localityLanguage=en", latitude, longitude);
+            var json = await _http.GetStringAsync(url);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            string Get(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            var city = Get("city");
+            if (string.IsNullOrWhiteSpace(city)) city = Get("principalSubdivision");
+            var area = Get("locality");
+            var country = Get("countryName");
+            if (!string.IsNullOrWhiteSpace(country)) Config.Country = country;
+            if (string.IsNullOrWhiteSpace(city)) return string.IsNullOrWhiteSpace(area) ? "" : area;
+            return !string.IsNullOrWhiteSpace(area) && !string.Equals(area, city, StringComparison.OrdinalIgnoreCase)
+                ? area + ", " + city
+                : city;
+        }
+        catch { return ""; }
     }
 
     public async Task<bool> DetectAreaAsync()
@@ -162,10 +200,14 @@ public sealed class AynExtrasService : IDisposable
             using var doc = JsonDocument.Parse(json);
             Config.Latitude = doc.RootElement.GetProperty("latitude").GetDouble();
             Config.Longitude = doc.RootElement.GetProperty("longitude").GetDouble();
-            Config.City = doc.RootElement.GetProperty("city").GetString() ?? Config.City;
+            // City comes from reverse-geocoding the coordinates, never from the raw IP "city" field
+            // (that field produced "india" for a Dhaka location).
+            var place = await ReverseGeocodeAsync(SharedLocation.Latitude, SharedLocation.Longitude);
+            if (!string.IsNullOrWhiteSpace(place)) Config.City = place;
             Config.Country = doc.RootElement.GetProperty("country_name").GetString() ?? Config.Country;
             Config.TimezoneId = doc.RootElement.GetProperty("timezone").GetString() ?? Config.TimezoneId;
             Config.Save();
+            SharedLocation.Push(Config.City, Config.Latitude, Config.Longitude);
             return true;
         }
         catch { return false; }
@@ -175,13 +217,13 @@ public sealed class AynExtrasService : IDisposable
 
     private IReadOnlyList<AynPrayerTime> GetPrayers(DateOnly date)
     {
-        var key = Config.Latitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +
+        var key = SharedLocation.Latitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +
                   Config.Longitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +
                   Config.SalatMethod + "|" + Config.TimezoneId;
         if (_prayerDate == date && _prayerKey == key) return _prayers;
         _prayerDate = date;
         _prayerKey = key;
-        _prayers = _salat.GetTimes(date, Config.Latitude, Config.Longitude, Config.SalatMethod, Config.TimezoneId);
+        _prayers = _salat.GetTimes(date, SharedLocation.Latitude, SharedLocation.Longitude, Config.SalatMethod, Config.TimezoneId);
         return _prayers;
     }
 

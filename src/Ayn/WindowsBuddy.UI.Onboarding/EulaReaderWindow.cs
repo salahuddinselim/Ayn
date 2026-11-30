@@ -121,16 +121,6 @@ internal sealed class EulaReaderWindow : Window
 		{
 			Width = GridLength.Auto
 		});
-		SLink sLink = new SLink("Read it on github.com/salahuddinselim/Ayn", "Opens https://github.com/salahuddinselim/Ayn in your browser")
-		{
-			VerticalAlignment = VerticalAlignment.Center,
-			HorizontalAlignment = HorizontalAlignment.Left
-		};
-		sLink.Click += delegate
-		{
-			AgreementPanel.OpenUrl("https://github.com/salahuddinselim/Ayn");
-		};
-		grid2.Children.Add(sLink);
 		SButton sButton = new SButton("Close")
 		{
 			Height = 36.0,
@@ -270,6 +260,19 @@ internal sealed class EulaReaderWindow : Window
 		return textBlock;
 	}
 
+	/// <summary>Centres <paramref name="window"/> on <paramref name="owner"/>, kept inside the usable screen area.</summary>
+	internal static void PlaceOver(Window window, Window owner)
+	{
+		Rect area = SystemParameters.WorkArea;
+		double w = window.ActualWidth;
+		double h = window.ActualHeight;
+		if (w <= 0 || h <= 0) return;
+		double left = owner.Left + (owner.ActualWidth - w) / 2.0;
+		double top = owner.Top + (owner.ActualHeight - h) / 2.0;
+		window.Left = Math.Max(area.Left, Math.Min(left, area.Right - w));
+		window.Top = Math.Max(area.Top, Math.Min(top, area.Bottom - h));
+	}
+
 	public static void ShowFor(Window owner)
 	{
 		try
@@ -277,8 +280,14 @@ internal sealed class EulaReaderWindow : Window
 			EulaReaderWindow eulaReaderWindow = new EulaReaderWindow();
 			if (owner != null && owner.IsVisible)
 			{
+				// Centre on the Ayn window once the reader has been measured. CenterOwner can run before the
+				// window size is known, which put the reader on the wrong side of the screen.
 				eulaReaderWindow.Owner = owner;
-				eulaReaderWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+				eulaReaderWindow.WindowStartupLocation = WindowStartupLocation.Manual;
+				eulaReaderWindow.Loaded += delegate
+				{
+					PlaceOver(eulaReaderWindow, owner);
+				};
 			}
 			else
 			{

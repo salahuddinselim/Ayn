@@ -18,7 +18,6 @@ using WindowsBuddy.Core;
 using WindowsBuddy.Engine;
 using WindowsBuddy.Services;
 using WindowsBuddy.Services.CoreAudio;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools;
 using WindowsBuddy.Tools.Weather;
 using WindowsBuddy.UI.Onboarding;
@@ -50,6 +49,35 @@ public class Program
 	[STAThread]
 	public static int Main(string[] args)
 	{
+		// Windows can launch autostart entries with a working directory of
+		// C:\Windows\System32. Pin it to the install folder before anything
+		// resolves a relative asset, JIT profile or SQLite path.
+		try
+		{
+			Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+		}
+		catch
+		{
+		}
+		// Hook entry point: Claude calls "Ayn.exe agent-hook ...". Must return before any UI or single-instance work.
+		if (args.Length > 0 && args[0] == "agent-hook")
+		{
+			return WindowsBuddy.Extras.AgentBridge.AgentHookClient.Run(args);
+		}
+		try
+		{
+			WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.StartIfConsented();
+			WindowsBuddy.Services.PcUptimeService.Instance.Start();
+			WindowsBuddy.Services.PcPresence.Start();
+			WindowsBuddy.Extras.MailCalendarAlerts.Instance.Start();
+			// Zero-OAuth Gmail (IMAP app password) and Google Calendar (private iCal URL).
+			// Both poll only while the Personal integrations permission is enabled.
+			WindowsBuddy.Extras.GmailImapService.Instance.Start();
+			WindowsBuddy.Extras.GoogleIcsCalendarService.Instance.Start();
+		}
+		catch
+		{
+		}
 		NetworkSecurity.Configure();
 		int num = 1;
 		try
@@ -141,10 +169,6 @@ public class Program
 				}
 				return 2;
 			}
-			if (command == "pet-acceptance-qa" || command == "pet-contact-sheet")
-			{
-				PetPreferences.Instance.SetQaEnabled(false);
-			}
 			if (IsSandboxOnlyQa(command) && !AppPaths.IsSandboxed)
 			{
 				string text4 = "Refusing to run '" + command + "' on the real profile. Set AYN_DATA_DIR to a throwaway folder (for example a copy of your data) and run it again.";
@@ -171,12 +195,6 @@ public class Program
 				Console.WriteLine("Packaged=" + AppPaths.IsPackaged + "; Enabled=" + StartupService.IsAutoStartEnabled() + "; Restriction=" + (text5 ?? "none"));
 				Console.WriteLine("Sandboxed=" + AppPaths.IsSandboxed + "; DataDir=" + AppPaths.DataDir);
 				return (text5 != null && text5.Contains("unavailable")) ? 2 : 0;
-			}
-			if (command == "deactivate")
-			{
-				DeactivationResult result = LicenseService.Instance.DeactivateDeviceAsync().GetAwaiter().GetResult();
-				Console.WriteLine(result.Message);
-				return (!result.Success) ? 1 : 0;
 			}
 			if (command == "uninstall-autostart")
 			{
@@ -239,10 +257,6 @@ public class Program
 					Console.WriteLine("  " + item2);
 				}
 				return 0;
-			}
-			if (command == "defaults-qa")
-			{
-				return EdgeLightQa.RunDefaults();
 			}
 			if (command == "onboarding-qa")
 			{
@@ -377,7 +391,7 @@ public class Program
 						{
 							try
 							{
-								exitCode = ((command == "theme-qa") ? ThemeQa.Run(qaWin2, args) : ((command == "stress-qa") ? StressQa.Run(qaWin2, args) : ((command == "soak-qa") ? StressQa.RunSoak(qaWin2, args) : ((command == "edge-qa") ? EdgeLightQa.Run(qaWin2, args) : ((command == "tab-switch-qa") ? TabSwitchQa.Run(qaWin2, args) : FreezeQa.Run(qaWin2))))));
+								exitCode = ((command == "theme-qa") ? ThemeQa.Run(qaWin2, args) : ((command == "stress-qa") ? StressQa.Run(qaWin2, args) : ((command == "soak-qa") ? StressQa.RunSoak(qaWin2, args) : ((command == "tab-switch-qa") ? TabSwitchQa.Run(qaWin2, args) : FreezeQa.Run(qaWin2)))));
 							}
 							catch (Exception ex2)
 							{
@@ -493,7 +507,6 @@ public class Program
 					UiHangWatchdog.Start(app.Dispatcher, Thread.CurrentThread);
 					WindowsBuddy.Extras.AynExtrasService.Instance.Start();
 					WindowsBuddy.Extras.RoutineWatchdogHost.Start();
-					WindowsBuddy.Extras.AynAgentHost.Start();
 					CapsuleWindow win = new CapsuleWindow();
 					win.ContentRendered += delegate
 					{
@@ -516,25 +529,6 @@ public class Program
 					{
 						CrashGuard.ScheduleQaCrash(num2);
 					}
-					if (command == "pet-contact-sheet")
-					{
-						app.Dispatcher.BeginInvoke((Action)delegate
-						{
-							win.StartPetContactSheet((args.Length > 1) ? args[1] : Path.Combine(Environment.CurrentDirectory, "pet-contact"));
-						});
-					}
-					if (command == "pet-acceptance-qa")
-					{
-						int duration = 600;
-						if (args.Length > 2)
-						{
-							int.TryParse(args[2], out duration);
-						}
-						app.Dispatcher.BeginInvoke((Action)delegate
-						{
-							win.StartPetAcceptanceQa((args.Length > 1) ? args[1] : Path.Combine(Environment.CurrentDirectory, "pet-installed-qa"), Math.Max(10, duration));
-						});
-					}
 					if (command == "settings")
 					{
 						app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)delegate
@@ -542,14 +536,7 @@ public class Program
 							SettingsLauncher.Open((args.Length > 1) ? args[1] : null);
 						});
 					}
-					else if (LicenseService.Instance.State == LicenseState.Revoked)
-					{
-						app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)delegate
-						{
-							SettingsLauncher.Open("license");
-						});
-					}
-					else if (!isEntitled && (!StartupService.IsSignInLaunch(command, Process.GetCurrentProcess().StartTime) || !LicenseStub.AwaitingFirstServerContact))
+					else if (!isEntitled)
 					{
 						app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)delegate
 						{
@@ -939,7 +926,11 @@ public class Program
 		app.Exit += delegate
 		{
 			WindowsBuddy.Extras.RoutineWatchdogHost.Instance?.Dispose();
-			WindowsBuddy.Extras.AynAgentHost.Instance?.Dispose();
+			WindowsBuddy.Extras.GmailImapService.Instance.Stop();
+			WindowsBuddy.Extras.GoogleIcsCalendarService.Instance.Stop();
+			WindowsBuddy.Extras.MailCalendarAlerts.Instance.Stop();
+			// Bounded wait: an in-flight agent start is cancelled and shutdown never waits indefinitely.
+			try { WindowsBuddy.Extras.AynAgentHost.ShutdownAsync().AsTask().Wait(TimeSpan.FromSeconds(3)); } catch { }
 			WindowsBuddy.Extras.AynSafeShutdown.Run();
 			CrashDiagnostics.EndSession();
 		};

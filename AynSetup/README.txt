@@ -16,24 +16,20 @@ First run:
   Ayn starts as a small notch at the top center of the screen.
   Click the notch (or press Ctrl+Shift+A) to expand it.
   The gear icon in the notch opens Settings.
+  Ayn has no account and no sign-in. Start with Windows is off by default
+  and can be changed in Settings > General.
 
-Your features are in the Settings sidebar and the notch dock:
-  Breaks & Meals, Salat Times, Network Guard, AI Mail & Calendar,
-  Pets (Ditto, Cat, Husky, Pikachu, Doraemon, Dots, Grok),
-  QR & Wi-Fi Share, Doc Converter, File Converter, Screen Time, AI token usage.
+Features:
+  Breaks & Meals, Salat Times, Wi-Fi QR share, Screen Time, To-Do list,
+  Notes, Clipboard history, Calendar (local events and .ics feeds), Weather,
+  Timer, Unit converter, Links, File shelf, Pets, Doc Converter and File Converter.
 
-Doc Converter uses LibreOffice if installed (PDF, DOCX, XLSX, PPTX, RTF,
-TXT, HTML, ODT, CSV). File Converter adds BMP, GIF and TIFF alongside
-JPG, PNG, PDF and ICO.
-
-Eyes: choose a skin and an emotion (happy, sad, cry, ego, surprised,
-sleepy) in Settings > Notch. Logo: Ayn / العين by SabrWare.
+Doc Converter uses LibreOffice if it is installed (PDF, DOCX, XLSX, PPTX, RTF,
+TXT, HTML, ODT, CSV). File Converter handles BMP, GIF, TIFF, JPG, PNG, PDF and ICO.
 
 Notes:
-  - All data stays in %LOCALAPPDATA%\Ayn on that PC.
-  - Network Guard listens on UDP 5354. Point your router DNS at this PC
-    (and forward UDP 53 to 5354 if your router requires the standard port)
-    to protect every device on the Wi-Fi.
-  - AI Mail & Calendar needs a free Gemini API key, entered in Settings.
-  - AI token totals for Claude Code, Codex and OpenCode are read from local
-    session files/databases on this PC.
+  - All data stays in %LOCALAPPDATA%\Ayn on that PC. Nothing is uploaded.
+  - Weather uses the city you enter (or your location, if you choose it).
+    Calendar feeds are fetched only from the links you add.
+  - Ayn does not include analytics, revenue or social-media connectors.
+  - The optional local AI agent needs Ollama installed on this PC.

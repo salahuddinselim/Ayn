@@ -27,9 +27,9 @@ internal static class ModuleCatalog
 		Add(new ModuleInfo("links", "Links", "Bookmarks and quick web searches", "#EF4444", "link", "bookmarks urls search engines"));
 		Add(new ModuleInfo("message", "Message", "Flash your own text on the notch", "#EC4899", "slide_text", "banner text flash"));
 		Add(new ModuleInfo("screentime", "Screen Time", "Where your day went, app by app", "#A855F7", "hourglass", "usage apps daily limit", "Insights"));
-		Add(new ModuleInfo("analytics", "Analytics", "Website visitors, pages and sources", "#22C55E", "data_bar_vertical", "plausible datafast visitors sites pages live", "Insights"));
 		Add(new ModuleInfo("aicoding", "AI Coding", "Claude Code and Codex usage", "#52525B", "bot", "claude codex tokens cost budget", "Insights"));
-		Add(new ModuleInfo("revenue", "Revenue", "Sales and license revenue at a glance", "#84CC16", "money", "sales income", "Insights"));
+		Add(new ModuleInfo("mail", "Mail", "Gmail inbox through an App Password, no OAuth", "#FFFFFF", "mail", "gmail email inbox unread imap app password", "Essentials"));
+		Add(new ModuleInfo("gcal", "Google Calendar", "Private iCal feed with recurrences and alerts", "#FFFFFF", "calendar_ltr", "google calendar ics secret address events meetings", "Essentials"));
 	}
 
 	private static void Add(ModuleInfo m)

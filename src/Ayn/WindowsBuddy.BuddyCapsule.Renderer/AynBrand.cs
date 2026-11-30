@@ -1,53 +1,28 @@
 using System;
-using System.Globalization;
 using System.Windows;
-using System.Windows.Media;
 using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace WindowsBuddy.BuddyCapsule.Renderer;
 
+/// <summary>
+/// The Ayn mark, matching logo/gemini-svg.svg (256-unit grid): a black rounded tile
+/// with two white pills. Identical in every theme so the brand stays one shape.
+/// </summary>
 public static class AynBrand
 {
+    private static readonly SolidColorBrush TileBrush = Freeze(new SolidColorBrush(Color.FromRgb(0, 0, 0)));
+    private static readonly SolidColorBrush PillBrush = Freeze(new SolidColorBrush(Color.FromRgb(255, 255, 255)));
+
     public static DrawingGroup CreateMark(double size, bool light = false)
     {
+        var k = size / 256.0;
         var group = new DrawingGroup();
         using (var ctx = group.Open())
         {
-            var bg = light ? new SolidColorBrush(Color.FromRgb(245, 245, 247)) : new SolidColorBrush(Color.FromRgb(14, 14, 16));
-            var ink = light ? new SolidColorBrush(Color.FromRgb(20, 20, 24)) : Brushes.White;
-
-            ctx.DrawRoundedRectangle(bg, null, new Rect(0, 0, size, size), size * 0.28, size * 0.28);
-
-            var eyeW = size * 0.20;
-            var eyeH = size * 0.34;
-            var gap = size * 0.07;
-            var cy = size * 0.44;
-            var left = size / 2 - gap - eyeW;
-            var right = size / 2 + gap;
-
-            ctx.DrawRoundedRectangle(ink, null,
-                new Rect(left, cy - eyeH / 2, eyeW, eyeH), eyeW / 2, eyeW / 2);
-            ctx.DrawRoundedRectangle(ink, null,
-                new Rect(right, cy - eyeH / 2, eyeW, eyeH), eyeW / 2, eyeW / 2);
-
-            if (size >= 48)
-            {
-                var word = new FormattedText("العين", CultureInfo.InvariantCulture, FlowDirection.RightToLeft,
-                    new Typeface("Segoe UI"), size * 0.19, ink)
-                {
-                    TextAlignment = TextAlignment.Center
-                };
-                ctx.DrawText(word, new Point((size - word.Width) / 2, size * 0.70));
-
-                var pupil = light ? new SolidColorBrush(Color.FromRgb(245, 245, 247)) : new SolidColorBrush(Color.FromRgb(14, 14, 16));
-                var pw = eyeW * 0.34;
-                var ph = eyeH * 0.42;
-                ctx.DrawRoundedRectangle(pupil, null,
-                    new Rect(left + eyeW / 2 - pw / 2, cy - ph / 2, pw, ph), pw / 2, pw / 2);
-                ctx.DrawRoundedRectangle(pupil, null,
-                    new Rect(right + eyeW / 2 - pw / 2, cy - ph / 2, pw, ph), pw / 2, pw / 2);
-            }
+            ctx.DrawRoundedRectangle(TileBrush, null, new Rect(0, 0, size, size), 64 * k, 64 * k);
+            ctx.DrawRoundedRectangle(PillBrush, null, new Rect(76 * k, 88 * k, 38 * k, 80 * k), 19 * k, 19 * k);
+            ctx.DrawRoundedRectangle(PillBrush, null, new Rect(142 * k, 88 * k, 38 * k, 80 * k), 19 * k, 19 * k);
         }
         group.Freeze();
         return group;
@@ -66,4 +41,10 @@ public static class AynBrand
     }
 
     public static string Subtitle => "Ayn  ·  العين  ·  by SabrWare";
+
+    private static SolidColorBrush Freeze(SolidColorBrush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
 }

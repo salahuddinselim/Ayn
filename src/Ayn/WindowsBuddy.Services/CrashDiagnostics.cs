@@ -58,10 +58,10 @@ public static class CrashDiagnostics
 
 	private static readonly object Sync = new object();
 
-	private static readonly string[] Tools = new string[20]
+	private static readonly string[] Tools = new string[]
 	{
 		"none", "home", "clock", "units", "links", "message", "timer", "system", "clipboard", "notes",
-		"calendar", "weather", "screentime", "shelf", "files", "analytics", "revenue", "aicoding", "claude", "notch_customization"
+		"calendar", "weather", "screentime", "shelf", "files", "aicoding", "claude", "notch_customization"
 	};
 
 	private static bool _uncleanSession;

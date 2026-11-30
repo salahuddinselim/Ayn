@@ -247,19 +247,30 @@ public sealed class GlassHeroPanel : UserControl
         root.Children.Add(_frame);
         Content = root;
 
+        // Subscribe whenever the hero is in the visual tree. Unloaded removes the subscription, so a
+        // hero that is removed and re-added (Settings page rebuilds) must re-subscribe on Loaded;
+        // otherwise theme switches never reach it and it keeps the previous theme's colours.
         _themeHandler = (_, _) => Dispatcher.BeginInvoke(new Action(ApplyGlass));
-        ThemeTokens.ThemeChanged += _themeHandler;
+        Loaded += (_, _) => { ThemeTokens.ThemeChanged -= _themeHandler; ThemeTokens.ThemeChanged += _themeHandler; ApplyGlass(); };
         Unloaded += (_, _) => ThemeTokens.ThemeChanged -= _themeHandler;
         ApplyGlass();
     }
+
+    /// <summary>Minimum effective alpha for action cards (see ApplyGlass).</summary>
+    public const double GlassCardAlphaFloor = 0.55;
 
     public void ApplyGlass()
     {
         var cfg = AynExtrasService.Instance.Config;
         var bg = ThemeTokens.Target(ThemeTokens.GlassFill);
         var deep = ThemeTokens.Target(ThemeTokens.Bg);
-        _background.GradientStops[0].Color = Mix(deep, Colors.Black, 0.35);
+        // Light themes (Silver / Glass): frosted light hero with dark ink, matching docs/design-refs ref-2.
+        // Dark themes keep the deep monochrome hero.
+        bool light = ThemeTokens.IsLight;
+        _background.GradientStops[0].Color = light ? Mix(Colors.White, deep, 0.25) : Mix(deep, Colors.Black, 0.35);
         _background.GradientStops[1].Color = Mix(bg, ThemeTokens.Target(ThemeTokens.Accent), 0.12);
+        _primaryText.Color = light ? Color.FromRgb(0x11, 0x18, 0x27) : Colors.White;     // #111827
+        _secondaryText.Color = light ? Color.FromRgb(0x37, 0x41, 0x51) : Colors.White;   // #374151
 
         var accent = ThemeTokens.Target(ThemeTokens.Accent);
         var chart = ThemeTokens.Target(ThemeTokens.Chart2);
@@ -270,9 +281,13 @@ public sealed class GlassHeroPanel : UserControl
 
         var edge = ThemeTokens.Target(ThemeTokens.GlassEdge);
         var sheen = ThemeTokens.Target(ThemeTokens.GlassSheen);
-        _frameFill.Color = Color.FromArgb((byte)(bg.A * cfg.GlassOuterOpacity / 0.08 * 0.55), bg.R, bg.G, bg.B);
+        var frameAlpha = Math.Clamp(bg.A * cfg.GlassOuterOpacity / 0.08 * 0.55, 0.0, 255.0);
+        _frameFill.Color = Color.FromArgb((byte)Math.Round(frameAlpha), bg.R, bg.G, bg.B);
         _frameEdge.Color = Color.FromArgb((byte)Math.Min(255, edge.A * cfg.GlassBorderOpacity / 0.2), edge.R, edge.G, edge.B);
-        _cardFill.Color = Color.FromArgb((byte)(cfg.GlassCardOpacity * 255), deep.R, deep.G, deep.B);
+        // Readability floor: card backing never drops below 55% alpha, so text stays legible over bright wallpapers.
+        var cardAlpha = Math.Clamp(Math.Max(cfg.GlassCardOpacity, GlassCardAlphaFloor), GlassCardAlphaFloor, 1.0);
+        var cardRgb = light ? Colors.White : deep;
+        _cardFill.Color = Color.FromArgb((byte)Math.Round(cardAlpha * 255), cardRgb.R, cardRgb.G, cardRgb.B);
         _cardEdge.Color = _frameEdge.Color;
         _modeFill.Color = Color.FromArgb((byte)Math.Min(200, bg.A + 40), bg.R, bg.G, bg.B);
         _modeEdge.Color = sheen;

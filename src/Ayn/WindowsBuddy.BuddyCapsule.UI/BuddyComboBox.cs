@@ -82,7 +82,7 @@ public class BuddyComboBox : ComboBox
 		frameworkElementFactory4.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
 		frameworkElementFactory4.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
 		frameworkElementFactory4.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
-		frameworkElementFactory4.SetValue(Border.CornerRadiusProperty, new CornerRadius(12.0));
+		frameworkElementFactory4.SetValue(Border.CornerRadiusProperty, new CornerRadius(10.0));
 		frameworkElementFactory4.SetValue(Border.PaddingProperty, new Thickness(10.0, 2.0, 8.0, 2.0));
 		FrameworkElementFactory frameworkElementFactory5 = new FrameworkElementFactory(typeof(DockPanel));
 		frameworkElementFactory5.SetValue(DockPanel.LastChildFillProperty, true);
@@ -114,7 +114,7 @@ public class BuddyComboBox : ComboBox
 		frameworkElementFactory9.SetBinding(Border.BackgroundProperty, ThemeTokens.Ref(BuddyTokens.ToolSurfaceBrush));
 		frameworkElementFactory9.SetBinding(Border.BorderBrushProperty, ThemeTokens.Ref(BuddyTokens.BorderSubtleBrush));
 		frameworkElementFactory9.SetValue(Border.BorderThicknessProperty, new Thickness(1.0));
-		frameworkElementFactory9.SetValue(Border.CornerRadiusProperty, new CornerRadius(16.0));
+		frameworkElementFactory9.SetValue(Border.CornerRadiusProperty, new CornerRadius(10.0));
 		frameworkElementFactory9.SetValue(Border.PaddingProperty, new Thickness(4.0));
 		frameworkElementFactory9.SetValue(FrameworkElement.MinHeightProperty, 30.0);
 		frameworkElementFactory9.SetValue(FrameworkElement.MaxHeightProperty, 180.0);

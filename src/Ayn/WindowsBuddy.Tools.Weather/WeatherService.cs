@@ -272,7 +272,9 @@ public class WeatherService
 		catch
 		{
 		}
-		if (_prefs.FollowLocation || !_current.IsConfigured)
+		// Only locate automatically when the user chose current location. An unconfigured
+		// weather tab stays quiet (no Windows location read, no network) until a city is set.
+		if (_prefs.FollowLocation)
 		{
 			TryResolveLocationAsync();
 		}
@@ -851,6 +853,14 @@ public class WeatherService
 						};
 						delay.Start();
 					}
+					else if (!flag)
+					{
+						// The main source did not answer after its retries. Try the second source before giving up.
+						TryWttrFallback(gen, onComplete, delegate
+						{
+							Fail(offline: false, "Couldn't update weather", onComplete);
+						});
+					}
 					else
 					{
 						Fail(flag, flag ? "Offline" : "Couldn't update weather", onComplete);
@@ -867,6 +877,49 @@ public class WeatherService
 					Fail(offline: false, ex.Message, onComplete);
 				}
 			});
+		});
+	}
+
+	/// <summary>Reads the forecast from wttr.in when the main source failed. Calls <paramref name="giveUp"/> if that fails too.</summary>
+	private void TryWttrFallback(int gen, Action<bool, string> onComplete, Action giveUp)
+	{
+		string url = string.Format(CultureInfo.InvariantCulture, "https://wttr.in/{0:F4},{1:F4}?format=j1", _current.Latitude, _current.Longitude);
+		SafeWebClient client = new SafeWebClient();
+		client.DownloadStringCompleted += delegate(object s, DownloadStringCompletedEventArgs e)
+		{
+			OnUi(delegate
+			{
+				if (gen != _fetchGen) return;
+				bool ok = !e.Cancelled && e.Error == null;
+				if (ok)
+				{
+					try
+					{
+						ok = WttrFallback.TryApply(e.Result, _current);
+					}
+					catch (Exception ex)
+					{
+						TransactionLogger.Warn("wttr.in parse error: " + ex.Message);
+						ok = false;
+					}
+				}
+				if (!ok)
+				{
+					giveUp();
+					return;
+				}
+				TransactionLogger.Info("Weather read from the second source (wttr.in).");
+				_isFetching = false;
+				FetchState = WeatherFetchState.Idle;
+				_current.StatusMessage = "From wttr.in";
+				SaveCache();
+				NotifyUpdated();
+				onComplete?.Invoke(arg1: true, "Updated from wttr.in");
+			});
+		};
+		StartOffUi(client, url, delegate
+		{
+			OnUi(giveUp);
 		});
 	}
 
@@ -913,9 +966,8 @@ public class WeatherService
 		}
 		switch (status)
 		{
-		case WebExceptionStatus.NameResolutionFailure:
+		// A failed name lookup is often a brief DNS hiccup, so it is retried (not treated as offline).
 		case WebExceptionStatus.ConnectFailure:
-		case WebExceptionStatus.ProxyNameResolutionFailure:
 			return true;
 		default:
 			return false;
@@ -972,7 +1024,11 @@ public class WeatherService
 				num++;
 			}
 		}
-		current.Hourly = list;
+		// Keep the last good hourly data if this response had none (a partial/failed reply must not wipe it).
+		if (list.Count > 0 || current.Hourly == null || current.Hourly.Count == 0)
+		{
+			current.Hourly = list;
+		}
 		if (dictionary2.ContainsKey("uv_index") && dictionary2["uv_index"] != null)
 		{
 			current.UvIndex = Num(dictionary2, "uv_index");
@@ -1014,7 +1070,11 @@ public class WeatherService
 				num2++;
 			}
 		}
-		current.Forecast = list2;
+		// Same rule for the daily forecast: never replace good data with an empty list.
+		if (list2.Count > 0 || current.Forecast == null || current.Forecast.Count == 0)
+		{
+			current.Forecast = list2;
+		}
 		if (list2.Count > 0)
 		{
 			current.Sunrise = list2[0].Sunrise;
@@ -1032,7 +1092,12 @@ public class WeatherService
 		{
 			return null;
 		}
-		return value as object[];
+		// JavaScriptSerializer returns JSON arrays as List<object>, not object[]; accept both.
+		if (value is object[] direct)
+		{
+			return direct;
+		}
+		return (value as System.Collections.IEnumerable)?.Cast<object>().ToArray();
 	}
 
 	private static double Num(Dictionary<string, object> o, string key)
@@ -1590,8 +1655,9 @@ public class WeatherService
 		if (_prefs == null)
 		{
 			_prefs = new WeatherPrefs();
-			string text2 = ((_current != null) ? (_current.City ?? string.Empty) : string.Empty);
-			_prefs.FollowLocation = _current == null || !_current.IsConfigured || text2.Split(',').Length < 3;
+			// A fresh profile never reads the device location on its own. The user picks a city,
+			// or chooses "current location", which turns this on.
+			_prefs.FollowLocation = false;
 			SavePrefs();
 		}
 		if (_prefs.Recent == null)

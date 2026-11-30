@@ -6,17 +6,11 @@ namespace WindowsBuddy.Services;
 
 public static class AppLinks
 {
-	public const string Website = "https://github.com/salahuddinselim/Ayn";
 
-	public const string Buy = "https://github.com/salahuddinselim/Ayn";
 
-	public const string Privacy = "https://github.com/salahuddinselim/Ayn";
 
-	public const string Terms = "https://github.com/salahuddinselim/Ayn";
 
-	public const string Refund = "https://github.com/salahuddinselim/Ayn";
 
-	public const string Contact = "https://github.com/salahuddinselim/Ayn";
 
 	public const string SupportEmail = "contact@modistudio.online";
 

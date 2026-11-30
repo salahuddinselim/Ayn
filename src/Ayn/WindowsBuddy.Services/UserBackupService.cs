@@ -156,7 +156,7 @@ public static class UserBackupService
 	{
 		if (!ContentFiles.Contains(path) && !ExtraSettings.Contains(path))
 		{
-			if (SettingsTransaction.IsSettingsFile(path) && path != "analytics\\settings.json")
+			if (SettingsTransaction.IsSettingsFile(path))
 			{
 				return path != "settings\\first_run_state.json";
 			}

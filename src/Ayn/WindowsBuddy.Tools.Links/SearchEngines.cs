@@ -8,7 +8,6 @@ internal static class SearchEngines
 	{
 		List<SearchEngineItem> list = new List<SearchEngineItem>();
 		list.Add(new SearchEngineItem("Google", "https://www.google.com/search?q={0}", "google.com"));
-		list.Add(new SearchEngineItem("YouTube", "https://www.youtube.com/results?search_query={0}", "youtube.com"));
 		list.Add(new SearchEngineItem("GitHub", "https://github.com/search?q={0}", "github.com"));
 		list.Add(new SearchEngineItem("Stack Overflow", "https://stackoverflow.com/search?q={0}", "stackoverflow.com"));
 		list.Add(new SearchEngineItem("ChatGPT", "https://chatgpt.com/?q={0}", "chatgpt.com"));

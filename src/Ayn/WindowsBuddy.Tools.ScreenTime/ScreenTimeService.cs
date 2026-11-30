@@ -101,8 +101,6 @@ public class ScreenTimeService
 		}
 	}
 
-	public string ForegroundCategory { get; private set; }
-
 	public int DailyLimitSeconds
 	{
 		get
@@ -428,57 +426,6 @@ public class ScreenTimeService
 		}
 	}
 
-	public static string ClassifyPetCategory(string process)
-	{
-		switch ((process ?? "").ToLowerInvariant())
-		{
-		case "code":
-		case "devenv":
-		case "rider64":
-		case "pycharm64":
-		case "idea64":
-		case "windowsTerminal":
-		case "windowsterminal":
-			return "coding";
-		case "vlc":
-		case "mpv":
-		case "wmplayer":
-		case "moviesandtv":
-		case "video.ui":
-			return "video";
-		case "spotify":
-		case "music.ui":
-		case "itunes":
-		case "foobar2000":
-			return "music";
-		case "winword":
-		case "excel":
-		case "powerpnt":
-		case "onenote":
-		case "outlook":
-		case "olk":
-		case "notion":
-		case "acrobat":
-		case "soffice.bin":
-			return "office";
-		case "minecraft":
-		case "javaw":
-		case "robloxplayerbeta":
-		case "valorant":
-		case "cs2":
-		case "csgo":
-		case "gta5":
-		case "league of legends":
-		case "fortniteclient-win64-shipping":
-		case "rocketleague":
-		case "eldenring":
-		case "overwatch":
-			return "gaming";
-		default:
-			return "other";
-		}
-	}
-
 	private static int NormalizeLimit(int seconds)
 	{
 		if (seconds <= 0)
@@ -764,14 +711,6 @@ public class ScreenTimeService
 										processName = process2.ProcessName;
 									}
 								}
-								string petCategory = ClassifyPetCategory(processName);
-								_ui.BeginInvoke((Action)delegate
-								{
-									if (generation == _activityGeneration)
-									{
-										ForegroundCategory = petCategory;
-									}
-								});
 								string friendlyName = GetFriendlyAppName(processName);
 								if (!IsInternalSystemHost(friendlyName))
 								{

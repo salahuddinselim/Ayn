@@ -132,7 +132,7 @@ public static class BuddyTheme
 
 	public static readonly Brush CardFill = ThemeTokens.Surface;
 
-	public static readonly Brush CardFillHover = ThemeTokens.Surface2;
+	public static Brush CardFillHover => ThemeTokens.HoverFill;
 
 	public static readonly Brush CardBorder = Brushes.Transparent;
 

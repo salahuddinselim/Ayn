@@ -22,6 +22,11 @@ public sealed class BuddyDockSlot : Border
 
 	private readonly SolidColorBrush _fill = new SolidColorBrush(Colors.Transparent);
 
+	private readonly ScaleTransform _scale = new ScaleTransform(1.0, 1.0);
+
+	/// <summary>Rounded square (not a circle): corner radius, in DIPs.</summary>
+	public const double Corner = 10.0;
+
 	private bool _active;
 
 	private bool _hover;
@@ -40,7 +45,7 @@ public sealed class BuddyDockSlot : Border
 		_icon = icon;
 		base.Width = 36.0;
 		base.Height = 36.0;
-		base.CornerRadius = new CornerRadius(18.0);
+		base.CornerRadius = new CornerRadius(Corner);
 		base.Background = _fill;
 		BuddyTheme.Crisp(this);
 		_glyph = new ContentControl
@@ -53,6 +58,9 @@ public sealed class BuddyDockSlot : Border
 			HorizontalAlignment = HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Center
 		};
+		// The hover grow applies to the glyph; the slot's own transform is used by BuddyTheme.Pressable for presses.
+		_glyph.RenderTransformOrigin = new Point(0.5, 0.5);
+		_glyph.RenderTransform = _scale;
 		Child = _glyph;
 		BuddyTheme.Pressable(this);
 		SetInk();
@@ -104,19 +112,28 @@ public sealed class BuddyDockSlot : Border
 		bool flag = (_hover || _focused) && !_active;
 		Color color = BuddyTheme.ColorOf(ThemeTokens.Text);
 		Color color2 = (_active ? BuddyTheme.ColorOf(ThemeTokens.Inverse) : (flag ? color : Color.FromArgb(140, color.R, color.G, color.B)));
-		Color color3 = BuddyTheme.ColorOf(ThemeTokens.Selection);
-		Color color4 = Color.FromArgb(0, color3.R, color3.G, color3.B);
+		// Hover tint follows the current theme's accent, so it matches each look. Active keeps its own pill.
+		Color accent = BuddyTheme.ColorOf(ThemeTokens.Accent);
+		Color color4 = flag ? Color.FromArgb(56, accent.R, accent.G, accent.B) : Color.FromArgb(0, accent.R, accent.G, accent.B);
+		double targetScale = flag ? 1.14 : 1.0;
 		if (!animate || !CapsuleMotion.AnimationsEnabled)
 		{
 			_ink.BeginAnimation(SolidColorBrush.ColorProperty, null);
 			_fill.BeginAnimation(SolidColorBrush.ColorProperty, null);
 			_ink.Color = color2;
 			_fill.Color = color4;
+			_scale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+			_scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+			_scale.ScaleX = (_scale.ScaleY = targetScale);
 		}
 		else
 		{
 			_ink.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color2, BuddyTheme.Hover));
-			_fill.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color4, BuddyTheme.Hover));
+			_fill.BeginAnimation(SolidColorBrush.ColorProperty, new ColorAnimation(color4, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+			// Springy grow on hover (slight overshoot), then settle.
+			var grow = new DoubleAnimation(targetScale, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 } };
+			_scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+			_scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow.Clone());
 		}
 	}
 }

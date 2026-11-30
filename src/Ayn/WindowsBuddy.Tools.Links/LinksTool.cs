@@ -545,14 +545,11 @@ public class LinksTool : IBuddyTool, IEscapeAware
 	private void ShowEnginePicker(FrameworkElement anchor)
 	{
 		List<SearchEngineItem> list = SearchEngines.CreateDefaults();
-		list.AddRange(new SearchEngineItem[8]
+		list.AddRange(new SearchEngineItem[]
 		{
 			new SearchEngineItem("Bing", "https://www.bing.com/search?q=%s", "bing.com"),
 			new SearchEngineItem("DuckDuckGo", "https://duckduckgo.com/?q=%s", "duckduckgo.com"),
 			new SearchEngineItem("Wikipedia", "https://en.wikipedia.org/w/index.php?search=%s", "wikipedia.org"),
-			new SearchEngineItem("Amazon", "https://www.amazon.com/s?k=%s", "amazon.com"),
-			new SearchEngineItem("Reddit", "https://www.reddit.com/search/?q=%s", "reddit.com"),
-			new SearchEngineItem("X", "https://x.com/search?q=%s", "x.com"),
 			new SearchEngineItem("Maps", "https://www.google.com/maps/search/%s", "google.com"),
 			new SearchEngineItem("Translate", "https://translate.google.com/?sl=auto&tl=en&text=%s", "translate.google.com")
 		});

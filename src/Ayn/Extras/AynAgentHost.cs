@@ -44,19 +44,32 @@ public sealed class AynAgentHost : IDisposable
         _agent = new AynAgentService(new OllamaLlm(), _tools, _sessions);
     }
 
-    public static void Start()
+    // The agent is created on the first AI request, never during application startup.
+    // LazyService shares one initialization between concurrent callers and retries after failure.
+    private static readonly Ayn.Agent.LazyService<AynAgentHost> Lazy = new(
+        ct => Task.Run(() => Create(ct), ct),
+        host => { host.Dispose(); return ValueTask.CompletedTask; });
+
+    public static Task<AynAgentHost> GetAsync(CancellationToken ct = default) => Lazy.GetAsync(ct);
+
+    public static Ayn.Agent.LazyServiceState LifecycleState => Lazy.State;
+
+    /// <summary>Stops the agent if it was started. Safe to call when it never started.</summary>
+    public static ValueTask ShutdownAsync() => Lazy.DisposeAsync();
+
+    private static AynAgentHost Create(CancellationToken ct)
     {
-        if (Instance is not null) return;
-        // Keep startup off the UI thread; the agent is not needed until invoked.
-        _ = Task.Run(() =>
+        ct.ThrowIfCancellationRequested();
+        var host = new AynAgentHost
         {
-            if (Instance is not null) return;
-            Instance = new AynAgentHost
-            {
-                ApprovalGate = command => CapsuleWindow.Instance?.AskSandboxApproval(command) ?? false
-            };
-        });
+            ApprovalGate = command => CapsuleWindow.Instance?.AskSandboxApproval(command) ?? false
+        };
+        Instance = host;
+        return host;
     }
+
+    /// <summary>The agent used by the Assistant tab (created lazily through <see cref="GetAsync"/>).</summary>
+    public AynAgentService Agent => _agent;
 
     public Task<AgentTurn> AskAsync(string input, CancellationToken ct = default)
         => _agent.RunAsync("notch", input, BuildContext(), ct);
@@ -135,6 +148,34 @@ public sealed class AynAgentHost : IDisposable
                 managedMemoryMb = GC.GetTotalMemory(false) / 1048576,
                 cpuOnly = true
             })));
+        Register("get_unread_emails", "Read the latest unread Gmail messages (sender, subject, time, snippet)",
+            "{\"type\":\"object\",\"properties\":{\"limit\":{\"type\":\"integer\",\"description\":\"How many messages\"}}}",
+            async (args, ct) =>
+            {
+                int limit = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("limit", out var v)
+                    && v.TryGetInt32(out var n) ? Math.Clamp(n, 1, 25) : 5;
+                var snapshot = await GmailImapService.Instance.SyncAsync(false, ct);
+                var items = snapshot.Latest.Where(m => m.IsUnread).Take(limit)
+                    .Select(m => new { m.From, m.Subject, m.Date, m.Snippet, m.Id });
+                return JsonSerializer.Serialize(new { unread = snapshot.Unread, cached = snapshot.FromCache, items });
+            });
+        Register("summarize_inbox", "Bulleted briefing of unread mail and action items",
+            "{\"type\":\"object\"}",
+            async (_, ct) => await AiModels.AssistantTools.SummarizeInboxAsync(ct));
+        Register("get_today_calendar_events", "Today's events from the private iCal calendar",
+            "{\"type\":\"object\"}",
+            async (_, ct) => await AiModels.AssistantTools.TodayEventsAsync(ct));
+        Register("get_upcoming_calendar_events", "Calendar events in the next N days",
+            "{\"type\":\"object\",\"properties\":{\"days\":{\"type\":\"integer\"}}}",
+            async (args, ct) =>
+            {
+                int days = args.ValueKind == JsonValueKind.Object && args.TryGetProperty("days", out var v)
+                    && v.TryGetInt32(out var n) ? Math.Clamp(n, 1, 30) : 7;
+                return await AiModels.AssistantTools.UpcomingEventsAsync(days, ct);
+            });
+        Register("get_morning_briefing", "Calendar, unread mail, to-dos, next Salat and weather in one card",
+            "{\"type\":\"object\"}",
+            async (_, ct) => await AiModels.AssistantTools.MorningBriefingAsync(ct));
         Register("powershell_sandbox", "Read-only PowerShell command (requires explicit notch approval)",
             "{\"type\":\"object\",\"properties\":{\"command\":{\"type\":\"string\"}}}",
             (args, _) =>

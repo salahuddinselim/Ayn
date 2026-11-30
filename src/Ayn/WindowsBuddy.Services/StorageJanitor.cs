@@ -182,14 +182,6 @@ public static class StorageJanitor
 		});
 		list.Add(new Policy
 		{
-			Name = "analytics cache",
-			Folder = Path.Combine(Data, "analytics", "cache"),
-			Recursive = true,
-			MaxBytes = 10485760L,
-			MaxAgeDays = 60
-		});
-		list.Add(new Policy
-		{
 			Name = "cursor snapshots",
 			Folder = Path.Combine(Data, "snapshots"),
 			Pattern = "cursor_snapshot_*.json",
@@ -347,7 +339,6 @@ public static class StorageJanitor
 		dictionary.Add("EmojiCache", "3000 files / 30 MB");
 		dictionary.Add("emoji", "recent list (fixed size)");
 		dictionary.Add("links", "your bookmarks; favicons 500 / 10 MB");
-		dictionary.Add("analytics", "cache 10 MB / 60 d");
 		dictionary.Add("snapshots", "10 newest");
 		dictionary.Add("backups", "10 newest + legacy archive (kept)");
 		dictionary.Add("fonts", "current version only");

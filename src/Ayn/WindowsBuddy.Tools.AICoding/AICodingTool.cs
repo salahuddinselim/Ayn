@@ -306,6 +306,8 @@ public class AICodingTool : IBuddyTool, IEscapeAware, IHeaderStatusLead
 
 		public void SetRows(List<FrameworkElement> rows)
 		{
+			// Start at the top, so the first rows (for example Claude Code) are never hidden by an old scroll position.
+			Jump(0.0);
 			_stack.Children.Clear();
 			for (int i = 0; i < rows.Count; i++)
 			{
@@ -1371,7 +1373,8 @@ public class AICodingTool : IBuddyTool, IEscapeAware, IHeaderStatusLead
 			{
 				SetFilter(row.Agent);
 			}) : null);
-			list2.Add(new AgentRow(item, flag5, top, click, flag6 ? 34 : 40));
+			// Three agents must all fit in the card without scrolling, so rows are a little shorter then.
+			list2.Add(new AgentRow(item, flag5, top, click, flag6 ? 34 : (list.Count > 2 ? 30 : 40)));
 		}
 		if (flag6)
 		{

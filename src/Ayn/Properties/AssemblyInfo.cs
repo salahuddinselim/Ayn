@@ -2,10 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-[assembly: InternalsVisibleTo("PetStripsQA")]
-[assembly: AssemblyInformationalVersion("2.0.0")]
-[assembly: InternalsVisibleTo("PetCpuProfileQA")]
-[assembly: InternalsVisibleTo("PetBigWaitQA")]
+[assembly: AssemblyInformationalVersion("2.1.1")]
 [assembly: Guid("8B8F7B5E-3D2A-4D78-9892-2E7E44265A10")]
 [assembly: AssemblyFileVersion("2.1.1.0")]
 [assembly: InternalsVisibleTo("NotchOpacityQA")]
@@ -27,7 +24,6 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("ExpiredNotchQA")]
 [assembly: InternalsVisibleTo("NotchMessages155QA")]
 [assembly: InternalsVisibleTo("Weather156QA")]
-[assembly: InternalsVisibleTo("PetOpenFrameQA")]
 [assembly: InternalsVisibleTo("TrayQuitQA")]
 [assembly: InternalsVisibleTo("RealExeQuitQA")]
 [assembly: InternalsVisibleTo("ExpandContentQA")]
@@ -43,9 +39,4 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("Release158QA")]
 [assembly: InternalsVisibleTo("Release159QA")]
 [assembly: InternalsVisibleTo("EyesQA")]
-[assembly: InternalsVisibleTo("PetBehaviorQA")]
-[assembly: InternalsVisibleTo("PetNotchSizeQA")]
-[assembly: InternalsVisibleTo("PetMotionQA")]
-[assembly: InternalsVisibleTo("PetSoakQA")]
-[assembly: InternalsVisibleTo("PetHandoffQA")]
 [assembly: AssemblyVersion("2.1.1.0")]

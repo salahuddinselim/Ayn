@@ -25,7 +25,6 @@ using WindowsBuddy.Core;
 using WindowsBuddy.Services;
 using WindowsBuddy.Tools;
 using WindowsBuddy.Tools.AICoding;
-using WindowsBuddy.Tools.Analytics;
 using WindowsBuddy.Tools.Calendar;
 using WindowsBuddy.Tools.Clipboard;
 using WindowsBuddy.Tools.Clock;
@@ -137,8 +136,6 @@ internal sealed class SettingsWindow : Window
 	private bool _showingSearch;
 
 	private EventHandler _toolsUpdated;
-
-	private EventHandler _licenseChanged;
 
 	private bool _suppressToolsRefresh;
 
@@ -289,11 +286,6 @@ internal sealed class SettingsWindow : Window
 			}
 		};
 		ToolRegistry.Instance.ToolsUpdated += _toolsUpdated;
-		_licenseChanged = delegate
-		{
-			base.Dispatcher.BeginInvoke(new Action(OnLicenseChanged));
-		};
-		LicenseStub.Changed += _licenseChanged;
 		base.KeyDown += OnWindowKeyDown;
 		base.PreviewKeyDown += OnWindowPreviewKeyDown;
 		base.LostKeyboardFocus += delegate
@@ -469,11 +461,81 @@ internal sealed class SettingsWindow : Window
 		var cfg = WindowsBuddy.Extras.AynExtrasService.Instance.Config;
 		var fill = ThemeTokens.Target(ThemeTokens.GlassFill);
 		var deep = ThemeTokens.Target(ThemeTokens.Bg);
-		var alpha = (byte)Math.Round(fill.A * (1.0 - cfg.SettingsTransparency / 100.0));
+		// "Outer frame opacity" (0-40% slider) drives the window frost: 0% -> 80%, 40% -> 100%.
+		// A 55% floor still applies when "Settings window" transparency is pushed toward 100%,
+		// so Settings text never becomes unreadable over busy wallpapers.
+		// Glass uses a real acrylic blur behind the window, so its frost is thinner and the blur shows through.
+		// Other themes keep the solid-ish frost.
+		var glass = IsGlassTheme();
+		var t = Math.Clamp(cfg.GlassOuterOpacity / 0.40, 0.0, 1.0);
+		var frame = glass ? 0.40 + 0.10 * t : 0.80 + 0.20 * t;
+		var visible = Math.Max(glass ? 0.35 : 0.45, frame * (1.0 - cfg.SettingsTransparency / 100.0));
+		var alpha = (byte)Math.Round(255.0 * Math.Min(1.0, visible));
 		_contentFill.Color = System.Windows.Media.Color.FromArgb(alpha, fill.R, fill.G, fill.B);
-		_sidebarFill.Color = System.Windows.Media.Color.FromArgb(alpha, deep.R, deep.G, deep.B);
+		_sidebarFill.Color = System.Windows.Media.Color.FromArgb(glass ? (byte)Math.Min(255, alpha + 25) : alpha, deep.R, deep.G, deep.B);
 		if (_contentGrid != null) _contentGrid.Background = _contentFill;
 		if (_sidebarBorder != null) _sidebarBorder.Background = _sidebarFill;
+		ApplyAcrylicForTheme();
+	}
+
+	private static bool IsGlassTheme() => string.Equals(ThemeTokens.Current?.Id, "Glass", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>Frosted acrylic blur behind the window for the Glass theme; off for every other theme.</summary>
+	private void ApplyAcrylicForTheme()
+	{
+		try
+		{
+			IntPtr handle = new WindowInteropHelper(this).Handle;
+			if (handle == IntPtr.Zero) return;
+			// ABGR tint: about 35% white frost for Glass.
+			SetAcrylic(handle, IsGlassTheme() ? 0x59FFFFFFu : 0u, IsGlassTheme());
+		}
+		catch
+		{
+		}
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct AccentPolicy
+	{
+		public int AccentState;
+		public int AccentFlags;
+		public uint GradientColor;
+		public int AnimationId;
+	}
+
+	[StructLayout(LayoutKind.Sequential)]
+	private struct WindowCompositionAttributeData
+	{
+		public int Attribute;
+		public IntPtr Data;
+		public int SizeOfData;
+	}
+
+	[DllImport("user32.dll")]
+	private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
+
+	private static void SetAcrylic(IntPtr hwnd, uint abgrTint, bool enable)
+	{
+		var policy = new AccentPolicy
+		{
+			AccentState = enable ? 4 : 0, // 4 = ACCENT_ENABLE_ACRYLICBLURBEHIND, 0 = disabled
+			AccentFlags = enable ? 2 : 0,
+			GradientColor = abgrTint,
+			AnimationId = 0
+		};
+		int size = Marshal.SizeOf(policy);
+		IntPtr ptr = Marshal.AllocHGlobal(size);
+		try
+		{
+			Marshal.StructureToPtr(policy, ptr, false);
+			var data = new WindowCompositionAttributeData { Attribute = 19, Data = ptr, SizeOfData = size }; // 19 = WCA_ACCENT_POLICY
+			SetWindowCompositionAttribute(hwnd, ref data);
+		}
+		finally
+		{
+			Marshal.FreeHGlobal(ptr);
+		}
 	}
 
 	private void ApplyDwmStyle()
@@ -484,6 +546,7 @@ internal sealed class SettingsWindow : Window
 			int windowLong = GetWindowLong32(handle, -16);
 			SetWindowLong32(handle, -16, windowLong & -65537);
 			SetDarkTitleBar(handle, DwmSetWindowAttribute);
+			ApplyAcrylicForTheme();
 			int value = 2;
 			DwmSetWindowAttribute(handle, 33, ref value, 4);
 			bool glass = string.Equals(NotchConfig.Instance.AppTheme, "Glass", StringComparison.OrdinalIgnoreCase);
@@ -669,7 +732,6 @@ internal sealed class SettingsWindow : Window
 		_currentCached = null;
 		_pageGrid.Children.Clear();
 		ToolRegistry.Instance.ToolsUpdated -= _toolsUpdated;
-		LicenseStub.Changed -= _licenseChanged;
 		_pageHost.Content = null;
 		if (_current == this)
 		{
@@ -786,25 +848,11 @@ internal sealed class SettingsWindow : Window
 		stackPanel.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
 		stackPanel.Margin = new Thickness(0.0, 12.0, 0.0, 4.0);
 		StackPanel stackPanel2 = stackPanel;
-		FrameworkElement element = CreateFooterLink("Help", delegate
-		{
-			AppLinks.Open("https://github.com/salahuddinselim/Ayn");
-		});
-		TextBlock element2 = CreateFooterDot();
-		FrameworkElement element3 = CreateFooterLink("Feedback", delegate
-		{
-			AppLinks.Open("https://github.com/salahuddinselim/Ayn");
-		});
-		TextBlock element4 = CreateFooterDot();
 		string text = "v" + SettingsPages.ShortVersion();
 		FrameworkElement element5 = CreateFooterLink(text, delegate
 		{
 			Navigate("about");
 		});
-		stackPanel2.Children.Add(element);
-		stackPanel2.Children.Add(element2);
-		stackPanel2.Children.Add(element3);
-		stackPanel2.Children.Add(element4);
 		stackPanel2.Children.Add(element5);
 		return stackPanel2;
 	}
@@ -833,46 +881,13 @@ internal sealed class SettingsWindow : Window
 		return textBlock;
 	}
 
-	private void OnLicenseChanged()
-	{
-		RefreshBrand();
-		InvalidatePage("license");
-	}
-
 	private void RefreshBrand()
 	{
 		if (_brandStatus == null)
 		{
 			return;
 		}
-		LicenseStatus licenseStatus;
-		try
-		{
-			licenseStatus = LicenseStub.Status;
-		}
-		catch (Exception ex)
-		{
-			TransactionLogger.Warn("License state unavailable: " + ex.Message);
-			licenseStatus = LicenseStatus.NotActivated;
-		}
-		licenseStatus = LicenseStatus.Active;
-		string text;
-		switch (licenseStatus)
-		{
-		case LicenseStatus.Active:
-			text = "Ayn · SabrWare";
-			break;
-		case LicenseStatus.Ayn:
-		{
-			int trialDaysLeft = LicenseStub.AynDaysLeft;
-			text = ((trialDaysLeft > 1) ? $"Ayn · {trialDaysLeft} days left" : ((trialDaysLeft == 1) ? "Ayn · 1 day left" : "Ayn"));
-			break;
-		}
-		default:
-			text = (SafeAynStarted() ? "Ayn" : ((LicenseStub.Access == AccessState.Offline) ? "Connect to the internet to start your trial" : ((LicenseStub.Access == AccessState.Checking) ? "Checking your trial…" : "Not activated")));
-			break;
-		}
-		_brandStatus.Text = text;
+		_brandStatus.Text = "Ayn · SabrWare";
 		if (_trialCard == null)
 		{
 			return;
@@ -882,76 +897,15 @@ internal sealed class SettingsWindow : Window
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		grid.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = GridLength.Auto
-		});
 		StackPanel stackPanel = new StackPanel();
 		stackPanel.VerticalAlignment = VerticalAlignment.Center;
-		StackPanel stackPanel2 = stackPanel;
-		if (licenseStatus == LicenseStatus.Active)
-		{
-			TextBlock element = SettingsTheme.Text("Ayn", 13.5, SettingsTheme.TextPrimary, AynType.Medium);
-			stackPanel2.Children.Add(element);
-			TextBlock textBlock = SettingsTheme.Text("Ayn · SabrWare", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-			textBlock.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
-			stackPanel2.Children.Add(textBlock);
-			grid.Children.Add(stackPanel2);
-			_trialCard.Child = grid;
-			return;
-		}
-		TextBlock element2 = SettingsTheme.Text("Ayn", 13.5, SettingsTheme.TextPrimary, AynType.Medium);
-		stackPanel2.Children.Add(element2);
-		int trialDaysLeft2 = LicenseStub.AynDaysLeft;
-		string text2 = ((trialDaysLeft2 > 1) ? $"{trialDaysLeft2} days left" : ((trialDaysLeft2 == 1) ? "1 day left" : "Ayn"));
-		TextBlock textBlock2 = SettingsTheme.Text(text2, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-		textBlock2.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
-		stackPanel2.Children.Add(textBlock2);
-		grid.Children.Add(stackPanel2);
-		SClickable sClickable = new SClickable(8.0, "Upgrade");
-		sClickable.VisualRole = SVisualRole.Primary;
-		sClickable.Height = 32.0;
-		sClickable.CornerRadius = new CornerRadius(6.0);
-		sClickable.Background = SettingsTheme.PrimaryButtonBg;
-		sClickable.Cursor = System.Windows.Input.Cursors.Hand;
-		sClickable.Padding = new Thickness(12.0, 0.0, 12.0, 0.0);
-		sClickable.VerticalAlignment = VerticalAlignment.Center;
-		SClickable sClickable2 = sClickable;
-		TextBlock textBlock3 = SettingsTheme.Text("Upgrade", 13.5, SettingsTheme.PrimaryButtonText, AynType.Medium);
-		textBlock3.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-		textBlock3.VerticalAlignment = VerticalAlignment.Center;
-		sClickable2.Child = textBlock3;
-		sClickable2.Click += delegate
-		{
-			AppLinks.Open("https://github.com/salahuddinselim/Ayn");
-		};
-		Grid.SetColumn(sClickable2, 1);
-		grid.Children.Add(sClickable2);
+		TextBlock element = SettingsTheme.Text("Ayn", 13.5, SettingsTheme.TextPrimary, AynType.Medium);
+		stackPanel.Children.Add(element);
+		TextBlock textBlock = SettingsTheme.Text("Ayn · SabrWare", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		textBlock.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
+		stackPanel.Children.Add(textBlock);
+		grid.Children.Add(stackPanel);
 		_trialCard.Child = grid;
-	}
-
-	private static string SafeStatusLine()
-	{
-		try
-		{
-			return LicenseStub.StatusLine;
-		}
-		catch
-		{
-			return "Ayn";
-		}
-	}
-
-	private static bool SafeAynStarted()
-	{
-		try
-		{
-			return LicenseStub.AynStarted;
-		}
-		catch
-		{
-			return false;
-		}
 	}
 
 	private void BuildNav()
@@ -1298,9 +1252,6 @@ internal sealed class SettingsWindow : Window
 						default:
 							obj = null;
 							break;
-						case "AnalyticsService":
-							obj = new string[1] { "module:analytics" };
-							break;
 						case "AICodingService":
 							obj = new string[1] { "module:aicoding" };
 							break;
@@ -1428,19 +1379,6 @@ internal sealed class SettingsWindow : Window
 			_stateUnhooks.Add(delegate
 			{
 				service6.Updated -= _staleHandler;
-			});
-		}
-		if (key == "module:analytics" && _observedStores.Add("analytics"))
-		{
-			AnalyticsService service7 = AnalyticsService.Instance;
-			Action changed = delegate
-			{
-				QueueStateRefresh(service7);
-			};
-			service7.SettingsChanged += changed;
-			_stateUnhooks.Add(delegate
-			{
-				service7.SettingsChanged -= changed;
 			});
 		}
 	}

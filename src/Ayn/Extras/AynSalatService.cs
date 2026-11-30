@@ -7,8 +7,22 @@ public sealed record AynPrayerTime(string Name, DateTime Time);
 
 public sealed class AynSalatService
 {
+    /// <summary>Calculation methods shown in the settings dropdown: stored key and display label.</summary>
+    public static readonly (string Key, string Label)[] MethodOptions =
+    {
+        ("KarachiHanafi", "Karachi · Hanafi"),
+        ("Karachi", "Karachi · Shafi'i"),
+        ("MWL", "Muslim World League"),
+        ("ISNA", "ISNA (North America)"),
+        ("Umm al-Qura", "Umm al-Qura"),
+        ("Egyptian", "Egyptian")
+    };
+
+    public const string DefaultMethod = "KarachiHanafi";
+
     private static readonly Dictionary<string, (double Fajr, double Isha)> Methods = new()
     {
+        ["KarachiHanafi"] = (18, 18),
         ["Karachi"] = (18, 17),
         ["ISNA"] = (15, 15),
         ["Egyptian"] = (19.5, 17.5),
@@ -16,14 +30,19 @@ public sealed class AynSalatService
         ["MWL"] = (18, 17)
     };
 
+    public static string MethodLabel(string key) =>
+        Array.Find(MethodOptions, o => string.Equals(o.Key, key, StringComparison.OrdinalIgnoreCase)).Label ?? MethodOptions[0].Label;
+
     public IReadOnlyList<AynPrayerTime> GetTimes(DateOnly date, double latitude, double longitude, string method, string timeZoneId)
     {
         var tz = ResolveZone(timeZoneId);
-        var cfg = Methods.TryGetValue(method, out var m) ? m : Methods["Karachi"];
+        var cfg = Methods.TryGetValue(method, out var m) ? m : Methods[DefaultMethod];
+        // Hanafi madhab uses a shadow length of 2 for Asr; the others use 1.
+        var asrShadow = string.Equals(method, "KarachiHanafi", StringComparison.OrdinalIgnoreCase) ? 2.0 : 1.0;
         var julian = ToJulian(date.Year, date.Month, date.Day) - longitude / 1440.0;
         var (declination, equationOfTime) = SunPosition(julian);
         var dhuhr = 12.0 - longitude / 15.0 - equationOfTime / 60.0;
-        var asr = Math.Atan(1.0 / (1.0 + Math.Tan(Deg(Math.Abs(latitude - declination))))) * 180 / Math.PI;
+        var asr = Math.Atan(1.0 / (asrShadow + Math.Tan(Deg(Math.Abs(latitude - declination))))) * 180 / Math.PI;
         var maghrib = -0.833 - 0.04 * Math.Sqrt(Math.Max(0, 900 - latitude * latitude));
 
         var parts = new (string Name, double Fraction)[]

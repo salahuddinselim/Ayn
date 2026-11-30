@@ -14,7 +14,6 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Services.Bluetooth;
-using WindowsBuddy.Services.Pet;
 
 namespace WindowsBuddy.BuddyCapsule.Renderer;
 
@@ -428,12 +427,11 @@ internal static class BluetoothPresentation
 		{
 			Width = GridLength.Auto
 		});
-		bool pet = PetPreferences.Instance.Enabled;
 		ContentControl icon = new ContentControl
 		{
 			Width = size,
 			Height = size,
-			Content = (pet ? new AynRobotMark(size) : LiveMessageVisuals.Glyph(Fallback(name), size, LiveMessageVisuals.Blue)),
+			Content = LiveMessageVisuals.Glyph(Fallback(name), size, LiveMessageVisuals.Blue),
 			Focusable = false
 		};
 		icon.Margin = new Thickness(0.0, 0.0, 10.0 * scale, 0.0);
@@ -473,23 +471,20 @@ internal static class BluetoothPresentation
 		host.Children.Add(battery);
 		Action<DeviceVisual> apply = delegate(DeviceVisual visual)
 		{
-			if (!pet)
+			if (visual.Image != null)
 			{
-				if (visual.Image != null)
+				icon.Content = new Image
 				{
-					icon.Content = new Image
-					{
-						Source = visual.Image,
-						Width = size,
-						Height = size,
-						Stretch = Stretch.Uniform,
-						SnapsToDevicePixels = true
-					};
-				}
-				else
-				{
-					icon.Content = LiveMessageVisuals.Glyph(visual.Category ?? Fallback(name), size, LiveMessageVisuals.Blue);
-				}
+					Source = visual.Image,
+					Width = size,
+					Height = size,
+					Stretch = Stretch.Uniform,
+					SnapsToDevicePixels = true
+				};
+			}
+			else
+			{
+				icon.Content = LiveMessageVisuals.Glyph(visual.Category ?? Fallback(name), size, LiveMessageVisuals.Blue);
 			}
 			AutomationProperties.SetName(icon, visual.Source ?? "Device class fallback");
 			battery.Children.Clear();

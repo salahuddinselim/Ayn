@@ -9,7 +9,6 @@ using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools.Message;
 
 namespace WindowsBuddy.BuddyCapsule.Activity;
@@ -122,8 +121,6 @@ public sealed class PillActivityArbiter
 	private string _lastBluetoothDevice;
 
 	private readonly List<ActivityTimelineEntry> _timeline = new List<ActivityTimelineEntry>();
-
-	private PillActivitySnapshot _petHeldMedia;
 
 	private bool _suppressed;
 
@@ -248,8 +245,6 @@ public sealed class PillActivityArbiter
 		}
 	}
 
-	private static bool PetOn => PetPreferences.Instance.Enabled;
-
 	public bool IsSuppressed
 	{
 		get
@@ -307,62 +302,8 @@ public sealed class PillActivityArbiter
 		}
 	}
 
-	private static bool PetOwnsPassive(string kind)
-	{
-		if (!PetOn)
-		{
-			return false;
-		}
-		PetEngine.ObservePassive(kind);
-		return true;
-	}
-
-	private bool PetHoldsMedia(PillActivitySnapshot snapshot)
-	{
-		if (!PetOn)
-		{
-			_petHeldMedia = null;
-			return false;
-		}
-		_petHeldMedia = snapshot;
-		return true;
-	}
-
-	private void OnPetPreferencesChanged()
-	{
-		Application current = Application.Current;
-		if (current != null && current.Dispatcher != null && !current.Dispatcher.CheckAccess())
-		{
-			try
-			{
-				current.Dispatcher.BeginInvoke(new Action(OnPetPreferencesChanged));
-				return;
-			}
-			catch
-			{
-				return;
-			}
-		}
-		if (PetOn)
-		{
-			ClearMedia();
-		}
-		else if (_petHeldMedia != null)
-		{
-			PillActivitySnapshot petHeldMedia = _petHeldMedia;
-			_petHeldMedia = null;
-			PublishMedia(petHeldMedia);
-		}
-	}
-
 	private PillActivityArbiter()
 	{
-		PetPreferences instance = PetPreferences.Instance;
-		EventHandler value = delegate
-		{
-			OnPetPreferencesChanged();
-		};
-		instance.Changed += value;
 		_transientExpiryTimer = new Deadline(this, OnTransientExpiryTimerCallback);
 		_timerPauseExpiryTimer = new Deadline(this, OnTimerPauseExpiryCallback);
 		_mediaPauseExpiryTimer = new Deadline(this, OnMediaPauseExpiryCallback);
@@ -630,10 +571,6 @@ public sealed class PillActivityArbiter
 
 	public void PublishClipboardCopied(string label = null)
 	{
-		if (PetOwnsPassive("clipboard"))
-		{
-			return;
-		}
 		NotchConfig instance = NotchConfig.Instance;
 		if (instance != null && !instance.ShowClipboardToast)
 		{
@@ -659,11 +596,8 @@ public sealed class PillActivityArbiter
 
 	public void PublishVolume(int volumePercent, bool isMuted)
 	{
-		if (!PetOwnsPassive("volume"))
-		{
-			PillActivitySnapshot snapshot = new PillActivitySnapshot("volume_feedback", "volume", ActivityTier.Tier1_Transient, ActivityType.Volume, isMuted ? "Muted" : (volumePercent + "%"), "Volume", volumePercent + "%", (double sz, Brush br) => VectorIcons.CreateVolumeIcon(sz, br, isMuted, volumePercent), null, isMuted ? NotchInk.Danger : null, (double)volumePercent / 100.0, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Volume, isPlaying: false, null, null, null, "system", volumePercent);
-			PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
-		}
+		PillActivitySnapshot snapshot = new PillActivitySnapshot("volume_feedback", "volume", ActivityTier.Tier1_Transient, ActivityType.Volume, isMuted ? "Muted" : (volumePercent + "%"), "Volume", volumePercent + "%", (double sz, Brush br) => VectorIcons.CreateVolumeIcon(sz, br, isMuted, volumePercent), null, isMuted ? NotchInk.Danger : null, (double)volumePercent / 100.0, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Volume, isPlaying: false, null, null, null, "system", volumePercent);
+		PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
 	}
 
 	public void PublishHydrationNudge(string detail = null)
@@ -684,29 +618,20 @@ public sealed class PillActivityArbiter
 
 	public void PublishBluetooth(string deviceName, bool isConnected, Brush accent = null)
 	{
-		if (!PetOwnsPassive("bluetooth"))
-		{
-			PillActivitySnapshot snapshot = new PillActivitySnapshot("bt_" + (deviceName ?? "device"), "bluetooth", ActivityTier.Tier1_Transient, isConnected ? ActivityType.BluetoothConnected : ActivityType.BluetoothDisconnected, deviceName ?? "Device", isConnected ? "Connected" : "Disconnected", isConnected ? "Connected" : "Disconnected", (double sz, Brush br) => VectorIcons.CreateHeadphonesIcon(sz, br), null, accent, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Bluetooth, isPlaying: false, null, null, null, "system", deviceName);
-			PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
-		}
+		PillActivitySnapshot snapshot = new PillActivitySnapshot("bt_" + (deviceName ?? "device"), "bluetooth", ActivityTier.Tier1_Transient, isConnected ? ActivityType.BluetoothConnected : ActivityType.BluetoothDisconnected, deviceName ?? "Device", isConnected ? "Connected" : "Disconnected", isConnected ? "Connected" : "Disconnected", (double sz, Brush br) => VectorIcons.CreateHeadphonesIcon(sz, br), null, accent, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Bluetooth, isPlaying: false, null, null, null, "system", deviceName);
+		PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
 	}
 
 	public void PublishNetworkState(string networkName, bool isConnected)
 	{
-		if (!PetOwnsPassive("network"))
-		{
-			PillActivitySnapshot snapshot = new PillActivitySnapshot("net_status", "network", ActivityTier.Tier1_Transient, isConnected ? ActivityType.NetworkConnected : ActivityType.NetworkDisconnected, isConnected ? "Wi-Fi connected" : "Offline", (!isConnected) ? "No network connection" : (string.IsNullOrEmpty(networkName) ? "Connected" : networkName), isConnected ? "Connected" : "Offline", (double sz, Brush br) => VectorIcons.CreateWiFiIcon(sz, br), null, isConnected ? NotchInk.Success : NotchInk.Danger, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.WiFi, isPlaying: false, null, null, null, "system", networkName);
-			PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
-		}
+		PillActivitySnapshot snapshot = new PillActivitySnapshot("net_status", "network", ActivityTier.Tier1_Transient, isConnected ? ActivityType.NetworkConnected : ActivityType.NetworkDisconnected, isConnected ? "Wi-Fi connected" : "Offline", (!isConnected) ? "No network connection" : (string.IsNullOrEmpty(networkName) ? "Connected" : networkName), isConnected ? "Connected" : "Offline", (double sz, Brush br) => VectorIcons.CreateWiFiIcon(sz, br), null, isConnected ? NotchInk.Success : NotchInk.Danger, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.WiFi, isPlaying: false, null, null, null, "system", networkName);
+		PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
 	}
 
 	public void PublishBatteryChargingState(string title, string percent, bool isCharging, bool isFull)
 	{
-		if (!PetOwnsPassive((isCharging || isFull) ? "charging" : "unplugged"))
-		{
-			PillActivitySnapshot snapshot = new PillActivitySnapshot(isFull ? "bat_full" : "bat_charging", "battery", ActivityTier.Tier1_Transient, isFull ? ActivityType.BatteryFull : ActivityType.BatteryCharging, title, percent, percent, (double sz, Brush br) => VectorIcons.CreateLightningIcon(sz, NotchInk.Success), null, NotchInk.Success, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Charging, isPlaying: false, null, null, null, "system", percent);
-			PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
-		}
+		PillActivitySnapshot snapshot = new PillActivitySnapshot(isFull ? "bat_full" : "bat_charging", "battery", ActivityTier.Tier1_Transient, isFull ? ActivityType.BatteryFull : ActivityType.BatteryCharging, title, percent, percent, (double sz, Brush br) => VectorIcons.CreateLightningIcon(sz, NotchInk.Success), null, NotchInk.Success, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Charging, isPlaying: false, null, null, null, "system", percent);
+		PublishTransient(snapshot, TimeSpan.FromSeconds(3.0));
 	}
 
 	internal static bool IsCalendarReminder(PillActivitySnapshot snap)
@@ -1262,7 +1187,7 @@ public sealed class PillActivityArbiter
 
 	public void PublishMedia(PillActivitySnapshot mediaSnapshot)
 	{
-		if (mediaSnapshot == null || PetHoldsMedia(mediaSnapshot))
+		if (mediaSnapshot == null || false)
 		{
 			return;
 		}

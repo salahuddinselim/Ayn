@@ -25,7 +25,7 @@ public abstract class AynPersonalToolBase : IBuddyTool
 
     public int OrderIndex { get; set; } = 30;
 
-    public bool HasCollapsedBadge => false;
+    public virtual bool HasCollapsedBadge => false;
 
     public bool IsInitialized { get; private set; }
 
@@ -37,7 +37,7 @@ public abstract class AynPersonalToolBase : IBuddyTool
 
     public virtual double DesiredHeight => 330.0;
 
-    public CollapsedBadgeData GetCollapsedBadge() => null;
+    public virtual CollapsedBadgeData GetCollapsedBadge() => null;
 
     public abstract UIElement CreateIcon(double size, Brush stroke);
 
@@ -105,7 +105,7 @@ public sealed class BreaksTool : AynPersonalToolBase
         var cfg = _svc.Config;
         var work = Math.Max(0, cfg.WorkMinutes - _svc.ActiveWork.TotalMinutes);
         _status.Text = _svc.OnBreak
-            ? $"On break â€” {Math.Max(0, cfg.BreakMinutes - _svc.ActiveBreak.TotalMinutes):0} min left."
+            ? $"On break — {Math.Max(0, cfg.BreakMinutes - _svc.ActiveBreak.TotalMinutes):0} min left."
             : $"Break in {work:0} min. Lunch at {cfg.LunchTime}, dinner at {cfg.DinnerTime}.";
     }
 

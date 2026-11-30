@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 256" width="720" height="256" role="img" aria-label="Ayn by SabrWare">
   <title>Ayn — العين — SabrWare</title>
   <g transform="translate(12 12) scale(0.9)">
-    <path fill="#FFFFFF" d="M128 18C190 18 231 47 236 106C241 166 216 224 152 236C95 247 35 224 22 168C9 112 27 48 78 28C94 21 111 18 128 18Z"/>
-    <ellipse cx="92" cy="116" rx="18" ry="35" fill="#000000"/>
-    <ellipse cx="164" cy="116" rx="18" ry="35" fill="#000000"/>
-    <path d="M88 190C112 202 146 202 170 190" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round"/>
+    <rect width="256" height="256" rx="64" ry="64" fill="#000000"/>
+    <rect x="76" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF"/>
+    <rect x="142" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF"/>
   </g>
   <!-- Outlined wordmarks; no live text, no font dependency -->
   <path d="M1471 0H1149L1021 333H435L314 0H0L571 1466H884ZM926 580 724 1124 526 580Z" transform="translate(254.00 124.00) scale(0.046875 -0.046875)" fill="#FFFFFF"/>

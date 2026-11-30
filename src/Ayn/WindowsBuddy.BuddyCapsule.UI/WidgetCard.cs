@@ -18,7 +18,7 @@ public class WidgetCard : BuddyThemeCard
 	public WidgetCard(string icon, string label, string widget)
 	{
 		base.BorderThickness = new Thickness(1.0);
-		base.Padding = new Thickness(14.0, 14.0, 14.0, 12.0);
+		base.Padding = new Thickness(16.0, 12.0, 16.0, 10.0);
 		Body = new Grid
 		{
 			Height = 90.0

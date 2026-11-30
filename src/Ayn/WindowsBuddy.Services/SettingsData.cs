@@ -34,7 +34,7 @@ public static class SettingsData
 		}
 		try
 		{
-			string[] array = new string[3] { "weather\\prefs.json", "analytics\\settings.json", "links\\links_prefs.json" };
+			string[] array = new string[2] { "weather\\prefs.json", "links\\links_prefs.json" };
 			foreach (string rel in array)
 			{
 				if (File.Exists(Path.Combine(AppPaths.DataDir, rel)))

@@ -50,6 +50,8 @@ public static class ThemeTokens
 
 	public static readonly SolidColorBrush Surface2;
 
+	public static readonly SolidColorBrush HoverFill;
+
 	public static readonly SolidColorBrush Surface3;
 
 	public static readonly SolidColorBrush Overlay;
@@ -242,6 +244,7 @@ public static class ThemeTokens
 		Bg = B();
 		Surface = B();
 		Surface2 = B();
+		HoverFill = B();
 		Surface3 = B();
 		Overlay = B();
 		Border = B();

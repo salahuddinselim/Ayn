@@ -18,6 +18,8 @@ internal sealed class SCard : Border
 		base.BorderBrush = ThemeTokens.GlassEdge;
 		base.BorderThickness = new Thickness(1.0);
 		base.CornerRadius = new CornerRadius(20.0);
+		// 14px breathing room below every settings card so stacked cards never touch.
+		base.Margin = new Thickness(0.0, 0.0, 0.0, 14.0);
 		base.Effect = LiquidGlass.GetShadow();
 		base.SnapsToDevicePixels = true;
 		Child = new Border
@@ -27,6 +29,8 @@ internal sealed class SCard : Border
 			CornerRadius = new CornerRadius(18.0),
 			Background = Brushes.Transparent,
 			IsHitTestVisible = true,
+			// Breathing room so labels never touch the card edge.
+			Padding = new Thickness(20.0, 16.0, 20.0, 16.0),
 			Child = Stack
 		};
 	}

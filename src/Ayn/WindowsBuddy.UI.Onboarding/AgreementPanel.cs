@@ -84,21 +84,7 @@ internal static class AgreementPanel
 		{
 			OpenEula(owner());
 		};
-		SLink sLink2 = new SLink("Terms of Service", "Opens https://github.com/salahuddinselim/Ayn in your browser");
-		sLink2.Click += delegate
-		{
-			OpenUrl("https://github.com/salahuddinselim/Ayn");
-		};
-		SLink sLink3 = new SLink("Privacy Policy", "Opens https://github.com/salahuddinselim/Ayn in your browser");
-		sLink3.Click += delegate
-		{
-			OpenUrl("https://github.com/salahuddinselim/Ayn");
-		};
 		wrapPanel2.Children.Add(sLink);
-		wrapPanel2.Children.Add(Dot());
-		wrapPanel2.Children.Add(sLink2);
-		wrapPanel2.Children.Add(Dot());
-		wrapPanel2.Children.Add(sLink3);
 		stackPanel2.Children.Add(wrapPanel2);
 		return stackPanel2;
 	}

@@ -4,7 +4,6 @@ using System.Windows.Threading;
 using WindowsBuddy.BuddyCapsule.Animation;
 using WindowsBuddy.BuddyCapsule.Core;
 using WindowsBuddy.BuddyCapsule.Theme;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools;
 
 namespace WindowsBuddy.BuddyCapsule.Behavior;
@@ -176,10 +175,6 @@ public sealed class NotchSettings
 			Raise(NotchSettingsArea.Appearance);
 		};
 		instance.ConfigChanged += value;
-		PetPreferences.Instance.Changed += delegate
-		{
-			Raise(NotchSettingsArea.Appearance);
-		};
 		NotchBehaviorConfig.Instance.ConfigChanged += delegate
 		{
 			Raise(NotchSettingsArea.Behavior);

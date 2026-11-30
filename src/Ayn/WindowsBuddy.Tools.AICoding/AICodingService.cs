@@ -204,7 +204,17 @@ public class AICodingService
 			using var connection = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + db + ";Mode=ReadOnly");
 			connection.Open();
 			using var command = connection.CreateCommand();
-			command.CommandText = "SELECT id, time_created, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write FROM session WHERE time_created IS NOT NULL";
+			// Newer OpenCode versions keep sessions in session_v2; older ones in session. Read both when present.
+			// The same session in both tables has the same key, so the merge keeps the larger totals.
+			bool hasV2;
+			using (var check = connection.CreateCommand())
+			{
+				check.CommandText = "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'session_v2'";
+				hasV2 = Convert.ToInt64(check.ExecuteScalar()) > 0;
+			}
+			const string cols = "id, time_created, tokens_input, tokens_output, tokens_reasoning, tokens_cache_read, tokens_cache_write, model";
+			command.CommandText = "SELECT " + cols + " FROM session WHERE time_created IS NOT NULL"
+				+ (hasV2 ? " UNION ALL SELECT " + cols + " FROM session_v2 WHERE time_created IS NOT NULL" : "");
 			using var reader = command.ExecuteReader();
 			while (reader.Read())
 			{
@@ -219,6 +229,10 @@ public class AICodingService
 				long reasoning = reader.IsDBNull(4) ? 0 : Convert.ToInt64(reader.GetValue(4));
 				long cacheRead = reader.IsDBNull(5) ? 0 : Convert.ToInt64(reader.GetValue(5));
 				long cacheWrite = reader.IsDBNull(6) ? 0 : Convert.ToInt64(reader.GetValue(6));
+				// model is stored as JSON, e.g. {"id":"hy4-flash-free",...}; keep just the id.
+				string modelJson = reader.IsDBNull(7) ? null : reader.GetValue(7)?.ToString();
+				var modelMatch = modelJson == null ? null : System.Text.RegularExpressions.Regex.Match(modelJson, "\"id\"\\s*:\\s*\"([^\"]+)\"");
+				string modelId = modelMatch != null && modelMatch.Success ? modelMatch.Groups[1].Value : (modelJson != null && !modelJson.StartsWith("{") ? modelJson : "unknown");
 				if (input + output + reasoning + cacheRead + cacheWrite <= 0) continue;
 				Add(new UsageEvent
 				{
@@ -231,7 +245,8 @@ public class AICodingService
 					W5 = cacheWrite,
 					Read = cacheRead,
 					Messages = 0,
-					Active = 2
+					Model = Intern(modelId),
+					Active = 1
 				}, changed);
 			}
 		}
@@ -944,7 +959,13 @@ public class AICodingService
 				changed?.Add(e);
 				return;
 			}
-			bool flag = e.In > value.In || e.Out > value.Out || e.W5 > value.W5 || e.W1h > value.W1h || e.Read > value.Read;
+			bool flag = e.In > value.In || e.Out > value.Out || e.W5 > value.W5 || e.W1h > value.W1h || e.Read > value.Read || e.Active != value.Active;
+			value.Active = e.Active;
+			if (!string.IsNullOrEmpty(e.Model) && e.Model != "unknown" && e.Model != value.Model)
+			{
+				value.Model = e.Model;
+				flag = true;
+			}
 			value.In = Math.Max(value.In, e.In);
 			value.Out = Math.Max(value.Out, e.Out);
 			value.W5 = Math.Max(value.W5, e.W5);

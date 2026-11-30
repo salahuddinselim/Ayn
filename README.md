@@ -19,6 +19,43 @@ Everything runs on your PC. There is no cloud account, no licence purchase, and 
 requirement. The default palette is pure black (`#000000`) with white (`#FFFFFF`) accents
 and `#A3A3A3` secondary text; the Glass theme is a neutral greyscale material.
 
+## Current status (2026-11-30)
+
+**Working in the current build**
+- Notch with Home, Clock & Weather (one page, Clock | Weather switch), Focus, Clipboard, Notes, Screen Time, To-Do, Salat times (Hanafi default, live timetable), Breaks & Meals, QR & Wi-Fi share, Doc converter, Units, Links, Message banner.
+- Glass, Silver, Pure Black, Ember Dark and Vivid themes, with a single theme-aware hover colour.
+- Full-PC screen time from boot to shutdown (opt-in, Privacy page): reads Windows System event log entries 6005, 6006, 6008, 1074 and Kernel-Power 42/1.
+- Permission store (`%LOCALAPPDATA%\Ayn\permissions.json`): every background collector is off until the user turns it on.
+- Agent bridge (opt-in, AI Coding page): adds Ayn's hooks to `~/.claude/settings.json` with a backup, removes only its own hooks when switched off, and can restore the backup. Permission requests show as a notch toast; Claude always shows its own prompt.
+- Google Calendar and Gmail: browser sign-in (OAuth, PKCE, read-only), with a private iCal link as the no-sign-in option.
+
+### Zero-OAuth Gmail and Google Calendar (this build)
+
+No Google Cloud Console project, OAuth client ID or consent screen is needed for either connection.
+
+- **Gmail** (`GmailImapService`): IMAP `imap.gmail.com:993` and optional SMTP `smtp.gmail.com:465`, using a 16-character Google App Password. Reads the newest 25 INBOX headers, prioritises unread mail, and caches them in `%LOCALAPPDATA%\Ayn\mail-cache.json`. Polls every 5 minutes, with **Sync Now** for an instant refresh. Any DNS/socket/auth failure keeps the cached list on screen.
+- **Google Calendar** (`GoogleIcsCalendarService`): fetches the private "Secret address in iCal format" URL with a 15-second timeout, parses RFC 5545 with **Ical.Net**, expands recurring events across today and the next 7 days, and caches them in `calendar-cache.json`. A 10-minute pre-meeting alert shows an edge-light pulse and a notch banner.
+- **Credentials** (`CredentialVaultService`): the Gmail address, App Password and secret iCal URL live only in `%LOCALAPPDATA%\Ayn\vault.dat`, encrypted with Windows DPAPI (`CurrentUser`). They are never written to `settings.json`, logs or UI debug output.
+- **Permissions**: both background pollers run only while **Settings → Privacy → Mail and calendar connections** is on (off by default).
+- **Where to configure**: Settings → Mail, Settings → Google Calendar, or the optional, skippable steps in first-run onboarding. Both tools are in the notch dock and the launcher.
+- **Local voice/LLM tools**: `get_unread_emails`, `summarize_inbox`, `get_today_calendar_events`, `get_upcoming_calendar_events` and `get_morning_briefing` are registered on the CPU agent and answered by text chat or Alt+V push-to-talk. The morning briefing combines calendar, unread mail, open to-dos, the next Salat time and the weather.
+
+Setup: enable 2-Step Verification, create an App Password at <https://myaccount.google.com/apppasswords>, and copy the secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.
+
+**Not done yet**
+- Onboarding wizard on first launch.
+- Hardware-based local model downloader (LLamaSharp or Ollama) and model switcher.
+- Voice input: push-to-talk hotkey, microphone capture, Whisper speech-to-text, and voice assistant with mail, calendar and to-do tools.
+- Allow / Deny approval card for agent permission requests (Claude currently gets "ask" and shows its own prompt).
+- Seven-day screen-time chart; heartbeat file and lock/unlock tracking for screen time.
+- Mail and Calendar icons in the notch dock, 10-minute meeting alerts, and the unread badge.
+- Weather DNS retry and wttr.in fallback; one shared location for Weather and Salat.
+- AI Coding log scanner for Claude, Codex and OpenCode token totals.
+
+**Tests**
+- `src/Ayn.Tests`: DPAPI vault round-trip, RFC 5545 recurrence, 10-minute reminders, offline cache preservation and grounded tool routing.
+- `tests/Ayn.Routine.Tests` (9) and `tests/Ayn.Agent.Tests` (53). All projects are in `Ayn.sln`; `dotnet test Ayn.sln -c Release` runs 125 tests.
+
 ## Feature matrix
 
 | Area | What is included |
@@ -127,7 +164,7 @@ behaviour and module architecture goes to Modi Studio. Ayn is a separate, indepe
 and open-source rebuild by SabrWare, with the original commercial licensing, activation and
 payment flows removed and new personal features added.
 
-Open-source components: .NET/WPF, WiX Toolset, QRCoder, Microsoft.Data.Sqlite,
+Open-source components: .NET/WPF, WiX Toolset, QRCoder, MailKit/MimeKit (IMAP/SMTP), Ical.Net (RFC 5545), Microsoft.Data.Sqlite,
 SQLitePCLRaw, OllamaSharp, KokoroSharp.CPU, ONNX Runtime, Geist (OFL), Fluent System Icons
 and Fluent Emoji (MIT), and LibreOffice for optional document conversion.
 

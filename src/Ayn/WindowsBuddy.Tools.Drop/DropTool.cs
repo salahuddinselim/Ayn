@@ -27,7 +27,6 @@ using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools.Clipboard;
 using WindowsBuddy.Tools.FileShelf;
 
@@ -1207,7 +1206,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		ringValue.Text = percent + "%";
 		if (progressTitle != null)
 		{
-			progressTitle.Text = (receive ? "Receiving from phone" : "Sending to phone") + ((files > 1) ? (" Â· " + file + " of " + files) : "");
+			progressTitle.Text = (receive ? "Receiving from phone" : "Sending to phone") + ((files > 1) ? (" · " + file + " of " + files) : "");
 		}
 		progressMeta.Text = ProgressLine(bytes, total, rate, eta);
 	}
@@ -1216,16 +1215,16 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 	{
 		if (total <= 0)
 		{
-			return "Transferringâ€¦";
+			return "Transferring…";
 		}
 		string text = FormatSize(bytes) + " of " + FormatSize(total);
 		if (rate > 0)
 		{
-			text = text + " Â· " + FormatSize(rate) + "/s";
+			text = text + " · " + FormatSize(rate) + "/s";
 		}
 		if (rate > 0 && eta > 0)
 		{
-			text = text + " Â· " + Eta(eta);
+			text = text + " · " + Eta(eta);
 		}
 		return text;
 	}
@@ -2173,10 +2172,6 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				pin = (dictionary.ContainsKey("pin") ? (((string)dictionary["pin"]) ?? "") : "");
 				expiresUtc = DateTime.UtcNow + SessionLength;
 				ShowQr(bitmapImage);
-				if (PetPreferences.Instance.Enabled)
-				{
-					CarryPlane();
-				}
 				return;
 			}
 			if (text == "status" && text2 == "Connected")
@@ -2301,7 +2296,6 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		grid.Margin = new Thickness(0.0, 0.0, 10.0, 8.0);
 		grid.IsHitTestVisible = false;
 		Grid grid2 = grid;
-		grid2.Children.Add(new PetView("happy", 40.0));
 		grid2.Children.Add(new System.Windows.Shapes.Path
 		{
 			Data = Geometry.Parse("M 0,0 L 23,8 L 8,13 L 0,0 M 8,13 L 11,7 L 23,8"),

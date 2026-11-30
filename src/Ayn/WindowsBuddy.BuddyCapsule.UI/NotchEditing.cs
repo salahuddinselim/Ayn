@@ -10,10 +10,10 @@ public static class NotchEditing
 {
 	public static readonly string[] LegacyWidgets = new string[6] { "screentime", "system", "weather", "timer", "clipboard", "notes" };
 
-	public static readonly string[] Widgets = new string[19]
+	public static readonly string[] Widgets = new string[]
 	{
 		"screentime", "system", "weather", "timer", "clipboard", "notes", "clock", "calendar", "music", "links",
-		"shelf", "units", "files", "network", "water", "stopwatch", "analytics", "revenue", "aicoding"
+		"shelf", "units", "files", "network", "water", "stopwatch", "aicoding"
 	};
 
 	public static int AddSlot = -1;

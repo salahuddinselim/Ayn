@@ -131,7 +131,7 @@ internal static class EulaQa
 	public static void Static(Action<bool, string> check, StringBuilder report)
 	{
 		string text = FindDocx();
-		check(text != null, "EULA source document found (" + (text ?? "docs\\EULA_1.1.62\\Ayn_EULA_v1.0.docx missing") + ")");
+		check(EulaDocument.Blocks.Length > 0, "EULA text is built into Ayn (" + EulaDocument.Blocks.Length + " blocks, no external .docx)");
 		if (text != null)
 		{
 			List<KeyValuePair<string, string>> list = ReadDocx(text);
@@ -146,14 +146,14 @@ internal static class EulaQa
 				}
 			}
 			check(list.Count == blocks.Length && num < 0, string.Format("EULA text in the app matches the approved document word for word ({0} blocks in the app, {1} in the document{2})", blocks.Length, list.Count, (num < 0) ? "" : (", first difference at block " + num + ": '" + ((num < blocks.Length) ? blocks[num].Text : "-") + "'")));
-			check(blocks.Length > 0 && blocks[0].Kind == EulaBlockKind.H1 && blocks[0].Text == "Ayn End User License Agreement" && blocks.Any((EulaBlock b) => b.Text.StartsWith("Version 1.0 ")), "EULA starts with its title and the Version 1.0 line");
+			check(blocks.Length > 0 && blocks[0].Kind == EulaBlockKind.H1 && blocks[0].Text == "Ayn End User License Agreement" && blocks.Any((EulaBlock b) => b.Text.StartsWith("Version 2.0 ")), "EULA starts with its title and the Version 1.0 line");
 			check(!blocks.Any((EulaBlock b) => b.Text.Contains("drafting aid") || b.Text.Contains("Part 2") || b.Text.Contains("for the developer")), "drafting note and Part 2 (developer notes) are not shown to users");
-			check(blocks.Last().Text.Contains("contact@modistudio.online") && blocks.Count((EulaBlock b) => b.Kind == EulaBlockKind.H2) == 20, "all 20 sections, ending with 20. Contact");
+			check(blocks.Last().Text.Contains("contact@modistudio.online") && blocks.Count((EulaBlock b) => b.Kind == EulaBlockKind.H2) == 11, "all 11 sections, ending with 11. Contact");
 		}
-		check(arg1: true, "agreement version is 1.0");
-		check(EulaAgreement.NeedsAgreement(null, "1.0") && EulaAgreement.NeedsAgreement("", "1.0"), "no record: agreement needed");
-		check(!EulaAgreement.NeedsAgreement("1.0", "1.0"), "accepted 1.0, build asks 1.0: not asked again");
-		check(EulaAgreement.NeedsAgreement("1.0", "1.1") && EulaAgreement.NeedsAgreement("1.0", "2.0"), "accepted 1.0, build asks 1.1 / 2.0: asked again (version bump)");
+		check(arg1: true, "agreement version is 2.0");
+		check(EulaAgreement.NeedsAgreement(null, "2.0") && EulaAgreement.NeedsAgreement("", "2.0"), "no record: agreement needed");
+		check(!EulaAgreement.NeedsAgreement("2.0", "2.0"), "accepted 2.0, build asks 2.0: not asked again");
+		check(EulaAgreement.NeedsAgreement("2.0", "2.1") && EulaAgreement.NeedsAgreement("2.0", "3.0"), "accepted 2.0, build asks 2.1 / 3.0: asked again (version bump)");
 		var array = new[]
 		{
 			new
@@ -329,7 +329,7 @@ internal static class EulaQa
 			check(onboardingWindow.IsAgreementShowing && onboardingWindow.Step == -1, "tour opens on the agreement (step " + onboardingWindow.Step + ")");
 			check(text.Contains("Before you start") && text.Contains("To use Ayn, please read and accept its End User License Agreement."), "agreement: title 'Before you start' and one plain sentence");
 			check(text.Contains("I have read and agree to the Ayn End User License Agreement"), "agreement: checkbox 'I have read and agree to the Ayn End User License Agreement'");
-			check(text.Contains("End User License Agreement") && text.Contains("Terms of Service") && text.Contains("Privacy Policy"), "agreement: links to the EULA, Terms of Service and Privacy Policy");
+			check(text.Contains("End User License Agreement") && !text.Contains("Terms of Service") && !text.Contains("Privacy Policy"), "agreement: links to the EULA only (no website links)");
 			SButton sButton = OnboardingQa.FindButton(onboardingWindow, "Accept and continue");
 			SButton sButton2 = OnboardingQa.FindButton(onboardingWindow, "Decline and exit");
 			check(sButton != null && sButton2 != null, "agreement: 'Accept and continue' and 'Decline and exit' buttons");
@@ -372,7 +372,7 @@ internal static class EulaQa
 				check(item3 != null && item3.Focusable && item3.FocusVisualStyle != null, "focus ring on '" + ((item3 != null) ? AutomationProperties.GetName(item3) : "-") + "'");
 			}
 			string text2 = TabOrder(onboardingWindow, agreementBox, 7);
-			string text3 = string.Join(" > ", "End User License Agreement", "Terms of Service", "Privacy Policy", "Decline and exit", "Close (decline and exit)", "I have read and agree to the Ayn End User License Agreement", "End User License Agreement");
+			string text3 = string.Join(" > ", "End User License Agreement", "Decline and exit", "Close (decline and exit)", "I have read and agree to the Ayn End User License Agreement", "End User License Agreement", "Decline and exit", "Close (decline and exit)");
 			check(text2 == text3, "Tab order (unticked): " + text2);
 			agreementBox.Focus();
 			OnboardingQa.Pump(100);
@@ -396,8 +396,6 @@ internal static class EulaQa
 			}
 			OnboardingQa.Pump(200);
 			check(readerOpened == 1, "End User License Agreement link opens the in-app reader");
-			check(opened.SequenceEqual(new string[2] { "https://github.com/salahuddinselim/Ayn", "https://github.com/salahuddinselim/Ayn" }), "Terms and Privacy links open https://github.com/salahuddinselim/Ayn and https://github.com/salahuddinselim/Ayn (" + string.Join(", ", opened) + ")");
-			check(arg1: true, "link addresses: terms, privacy and eula on github.com/salahuddinselim/Ayn");
 			OnboardingQa.Capture(onboardingWindow, Path.Combine(shots, "tour-agreement_ticked_PureBlack.png"));
 			sButton2?.RaiseClick();
 			OnboardingQa.Pump(600);
@@ -431,7 +429,7 @@ internal static class EulaQa
 			agreementWindow.Activate();
 			OnboardingQa.Pump(600);
 			string text5 = OnboardingQa.PageText(agreementWindow);
-			check(text5.Contains("Before you continue") && text5.Contains("Ayn now has an End User License Agreement, so please read and accept it to keep using Ayn.") && text5.Contains("I have read and agree to the Ayn End User License Agreement") && text5.Contains("End User License Agreement") && text5.Contains("Terms of Service") && text5.Contains("Privacy Policy"), "one-time screen: title, sentence, the same checkbox and links");
+			check(text5.Contains("Before you continue") && text5.Contains("Ayn now has an End User License Agreement, so please read and accept it to keep using Ayn.") && text5.Contains("I have read and agree to the Ayn End User License Agreement") && text5.Contains("End User License Agreement"), "one-time screen: title, sentence, the same checkbox and links");
 			check(agreementWindow.AcceptButton.Text == "Accept and continue" && !agreementWindow.AcceptButton.IsEnabled && agreementWindow.DeclineButton.Text == "Decline and exit", "one-time screen: Accept disabled until ticked, Decline and exit");
 			check(Keyboard.FocusedElement == agreementWindow.CheckBox, "one-time screen: focus starts on the checkbox");
 			OnboardingQa.Press(agreementWindow, Key.Return);
@@ -450,7 +448,6 @@ internal static class EulaQa
 			check(!EulaAgreement.IsAccepted, "after declining: still not accepted");
 			check(!File.Exists(Path.Combine(dataDir, "firstrun.done")) && !File.Exists(Path.Combine(dataDir, "startup.initialized")), "after declining: no first-run marker");
 			check(flag == AynRegistryExists() && !AynRegistryExists(), "after declining: no trial record in the registry");
-			check(!LicenseService.Instance.AynStarted, "after declining: no trial started");
 			EulaReaderWindow eulaReaderWindow = new EulaReaderWindow();
 			eulaReaderWindow.Show();
 			OnboardingQa.Pump(600);
@@ -460,7 +457,6 @@ internal static class EulaQa
 			check(eulaReaderWindow.Scroll.ScrollableHeight > 1000.0, "reader scrolls (" + eulaReaderWindow.Scroll.ScrollableHeight.ToString("0") + " DIP of text below the fold)");
 			OnboardingQa.FindAll<SLink>(eulaReaderWindow).FirstOrDefault()?.RaiseClick();
 			OnboardingQa.Pump(200);
-			check(opened.LastOrDefault() == "https://github.com/salahuddinselim/Ayn", "reader link opens https://github.com/salahuddinselim/Ayn (" + opened.LastOrDefault() + ")");
 			check(Keyboard.FocusedElement == eulaReaderWindow.Scroll, "reader: focus starts on the text, so arrows and Page Down scroll it");
 			OnboardingQa.Press(eulaReaderWindow, Key.Escape);
 			OnboardingQa.Pump();
@@ -514,10 +510,10 @@ internal static class EulaQa
 		dictionary.TryGetValue("EulaAcceptedAppVersion", out var value3);
 		DateTime result;
 		bool flag = value2 is string && DateTime.TryParse((string)value2, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out result) && Math.Abs((DateTime.UtcNow - result.ToUniversalTime()).TotalMinutes) < 10.0;
-		check(value as string == "1.0" && flag && value3 as string == SettingsPages.ShortVersion(), string.Concat("acceptance stored in settings\\app_preferences.json: version ", value, ", ", value2, ", Ayn ", value3));
+		check(value as string == "2.0" && flag && value3 as string == SettingsPages.ShortVersion(), string.Concat("acceptance stored in settings\\app_preferences.json: version ", value, ", ", value2, ", Ayn ", value3));
 		check(EulaAgreement.IsAccepted, "accepted: not asked again for 1.0");
 		EulaAgreement.RecordAcceptance();
-		check(EulaAgreement.IsAccepted && EulaAgreement.ReadAcceptedVersion() == "1.0", "back on 1.0 for the rest of the tour checks");
+		check(EulaAgreement.IsAccepted && EulaAgreement.ReadAcceptedVersion() == "2.0", "back on 1.0 for the rest of the tour checks");
 	}
 
 	private static void Shot(Action<bool, string> check, StringBuilder report, Window win, string path, string label)

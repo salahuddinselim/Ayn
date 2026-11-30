@@ -108,6 +108,8 @@ public static class TabSwitchQa
 
 	private static double PillCentreX(FrameworkElement dock, double sc)
 	{
+		// Match the indicator's real colour from the active theme (white in the dark themes, black in light).
+		System.Windows.Media.Color pill = ThemeTokens.DockPill.Color;
 		int num = (int)Math.Round(dock.ActualWidth * sc);
 		int num2 = (int)Math.Round(dock.ActualHeight * sc);
 		System.Windows.Point point = dock.PointToScreen(new System.Windows.Point(0.0, 0.0));
@@ -121,7 +123,7 @@ public static class TabSwitchQa
 			for (int j = 0; j < num2; j++)
 			{
 				int num7 = j * num3 + i * 4;
-				if (array[num7] >= 30 && array[num7] <= 90 && Math.Abs(array[num7] - array[num7 + 1]) < 12 && Math.Abs(array[num7] - array[num7 + 2]) < 12)
+				if (Math.Abs(array[num7 + 2] - pill.R) < 40 && Math.Abs(array[num7 + 1] - pill.G) < 40 && Math.Abs(array[num7] - pill.B) < 40)
 				{
 					num6++;
 				}
@@ -350,6 +352,15 @@ public static class TabSwitchQa
 		ResourceMetrics.Sample sample2 = null;
 		ResourceMetrics.Sample sample3 = null;
 		Console.WriteLine("  switch  clocks rendering timers subs managedKB  handles  gdi user | last first-frame ms, longest block ms");
+		// Warm-up: open every tab once so first-visit initialization (lazy views, subscriptions)
+		// happens before the baseline. Growth after this point is what the leak check measures.
+		foreach (string warmTab in list)
+		{
+			ToolRouter.Instance.RouteTo(warmTab);
+			Pump(250);
+		}
+		Pump(300);
+		sample = ResourceMetrics.Take(fullGc: true);
 		for (int n = 0; n < result; n++)
 		{
 			if (win.NotchPhase != NotchPhase.Open)
@@ -495,7 +506,6 @@ public static class TabSwitchQa
 			case "timer":
 			case "message":
 			case "screentime":
-			case "analytics":
 			case "aicoding":
 			case "weather":
 				num21 = 1;
@@ -538,10 +548,6 @@ public static class TabSwitchQa
 				if (sample3 == null)
 				{
 					sample3 = sample4;
-				}
-				if (n + 1 == 50)
-				{
-					sample = sample4;
 				}
 				if (n + 1 == result)
 				{
@@ -608,6 +614,15 @@ public static class TabSwitchQa
 		Check(sample2.AnimationClocks <= sample.AnimationClocks + 2, "animation clocks do not grow after switch 50 (" + sample.AnimationClocks + " -> " + sample2.AnimationClocks + ")");
 		Check(sample2.RenderingHandlers <= sample.RenderingHandlers, "Rendering handlers do not grow (" + sample.RenderingHandlers + " -> " + sample2.RenderingHandlers + ")");
 		Check(sample2.DispatcherTimers <= sample.DispatcherTimers + 1, "dispatcher timers do not grow (" + sample.DispatcherTimers + " -> " + sample2.DispatcherTimers + ")");
+		foreach (KeyValuePair<string, int> kv in sample2.Subscriptions)
+		{
+			int before = 0;
+			sample.Subscriptions.TryGetValue(kv.Key, out before);
+			if (kv.Value != before)
+			{
+				Console.WriteLine("  subscription delta: " + kv.Key + " " + before + " -> " + kv.Value);
+			}
+		}
 		Check(sample2.TotalSubscriptions <= sample.TotalSubscriptions, "event subscriptions do not grow (" + sample.TotalSubscriptions + " -> " + sample2.TotalSubscriptions + ")");
 		Check(sample2.ManagedKb <= sample.ManagedKb + 8192, "managed memory does not grow more than 8 MB (" + sample.ManagedKb + " -> " + sample2.ManagedKb + " KB)");
 		Check(sample2.Handles <= sample.Handles + 60 && sample2.User <= sample.User + 10 && sample2.Gdi <= sample.Gdi + 10, "handles / USER / GDI flat (" + sample.Handles + "/" + sample.User + "/" + sample.Gdi + " -> " + sample2.Handles + "/" + sample2.User + "/" + sample2.Gdi + ")");

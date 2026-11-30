@@ -31,8 +31,9 @@ public static class GlassShell
             BorderBrush = Edge,
             BorderThickness = new Thickness(1)
         };
-        System.Windows.Controls.Panel.SetZIndex(overlay, 90);
-        root.Children.Add(overlay);
+        // Frost is a background layer: inserted first so it paints behind every control.
+        // (It used to sit at Z-index 90, washing out sidebar labels and cards.)
+        root.Children.Insert(0, overlay);
         Windows.Add(new System.WeakReference<Window>(window));
         RefreshAll();
     }
@@ -42,10 +43,14 @@ public static class GlassShell
         var cfg = AynExtrasService.Instance.Config;
         var source = ThemeTokens.Target(ThemeTokens.GlassFill);
         var edge = ThemeTokens.Target(ThemeTokens.GlassEdge);
-        Fill.Color = Color.FromArgb(
-            (byte)(source.A * cfg.GlassOuterOpacity / 0.08), source.R, source.G, source.B);
-        Edge.Color = Color.FromArgb(
-            (byte)Math.Min(255, edge.A * cfg.GlassBorderOpacity / 0.2), edge.R, edge.G, edge.B);
+        // Clamp before casting: at larger slider values the raw product exceeds 255 and a plain (byte) cast wraps.
+        // Glass draws its frost and acrylic blur in the Settings window itself, so this overlay stays clear there;
+        // otherwise it would paint an opaque white sheet over the blur.
+        var isGlass = string.Equals(ThemeTokens.Current?.Id, "Glass", StringComparison.OrdinalIgnoreCase);
+        var fillAlpha = isGlass ? 0.0 : Math.Clamp(source.A * cfg.GlassOuterOpacity / 0.08, 0.0, 255.0);
+        var edgeAlpha = Math.Clamp(edge.A * cfg.GlassBorderOpacity / 0.2, 0.0, 255.0);
+        Fill.Color = Color.FromArgb((byte)Math.Round(fillAlpha), source.R, source.G, source.B);
+        Edge.Color = Color.FromArgb((byte)Math.Round(edgeAlpha), edge.R, edge.G, edge.B);
 
         for (var i = Windows.Count - 1; i >= 0; i--)
             if (!Windows[i].TryGetTarget(out _)) Windows.RemoveAt(i);

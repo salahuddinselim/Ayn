@@ -1,4 +1,5 @@
 using System;
+using WindowsBuddy.Services;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -173,27 +174,25 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 			};
 		}
 
-		public void Set(DayScreenTimeRecord rec, bool today, int max, int limit)
+		// total: seconds for the day (full-PC or app time). rec is optional and only used for the top-app line.
+		public void Set(int num, DateTime day, DayScreenTimeRecord rec, bool today, int max, int limit)
 		{
 			_today = today;
-			int num = ScreenTimeService.DayTotal(rec);
 			_empty = num <= 0;
-			DateTime result;
-			bool flag = DateTime.TryParseExact(rec.DateString, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out result);
 			SetText(_value, _empty ? "—" : ScreenTimeService.FormatDuration(num));
-			SetText(_day, flag ? result.ToString("ddd", CultureInfo.CurrentCulture) : "");
+			SetText(_day, day.ToString("ddd", CultureInfo.CurrentCulture));
 			_bar.Height = (_empty ? 3.0 : Math.Max(4.0, Math.Round(50.0 * (double)num / (double)Math.Max(1, max))));
 			bool flag2 = limit > 0 && num > limit;
 			_dot.Visibility = ((!flag2) ? Visibility.Collapsed : Visibility.Visible);
 			_dot.Margin = new Thickness(0.0, 0.0, 0.0, _bar.Height + 4.0);
-			SetText(_tipDate, flag ? ((today ? "Today, " : "") + result.ToString("ddd, d MMM", CultureInfo.CurrentCulture)) : rec.DateString);
+			SetText(_tipDate, (today ? "Today, " : "") + day.ToString("ddd, d MMM", CultureInfo.CurrentCulture));
 			string text = (_empty ? "No screen time recorded" : ScreenTimeService.FormatDuration(num));
 			if (flag2)
 			{
 				text = text + "  ·  " + ScreenTimeService.FormatDuration(num - limit) + " over limit";
 			}
 			SetText(_tipTotal, text);
-			KeyValuePair<string, int>? keyValuePair = ScreenTimeService.DayTopApp(rec);
+			KeyValuePair<string, int>? keyValuePair = rec == null ? null : ScreenTimeService.DayTopApp(rec);
 			_tipTop.Visibility = ((!keyValuePair.HasValue) ? Visibility.Collapsed : Visibility.Visible);
 			if (keyValuePair.HasValue)
 			{
@@ -201,7 +200,6 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 			}
 			Paint();
 		}
-
 		private void Paint()
 		{
 			bool isMouseOver = base.IsMouseOver;
@@ -895,7 +893,7 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 
 	public CollapsedBadgeData GetCollapsedBadge()
 	{
-		return new CollapsedBadgeData(ScreenTimeService.FormatDuration(ScreenTimeService.Instance.TodayTotalSeconds), "#FFFFFF");
+		return new CollapsedBadgeData(ScreenTimeService.FormatDuration(TodaySecondsForDisplay()), "#FFFFFF");
 	}
 
 	public UIElement CreateIcon(double size, Brush stroke)
@@ -1097,7 +1095,7 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 		{
 			if (e.WidthChanged)
 			{
-				RenderLimit(ScreenTimeService.Instance);
+				RenderLimit(ScreenTimeService.Instance, ScreenTimeService.Instance.TodayTotalSeconds);
 			}
 		};
 		_tLimitBlock = hit;
@@ -1261,42 +1259,74 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 		}
 	}
 
+	/// <summary>
+	/// Totals come from the same source as the home Screen Time card: full-PC time when that permission is on,
+	/// otherwise Ayn's own app usage. The app list below still shows which apps were used.
+	/// </summary>
+	/// <summary>Today's total, from the same source as the home card (full PC when permitted, else app usage).</summary>
+	internal static int TodaySecondsForDisplay()
+	{
+		var pc = PermissionStore.Current.SystemScreenTime ? PcUptimeService.Instance.Today : null;
+		return pc != null && pc.FirstStart.HasValue ? (int)pc.ScreenOn.TotalSeconds : ScreenTimeService.Instance.TodayTotalSeconds;
+	}
+
 	private void Refresh()
 	{
 		ScreenTimeService instance = ScreenTimeService.Instance;
-		int todayTotalSeconds = instance.TodayTotalSeconds;
+		var pcToday = PermissionStore.Current.SystemScreenTime ? PcUptimeService.Instance.Today : null;
+		bool usePc = pcToday != null && pcToday.FirstStart.HasValue;
+		int todayTotalSeconds = TodaySecondsForDisplay();
 		Set(_tTotal, ScreenTimeService.FormatDuration(todayTotalSeconds));
-		Set(_tTotalLabel, instance.IsPaused ? "Screen time · paused" : "Screen time");
+		Set(_tTotalLabel, instance.IsPaused ? "Screen time · paused" : (usePc ? "Screen time · full PC" : "Screen time"));
 		int appsUsedToday = instance.AppsUsedToday;
 		Set(_tApps, appsUsedToday.ToString(CultureInfo.CurrentCulture));
 		Set(_tAppsLabel, (appsUsedToday == 1) ? "App used" : "Apps used");
-		RenderLimit(instance);
-		List<DayScreenTimeRecord> rolling7Days = instance.GetRolling7Days();
+		RenderLimit(instance, todayTotalSeconds);
+
+		// Seven days ending today: index 6 is today.
+		var week = new int[7];
+		var days = new DateTime[7];
+		var records = instance.GetRolling7Days();
+		var pcWeek = usePc && PcUptimeService.Instance.Week.Count == 7 ? PcUptimeService.Instance.Week : null;
+		for (int i = 0; i < 7; i++)
+		{
+			days[i] = DateTime.Today.AddDays(i - 6);
+			if (pcWeek != null)
+			{
+				week[i] = (int)pcWeek[i].ScreenOn.TotalSeconds;
+			}
+			else
+			{
+				DayScreenTimeRecord rec = records.FirstOrDefault(r => r != null && r.DateString == days[i].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+				week[i] = rec == null ? 0 : ScreenTimeService.DayTotal(rec);
+			}
+		}
+		week[6] = todayTotalSeconds;
+
 		int num = 3600;
 		int num2 = 0;
 		int num3 = 0;
-		foreach (DayScreenTimeRecord item in rolling7Days)
+		foreach (int secs in week)
 		{
-			int num4 = ScreenTimeService.DayTotal(item);
-			num = Math.Max(num, num4);
-			if (num4 > 0)
+			num = Math.Max(num, secs);
+			if (secs > 0)
 			{
-				num2 += num4;
+				num2 += secs;
 				num3++;
 			}
 		}
 		Set(_wAvg, (num3 > 0) ? ("avg " + ScreenTimeService.FormatDuration(num2 / num3)) : "");
-		for (int i = 0; i < 7 && i < rolling7Days.Count; i++)
+		for (int i = 0; i < 7; i++)
 		{
-			_days[i].Set(rolling7Days[i], i == rolling7Days.Count - 1, num, instance.HasLimit ? instance.DailyLimitSeconds : 0);
+			DayScreenTimeRecord rec = records.FirstOrDefault(r => r != null && r.DateString == days[i].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+			_days[i].Set(week[i], days[i], rec, i == 6, num, instance.HasLimit ? instance.DailyLimitSeconds : 0);
 		}
 		List<KeyValuePair<string, int>> topAppsToday = instance.GetTopAppsToday(0);
 		_list.SetItems(topAppsToday, todayTotalSeconds);
 		_listEmpty.Text = ((instance.IsPaused && topAppsToday.Count == 0) ? "Tracking is paused" : "No app usage yet today");
 		_listEmpty.Visibility = ((topAppsToday.Count != 0) ? Visibility.Collapsed : Visibility.Visible);
 	}
-
-	private void RenderLimit(ScreenTimeService svc)
+	private void RenderLimit(ScreenTimeService svc, int todayTotalSeconds)
 	{
 		double f = 0.0;
 		bool flag = svc.HasLimit;
@@ -1311,7 +1341,7 @@ public class ScreenTimeTool : IBuddyTool, IEscapeAware
 		}
 		else
 		{
-			int limitRemainingSeconds = svc.LimitRemainingSeconds;
+			int limitRemainingSeconds = svc.DailyLimitSeconds - todayTotalSeconds;
 			text3 = svc.LimitFormatted + " limit";
 			if (limitRemainingSeconds > 0)
 			{

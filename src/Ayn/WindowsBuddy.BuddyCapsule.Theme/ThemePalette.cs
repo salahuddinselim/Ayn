@@ -90,6 +90,8 @@ public sealed class ThemePalette
 
 	public Color CardBorder;
 
+	public Color HoverFill;
+
 	public Color GlassFill;
 
 	public Color GlassEdge;
@@ -159,6 +161,8 @@ public sealed class ThemePalette
 		ControlFillHover = (IsLight ? Color.FromArgb(23, 0, 0, 0) : Surface3);
 		SegmentThumb = (IsLight ? Color.FromRgb(byte.MaxValue, byte.MaxValue, byte.MaxValue) : Color.FromRgb(58, 58, 60));
 		CardBorder = (IsLight ? Border : BorderStrong);
+		// One hover tint for every widget control: dark wash on light themes, light wash on dark themes.
+		HoverFill = IsLight ? Color.FromArgb(24, 0, 0, 0) : Color.FromArgb(28, byte.MaxValue, byte.MaxValue, byte.MaxValue);
 		CardShadow = true;
 
 		var fillSource = IsLight ? Colors.White : Surface;

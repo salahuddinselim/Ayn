@@ -57,18 +57,19 @@ public class BuddyToolLauncher : Border
 		{ "clock", "Clock|World clocks, alarms and time zones|alarm time timezone" },
 		{ "network", "Network|Live internet speed|network speed bandwidth download upload wifi" },
 		{ "timer", "Timers|Pomodoro, countdown, laps and water|pomodoro stopwatch countdown hydration" },
+		{ "assistant", "Assistant|Chat with your local AI, on this PC|chat ask ai assistant local" },
 		{ "links", "Links|Bookmarks and quick search|bookmark bookmarks search engines" },
 		{ "units", "Units|Convert measurements and currencies|convert converter ruler currency" },
 		{ "files", "File Converter|Convert documents, images and media|convert converter file" },
 		{ "shelf", "File Shelf|Keep files within reach|files drop shelf" },
 		{ "aicoding", "AI Coding|Follow your coding sessions|claude codex ai coding" },
-		{ "analytics", "Analytics|Your connected website statistics|traffic visitors" },
-		{ "revenue", "Revenue|Your connected sales overview|stripe gumroad sales" },
 		{ "system", "System|Live performance at a glance|cpu memory battery" },
 		{ "screentime", "Screen Time|Your time across apps|usage productivity" },
 		{ "notes", "Notes|Capture a quick thought|notes scratchpad" },
 		{ "clipboard", "Clipboard|Recent copied text and images|copy paste history" },
-		{ "weather", "Weather|Local conditions and forecast|temperature forecast" }
+		{ "weather", "Weather|Local conditions and forecast|temperature forecast" },
+		{ "mail", "Mail|Gmail inbox through an App Password|gmail email unread inbox imap" },
+		{ "gcal", "Google Calendar|Private iCal feed on this PC|calendar google ics meetings events" }
 	};
 
 	public LauncherLifecycleState State { get; private set; }
@@ -106,7 +107,7 @@ public class BuddyToolLauncher : Border
 		base.Width = 728.0;
 		base.Height = 242.0;
 		base.Background = ThemeTokens.Bg;
-		base.CornerRadius = new CornerRadius(18.0);
+		base.CornerRadius = new CornerRadius(10.0);
 		base.Padding = new Thickness(16.0);
 		base.BorderThickness = new Thickness(0.0);
 		base.Visibility = Visibility.Collapsed;

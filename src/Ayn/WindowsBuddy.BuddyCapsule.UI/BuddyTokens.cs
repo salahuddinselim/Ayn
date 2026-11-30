@@ -98,11 +98,11 @@ public static class BuddyTokens
 
 	public static readonly Brush CardBrush = ThemeTokens.Surface;
 
-	public static readonly Brush CardHoverBrush = ThemeTokens.Surface2;
+	public static Brush CardHoverBrush => ThemeTokens.HoverFill;
 
 	public static readonly Brush RowBrush = ThemeTokens.Surface2;
 
-	public static readonly Brush RowHoverBrush = ThemeTokens.Surface3;
+	public static Brush RowHoverBrush => ThemeTokens.HoverFill;
 
 	public static readonly Brush HairlineBrush = ThemeTokens.Border;
 
@@ -190,15 +190,15 @@ public static class BuddyTokens
 
 	public static readonly Brush SegmentedSurfaceBrush = CardBrush;
 
-	public static readonly Brush IconButtonHoverBrush = CardHoverBrush;
+	public static Brush IconButtonHoverBrush => ThemeTokens.HoverFill;
 
 	public static readonly Brush ToggleTrackInactiveBrush = ThemeTokens.Surface3;
 
 	public static readonly Brush ToggleTrackActiveBrush = ThemeTokens.Accent;
 
-	public static readonly Brush InteractiveSurfaceBrush = CardHoverBrush;
+	public static Brush InteractiveSurfaceBrush => ThemeTokens.HoverFill;
 
-	public static readonly Brush HoverSurfaceBrush = CardHoverBrush;
+	public static Brush HoverSurfaceBrush => ThemeTokens.HoverFill;
 
 	public static readonly Brush PressedSurfaceBrush = ThemeTokens.Surface3;
 

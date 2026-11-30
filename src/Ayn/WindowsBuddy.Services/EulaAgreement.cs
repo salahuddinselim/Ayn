@@ -12,13 +12,12 @@ namespace WindowsBuddy.Services;
 
 public static class EulaAgreement
 {
-	public const string CurrentVersion = "1.0";
+	public const string CurrentVersion = "2.0";
 
-	public const string OnlineUrl = "https://github.com/salahuddinselim/Ayn";
 
 	private static string _acceptedThisSession;
 
-	public static string RequiredVersion => "1.0";
+	public static string RequiredVersion => "2.0";
 
 	public static bool IsAccepted => !NeedsAgreement(ReadAcceptedVersion(), RequiredVersion);
 

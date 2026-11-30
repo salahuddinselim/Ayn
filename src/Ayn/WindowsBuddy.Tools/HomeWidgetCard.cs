@@ -15,14 +15,12 @@ using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Services;
 using WindowsBuddy.Services.Media;
 using WindowsBuddy.Tools.AICoding;
-using WindowsBuddy.Tools.Analytics;
 using WindowsBuddy.Tools.Calendar;
 using WindowsBuddy.Tools.Clock;
 using WindowsBuddy.Tools.FileShelf;
 using WindowsBuddy.Tools.Files;
 using WindowsBuddy.Tools.Links;
 using WindowsBuddy.Tools.Message;
-using WindowsBuddy.Tools.Revenue;
 using WindowsBuddy.Tools.Timer;
 using WindowsBuddy.Tools.Units;
 
@@ -92,8 +90,6 @@ public sealed class HomeWidgetCard : WidgetCard
 			"music" => "Now Playing music song spotify audio", 
 			"clock" => "Clock time world timezone", 
 			"aicoding" => "AI Coding ai coding claude codex", 
-			"revenue" => "Revenue money sales stripe gumroad", 
-			"analytics" => "Analytics visitors website traffic", 
 			"water" => "Water drink hydration", 
 			"timer" => "Focus pomodoro focus timer", 
 			"units" => "Units convert units conversion", 
@@ -467,34 +463,6 @@ public sealed class HomeWidgetCard : WidgetCard
 				UnitsState.Changed -= cacheChanged;
 			}
 			break;
-		case "analytics":
-			if (add)
-			{
-				AnalyticsService.Instance.SettingsChanged += cacheChanged;
-			}
-			else
-			{
-				AnalyticsService.Instance.SettingsChanged -= cacheChanged;
-			}
-			if (add)
-			{
-				AnalyticsService.Instance.CacheChanged += cacheChanged;
-			}
-			else
-			{
-				AnalyticsService.Instance.CacheChanged -= cacheChanged;
-			}
-			break;
-		case "revenue":
-			if (add)
-			{
-				RevenueService.Instance.Changed += cacheChanged;
-			}
-			else
-			{
-				RevenueService.Instance.Changed -= cacheChanged;
-			}
-			break;
 		}
 	}
 
@@ -606,31 +574,6 @@ public sealed class HomeWidgetCard : WidgetCard
 					ShowFormats();
 				}
 				break;
-			case "analytics":
-			{
-				AnalyticsService instance2 = AnalyticsService.Instance;
-				AnalyticsSite activeSite = instance2.ActiveSite;
-				AnalyticsSnapshot analyticsSnapshot = ((activeSite == null) ? null : instance2.Cached(activeSite.Key, AnalyticsRange.Today));
-				Set((activeSite == null) ? "Connect a site" : ((analyticsSnapshot == null) ? "Waiting for data" : (analyticsSnapshot.Visitors.HasValue ? analyticsSnapshot.Visitors.Value.ToString("N0") : "No data")), (activeSite == null) ? "See visitors at a glance" : ("Visitors today · " + activeSite.DisplayName), null, analyticsSnapshot == null || !analyticsSnapshot.Visitors.HasValue);
-				if (analyticsSnapshot != null)
-				{
-					accessories.Children.Add(new Border
-					{
-						Width = 5.0,
-						Height = 5.0,
-						CornerRadius = new CornerRadius(3.0),
-						Background = ThemeTokens.Success
-					});
-				}
-				break;
-			}
-			case "revenue":
-			{
-				RevenueService instance4 = RevenueService.Instance;
-				RevenueSnapshot revenueSnapshot = (instance4.IsConnected ? instance4.Cached(RevenueRange.Today) : null);
-				Set((!instance4.IsConnected) ? "Connect a store" : ((revenueSnapshot == null) ? "Waiting for data" : (revenueSnapshot.Sales ?? 0).ToString("N0")), (!instance4.IsConnected) ? "Connect Stripe or Gumroad" : "Sales today", null, revenueSnapshot == null);
-				break;
-			}
 			case "aicoding":
 			{
 				AICodingSnapshot cachedSnapshot = AICodingService.Instance.GetCachedSnapshot(AICodingToolType.All);

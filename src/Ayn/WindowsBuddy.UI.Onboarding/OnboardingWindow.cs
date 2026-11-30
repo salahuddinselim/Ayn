@@ -20,6 +20,7 @@ using WindowsBuddy.BuddyCapsule.State;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Core;
+using WindowsBuddy.Extras;
 using WindowsBuddy.Services;
 using WindowsBuddy.Tools;
 using WindowsBuddy.UI.Settings;
@@ -37,7 +38,7 @@ internal sealed class OnboardingWindow : Window
 		public Action Hide;
 	}
 
-	private const int StepCount = 4;
+	private const int StepCount = 7;
 
 	private const double HeaderTop = 40.0;
 
@@ -82,8 +83,6 @@ internal sealed class OnboardingWindow : Window
 	private bool _finished;
 
 	private bool _skipAsked;
-
-	private bool _launchAtLogin;
 
 	private bool _agreementPending;
 
@@ -262,7 +261,7 @@ internal sealed class OnboardingWindow : Window
 			Height = 36.0,
 			Padding = new Thickness(24.0, 0.0, 24.0, 0.0),
 			MinWidth = 112.0,
-			CornerRadius = new CornerRadius(18.0)
+			CornerRadius = new CornerRadius(10.0)
 		};
 		((FrameworkElement)_primary.Child).HorizontalAlignment = HorizontalAlignment.Center;
 		_primary.Click += delegate
@@ -383,7 +382,7 @@ internal sealed class OnboardingWindow : Window
 
 	public void Go(int step)
 	{
-		if (_agreementPending || step < 0 || step >= 4 || step == _step)
+		if (_agreementPending || step < 0 || step >= StepCount || step == _step)
 		{
 			return;
 		}
@@ -403,12 +402,17 @@ internal sealed class OnboardingWindow : Window
 		_page = step switch
 		{
 			2 => LookPage(), 
+			3 => SetupPage(), 
+			4 => GmailConnectPage(), 
+			5 => CalendarConnectPage(), 
 			1 => TryPage(), 
 			0 => WelcomePage(), 
 			_ => ReadyPage(), 
 		};
 		UIElement view = _page.View;
 		_stepHost.Children.Add(view);
+		// Move focus off the page we just left, so arrow keys still work (a focused choice card or text box blocks them).
+		_primary.Focus();
 		if (Animate && uIElement != null)
 		{
 			TranslateTransform translateTransform = (TranslateTransform)(view.RenderTransform = new TranslateTransform(24 * num, 0.0));
@@ -439,10 +443,10 @@ internal sealed class OnboardingWindow : Window
 			_stepHost.Children.Remove(uIElement);
 		}
 		_back.Visibility = ((step <= 0) ? Visibility.Collapsed : Visibility.Visible);
-		_skip.Visibility = ((step != 0) ? Visibility.Collapsed : Visibility.Visible);
+		_skip.Visibility = (step == 0 || step == 4 || step == 5) ? Visibility.Visible : Visibility.Collapsed;
 		_primary.Text = step switch
 		{
-			3 => "Start using Ayn", 
+			6 => "Start using Ayn", 
 			0 => "Get started", 
 			_ => "Continue", 
 		};
@@ -463,7 +467,7 @@ internal sealed class OnboardingWindow : Window
 		{
 			AcceptAgreement();
 		}
-		else if (_step < 3)
+		else if (_step < StepCount - 1)
 		{
 			Go(_step + 1);
 		}
@@ -522,7 +526,7 @@ internal sealed class OnboardingWindow : Window
 		}
 		else if (e.Key == Key.Right && !flag)
 		{
-			if (_step < 3)
+			if (_step < StepCount - 1)
 			{
 				Go(_step + 1);
 			}
@@ -541,7 +545,7 @@ internal sealed class OnboardingWindow : Window
 	private void RenderDots()
 	{
 		_dots.Children.Clear();
-		for (int i = 0; i < 4; i++)
+		for (int i = 0; i < StepCount; i++)
 		{
 			bool flag = i == _step;
 			_dots.Children.Add(new Border
@@ -553,7 +557,7 @@ internal sealed class OnboardingWindow : Window
 				Margin = new Thickness(0.0, 0.0, 6.0, 0.0)
 			});
 		}
-		AutomationProperties.SetName(_dots, $"Step {_step + 1} of {4}");
+		AutomationProperties.SetName(_dots, $"Step {_step + 1} of {StepCount}");
 	}
 
 	public void RequestSkip()
@@ -596,18 +600,13 @@ internal sealed class OnboardingWindow : Window
 		}
 		if (!_replay)
 		{
-			if (LicenseStub.Status != LicenseStatus.Active)
-			{
-				LicenseStub.StartAyn();
-			}
-			ApplyLaunchAtLogin(_launchAtLogin);
 			FirstRunManager.MarkCompleted();
 		}
 		if (SettingsLauncher.Redirect == new Action(BringToFront))
 		{
 			SettingsLauncher.Redirect = null;
 		}
-		TransactionLogger.Info("Onboarding " + (_replay ? "replay " : "") + "finished (theme " + NotchConfig.Instance.AppTheme + ", edge light " + NotchConfig.Instance.EdgeLightEnabled + ", launch at login " + _launchAtLogin + ", " + LicenseStub.StatusLine + ").");
+		TransactionLogger.Info("Onboarding " + (_replay ? "replay " : "") + "finished (theme " + NotchConfig.Instance.AppTheme + ", edge light " + NotchConfig.Instance.EdgeLightEnabled + ").");
 		if (_onFinished != null && !_replay)
 		{
 			try
@@ -666,30 +665,6 @@ internal sealed class OnboardingWindow : Window
 		}
 	}
 
-	private static void ApplyLaunchAtLogin(bool on)
-	{
-		if (AppPaths.IsSandboxed)
-		{
-			TransactionLogger.Info("QA sandbox: launch at login (" + on + ") not written to Windows.");
-			return;
-		}
-		try
-		{
-			bool flag = StartupService.IsAutoStartEnabled();
-			if (on && !flag)
-			{
-				StartupService.EnableAutoStart();
-			}
-			else if (!on && flag)
-			{
-				StartupService.DisableAutoStart();
-			}
-		}
-		catch (Exception ex)
-		{
-			TransactionLogger.Warn("Launch at login: " + ex.Message);
-		}
-	}
 
 	private static UIElement Headline(string text, double size, double tracking)
 	{
@@ -1288,8 +1263,8 @@ internal sealed class OnboardingWindow : Window
 		stackPanel2.Children.Add(choiceCards);
 		DispatcherTimer previewTimer = null;
 		SButton sButton = new SButton("Preview on notch");
-		sButton.HorizontalAlignment = HorizontalAlignment.Right;
-		sButton.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
+		sButton.HorizontalAlignment = HorizontalAlignment.Center;
+		sButton.Margin = new Thickness(0.0, 0.0, 0.0, 0.0);
 		sButton.Height = 28.0;
 		SButton sButton2 = sButton;
 		sButton2.IsEnabled = _notch != null;
@@ -1314,7 +1289,6 @@ internal sealed class OnboardingWindow : Window
 				previewTimer.Start();
 			}
 		};
-		stackPanel2.Children.Add(sButton2);
 		Grid styleRow = null;
 		Grid grid = SUI.ToggleRow("Edge Light", "A light that runs along the notch outline", cfg.EdgeLightEnabled, delegate(bool v)
 		{
@@ -1337,7 +1311,7 @@ internal sealed class OnboardingWindow : Window
 		border.Margin = new Thickness(0.0, -4.0, 0.0, 0.0);
 		stackPanel2.Children.Add(border);
 		Page page = new Page();
-		page.View = Frame("Pick a look", "It applies everywhere, right away", stackPanel2);
+		page.View = Frame("Pick a look", "It applies everywhere, right away", stackPanel2, sButton2);
 		page.Hide = delegate
 		{
 			if (previewTimer != null)
@@ -1352,20 +1326,129 @@ internal sealed class OnboardingWindow : Window
 		return page;
 	}
 
+	private Page SetupPage()
+	{
+		StackPanel stackPanel = new StackPanel();
+		stackPanel.Width = 680.0;
+		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Full-PC screen time", "Count screen-on time from boot to shutdown, from Windows' System event log. Read on this PC only. Off by default.", WindowsBuddy.Services.PermissionStore.Current.SystemScreenTime, delegate(bool v)
+		{
+			WindowsBuddy.Services.PermissionStore.Update(p => p.SystemScreenTime = v);
+			if (v) { WindowsBuddy.Services.PcUptimeService.Instance.Start(); WindowsBuddy.Services.PcUptimeService.Instance.Refresh(); } else { WindowsBuddy.Services.PcUptimeService.Instance.Stop(); }
+		}, null, "onboarding-pc-screen-time", () => WindowsBuddy.Services.PermissionStore.Current.SystemScreenTime)));
+		stackPanel.Children.Add(SUI.Note("Mail, calendar and Claude Code prompts stay off until you turn them on in Settings. Weather and prayer times use your location, which you can set on the Weather page."));
+		Page page = new Page();
+		page.View = Frame("A few choices", "You can change any of these later in Settings", stackPanel);
+		return page;
+	}
+	private static TextBox OnboardingField(string value, string placeholder, double width)
+	{
+		return new TextBox
+		{
+			Text = value ?? "",
+			Width = width,
+			Height = 34,
+			Padding = new Thickness(12, 8, 12, 8),
+			Background = ThemeTokens.ControlFill,
+			Foreground = ThemeTokens.Text,
+			CaretBrush = ThemeTokens.Text,
+			BorderBrush = ThemeTokens.Border,
+			BorderThickness = new Thickness(1),
+			VerticalContentAlignment = VerticalAlignment.Center,
+			ToolTip = placeholder
+		};
+	}
+
+	/// <summary>Optional, skippable: connect Gmail with an App Password (no OAuth).</summary>
+	private Page GmailConnectPage()
+	{
+		var vault = CredentialVaultService.ForUser;
+		var stack = new StackPanel { Width = 680.0 };
+		var address = OnboardingField(vault.Data.GmailAddress, "you@gmail.com", 420.0);
+		var password = ConnectorKit.CleanPasswordBox();
+		password.Width = 420.0;
+		password.Height = 34.0;
+		var status = SettingsTheme.Text(vault.Data.HasGmail ? "Connected on this PC." : "Optional — you can do this later in Settings.",
+			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var connect = new SButton(vault.Data.HasGmail ? "Reconnect" : "Test & Connect", SButtonKind.Primary);
+		connect.Click += async delegate
+		{
+			if (string.IsNullOrWhiteSpace(address.Text) || password.Password.Length == 0)
+			{
+				status.Text = "Enter your Gmail address and 16-character App Password.";
+				status.Foreground = SettingsTheme.Danger;
+				return;
+			}
+			status.Text = "Connecting…";
+			try
+			{
+				vault.SetGmail(address.Text, password.Password);
+				password.Password = "";
+				var result = await GmailImapService.Instance.TestAsync();
+				status.Text = result.Message;
+				status.Foreground = result.Success ? SettingsTheme.Success : SettingsTheme.Danger;
+			}
+			catch (Exception ex)
+			{
+				status.Text = ex.Message;
+				status.Foreground = SettingsTheme.Danger;
+			}
+		};
+		stack.Children.Add(SUI.Group(
+			SUI.Row("Gmail address", "Your Google sign-in address", address),
+			SUI.Row("App Password", "16 characters, from myaccount.google.com/apppasswords", password),
+			SUI.Row("Connect", "Stored encrypted on this PC only", connect),
+			SUI.Row("Status", "", status)));
+		stack.Children.Add(SUI.Note("1. Turn on 2-Step Verification. 2. Create an App Password for Mail on Windows Computer. 3. Paste it above. Skip this step if you prefer to set it up later."));
+		return new Page { View = Frame("Connect Gmail", "Optional — no Google sign-in or client ID needed", stack) };
+	}
+
+	/// <summary>Optional, skippable: connect a private Google Calendar iCal address.</summary>
+	private Page CalendarConnectPage()
+	{
+		var vault = CredentialVaultService.ForUser;
+		var stack = new StackPanel { Width = 680.0 };
+		var ics = OnboardingField(vault.Data.CalendarIcsUrl, "https://calendar.google.com/calendar/ical/.../basic.ics", 480.0);
+		var status = SettingsTheme.Text(vault.Data.HasCalendar ? "Calendar connected on this PC." : "Optional — you can do this later in Settings.",
+			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var sync = new SButton("Sync Calendar", SButtonKind.Primary);
+		sync.Click += async delegate
+		{
+			var link = ics.Text.Trim();
+			if (!link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+				|| (!link.Contains(".ics", StringComparison.OrdinalIgnoreCase) && !link.Contains("/ical/", StringComparison.OrdinalIgnoreCase)))
+			{
+				status.Text = "Paste a valid secret iCal address (https://…/basic.ics).";
+				status.Foreground = SettingsTheme.Danger;
+				return;
+			}
+			status.Text = "Syncing…";
+			try
+			{
+				vault.SetCalendar(link);
+				var result = await GoogleIcsCalendarService.Instance.SyncNowAsync();
+				status.Text = result.FromCache ? "Saved, but offline — showing cached events." : "Connected · " + result.Events.Count + " events";
+				status.Foreground = result.FromCache ? SettingsTheme.TextSecondary : SettingsTheme.Success;
+			}
+			catch (Exception ex)
+			{
+				status.Text = ex.Message;
+				status.Foreground = SettingsTheme.Danger;
+			}
+		};
+		stack.Children.Add(SUI.Group(
+			SUI.Row("Secret iCal address", "Google Calendar → Settings → Integrate calendar", ics),
+			SUI.Row("Sync", "Encrypted with DPAPI on this PC", sync),
+			SUI.Row("Status", "", status)));
+		stack.Children.Add(SUI.Note("Open Google Calendar → Settings → your calendar → Integrate calendar → copy \"Secret address in iCal format\". No OAuth or client ID is needed. Skip if you want to do this later."));
+		return new Page { View = Frame("Connect Google Calendar", "Optional — a private iCal link is enough", stack) };
+	}
+
 	private Page ReadyPage()
 	{
 		StackPanel stackPanel = new StackPanel();
 		stackPanel.Width = 520.0;
 		StackPanel stackPanel2 = stackPanel;
-		SToggle sToggle = new SToggle(_launchAtLogin, "Launch at login");
-		sToggle.Toggled += delegate(bool v)
-		{
-			_launchAtLogin = v;
-			ApplyLaunchAtLogin(v);
-		};
-		stackPanel2.Children.Add(ReadyRow("general", "Launch at login", "Start Ayn when you sign in to Windows", sToggle));
 		stackPanel2.Children.Add(ReadyRow("privacy", "Everything stays on this PC", "Notes, clipboard and settings never leave it", null));
-		stackPanel2.Children.Add(ReadyRow("license", LicenseLine(), LicenseDetail(), null));
 		Page page = new Page();
 		page.View = Frame("You're all set", ReadyLine(), stackPanel2);
 		return page;
@@ -1373,35 +1456,7 @@ internal sealed class OnboardingWindow : Window
 
 	private static string ReadyLine()
 	{
-		if (LicenseStub.Status == LicenseStatus.Ayn && LicenseStub.AynStarted)
-		{
-			return $"Your {3}-day Ayn has started";
-		}
 		return "Ayn is ready at the top of your screen";
-	}
-
-	private static string LicenseLine()
-	{
-		LicenseStatus status = LicenseStub.Status;
-		if (status == LicenseStatus.Active)
-		{
-			return "Ayn";
-		}
-		if (LicenseStub.AynStarted && status != 0)
-		{
-			return "Ayn";
-		}
-		int num = (LicenseStub.AynStarted ? LicenseStub.AynDaysLeft : 3);
-		return string.Format("Ayn · {0} day{1} left", num, (num == 1) ? "" : "s");
-	}
-
-	private static string LicenseDetail()
-	{
-		if (LicenseStub.Status != LicenseStatus.Active)
-		{
-			return "Every tool is unlocked. No account needed";
-		}
-		return "Every tool is unlocked on this PC";
 	}
 
 	private static UIElement ReadyRow(string pageKey, string title, string detail, UIElement trailing)

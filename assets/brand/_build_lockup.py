@@ -69,11 +69,11 @@ def outlined_text(text: str, size: float, x: float, baseline: float, font: TTFon
 
 def main() -> None:
     font = TTFont(str(FONT))
+    # Ayn mark: logo/gemini-svg.svg geometry (black tile, two white pills).
     mark = """  <g transform="translate(12 12) scale(0.9)">
-    <path fill="#FFFFFF" d="M128 18C190 18 231 47 236 106C241 166 216 224 152 236C95 247 35 224 22 168C9 112 27 48 78 28C94 21 111 18 128 18Z"/>
-    <ellipse cx="92" cy="116" rx="18" ry="35" fill="#000000"/>
-    <ellipse cx="164" cy="116" rx="18" ry="35" fill="#000000"/>
-    <path d="M88 190C112 202 146 202 170 190" fill="none" stroke="#000000" stroke-width="6" stroke-linecap="round"/>
+    <rect width="256" height="256" rx="64" ry="64" fill="#000000"/>
+    <rect x="76" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF"/>
+    <rect x="142" y="88" width="38" height="80" rx="19" ry="19" fill="#FFFFFF"/>
   </g>"""
     ayn = outlined_text("Ayn", 96, 254, 124, font, tracking=2)
     sab = outlined_text("SABRWARE", 26, 256, 200, font, tracking=7, fill="#A3A3A3")

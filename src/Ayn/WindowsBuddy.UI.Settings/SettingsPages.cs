@@ -11,8 +11,10 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Forms;
 using System.Windows.Input;
+using System.Windows.Navigation;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -26,10 +28,8 @@ using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Extras;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools;
 using WindowsBuddy.Tools.AICoding;
-using WindowsBuddy.Tools.Analytics;
 using WindowsBuddy.Tools.Calendar;
 using WindowsBuddy.Tools.Clipboard;
 using WindowsBuddy.Tools.Clock;
@@ -43,7 +43,7 @@ namespace WindowsBuddy.UI.Settings;
 
 internal static class SettingsPages
 {
-	internal const string StartupHint = "Starts silently each time you sign in. Quit applies only to this session. To have it back seconds after a restart, turn on \"Restart apps\" in Windows Settings â€º Accounts â€º Sign-in options.";
+	internal const string StartupHint = "Starts silently each time you sign in. Quit applies only to this session. To have it back seconds after a restart, turn on \"Restart apps\" in Windows Settings › Accounts › Sign-in options.";
 
 	private static int _notchCodePreparationStarted;
 
@@ -76,10 +76,6 @@ internal static class SettingsPages
 		{
 			"weather",
 			new string[2] { "Weather", "Your place and the last forecast" }
-		},
-		{
-			"analytics",
-			new string[2] { "Analytics", "Connected sites and cached reports (keys are encrypted)" }
 		},
 		{
 			"timer",
@@ -242,12 +238,15 @@ internal static class SettingsPages
 			"privacy" => PrivacyPage(ctx), 
 			"breaks" => ExtrasPage(ctx, "breaks"), 
 			"salat" => ExtrasPage(ctx, "salat"), 
+			"calendar" => CalendarPage(), 
+			"mail" => MailPage(), 
+			"aimodels" => AiModelsPage(), 
 
 			"todo" => PersonalToolPage(ctx, "todo"), 
 			"wifi" => PersonalToolPage(ctx, "wifi"), 
 
 
-			"license" => LicenseAndUpdatesPage(ctx), 
+			"updates" => UpdatesPage(ctx), 
 			"about" => AboutPage(ctx), 
 			_ => GeneralPage(ctx), 
 		};
@@ -320,7 +319,7 @@ internal static class SettingsPages
 				}
 			}, TaskScheduler.FromCurrentSynchronizationContext());
 		};
-		Grid grid = SUI.ToggleRow("Start Ayn when Windows starts", "Starts silently each time you sign in. Quit applies only to this session. To have it back seconds after a restart, turn on \"Restart apps\" in Windows Settings â€º Accounts â€º Sign-in options.", value: false, delegate(bool v)
+		Grid grid = SUI.ToggleRow("Start Ayn when Windows starts", "Starts silently each time you sign in. Quit applies only to this session. To have it back seconds after a restart, turn on \"Restart apps\" in Windows Settings › Accounts › Sign-in options.", value: false, delegate(bool v)
 		{
 			loginToggle.IsEnabled = false;
 			Say(startupNote, null, error: false);
@@ -333,7 +332,7 @@ internal static class SettingsPages
 					loginToggle.IsOn = flag2;
 					if (flag2 != v)
 					{
-						Say(startupNote, AppPaths.IsPackaged ? "Windows has Ayn turned off. Re-enable it in Task Manager > Startup apps." : "Windows didn't allow the change. Try again, or check Settings â€º Apps â€º Startup.", error: true);
+						Say(startupNote, AppPaths.IsPackaged ? "Windows has Ayn turned off. Re-enable it in Task Manager > Startup apps." : "Windows didn't allow the change. Try again, or check Settings › Apps › Startup.", error: true);
 					}
 				}
 			}, TaskScheduler.FromCurrentSynchronizationContext());
@@ -430,7 +429,7 @@ internal static class SettingsPages
 				}
 			});
 		}, "setting-time-format-003", () => Safe("time format", () => (!clock.FollowSystemFormat) ? ((clock.Format != WindowsBuddy.Tools.Clock.ClockFormat.TwentyFourHour) ? "12" : "24") : "system", "system"));
-		Grid grid4 = SUI.SegmentedRow("Temperature", "Weather, Home and the notch", new string[2] { "Â°C", "Â°F" }, new string[2] { "c", "f" }, Safe("temperature unit", () => (!weather.UseFahrenheit) ? "c" : "f", "c"), delegate(string k)
+		Grid grid4 = SUI.SegmentedRow("Temperature", "Weather, Home and the notch", new string[2] { "°C", "°F" }, new string[2] { "c", "f" }, Safe("temperature unit", () => (!weather.UseFahrenheit) ? "c" : "f", "c"), delegate(string k)
 		{
 			Try("temperature unit", delegate
 			{
@@ -627,50 +626,13 @@ internal static class SettingsPages
 		{
 			reg.AnimationsEnabled = v;
 		}, null, "setting-tab-animations-017", () => reg.AnimationsEnabled)));
-		page.Children.Add(SUI.SectionLabel("Ayn Pet (Beta)"));
-		PetPreferences pet = PetPreferences.Instance;
-		page.Children.Add(SUI.Group(SUI.ToggleRow("Ayn Pet (Beta)", "A small companion in your notch", pet.Enabled, delegate(bool v)
-		{
-			pet.Enabled = v;
-		}, null, "setting-ayn-pet", () => pet.Enabled)));
-		page.Children.Add(SUI.SectionLabel("Eyes"));
-		EyesPreferences eyes = EyesPreferences.Instance;
-		page.Children.Add(SUI.Group(SUI.ToggleRow("Eyes", "Two animated eyes that follow your cursor. While Eyes is on, the closed notch shows only the eyes. Volume, timers, music and other events still appear, then the eyes return.", eyes.Enabled, delegate(bool v)
-		{
-			eyes.Enabled = v;
-		}, null, "setting-ayn-eyes", () => eyes.Enabled)));
-		TextBlock eyesPetNote = SUI.Note("The Ayn Pet is on, so Eyes stay hidden. Turn the Pet off to see them.");
-		eyesPetNote.Visibility = ((!pet.Enabled) ? Visibility.Collapsed : Visibility.Visible);
-		SSettingBinding.Attach(eyesPetNote, delegate
-		{
-			eyesPetNote.Visibility = ((!pet.Enabled) ? Visibility.Collapsed : Visibility.Visible);
-		});
-		page.Children.Add(eyesPetNote);
-		ChoiceCards eyeCards = new ChoiceCards(new ChoiceCards.Option[4]
-		{
-			new ChoiceCards.Option("ayn", "Ayn", EyeSkins.Tagline("ayn"), EyesSettingsPreview("ayn")),
-			new ChoiceCards.Option("bubble", "Bubble", EyeSkins.Tagline("bubble"), EyesSettingsPreview("bubble")),
-			new ChoiceCards.Option("honey", "Honey", EyeSkins.Tagline("honey"), EyesSettingsPreview("honey")),
-			new ChoiceCards.Option("jade", "Jade", EyeSkins.Tagline("jade"), EyesSettingsPreview("jade"))
-		}, eyes.Skin, "Eye skin", 2);
-		eyeCards.Tag = "setting-card-eye-skin";
-		AutomationProperties.SetName(eyeCards, "Eye skin");
-		eyeCards.Changed += delegate(string k)
-		{
-			eyes.Skin = k;
-		};
-		SSettingBinding.Attach(eyeCards, delegate
-		{
-			eyeCards.SetSelection(eyes.Skin);
-		});
-		page.Children.Add(eyeCards);
 		page.Children.Add(SUI.SectionLabel("When closed, show"));
 		Grid clockStyleRow = SUI.SegmentedRow("Clock style", null, new string[2] { "Digital", "Analog" }, new string[2] { "digital", "analog" }, cfg.NotchAnalogClock ? "analog" : "digital", delegate(string k)
 		{
 			cfg.NotchAnalogClock = k == "analog";
 		}, "setting-clock-style-018", () => (!cfg.NotchAnalogClock) ? "digital" : "analog");
 		SUI.SetRowEnabled(clockStyleRow, cfg.ShowTime);
-		Grid dateRow = SUI.ToggleRow("Date", "Day and date next to the time, e.g. Sat 3 Â· 9:41", cfg.ShowDateInNotch, delegate(bool v)
+		Grid dateRow = SUI.ToggleRow("Date", "Day and date next to the time, e.g. Sat 3 · 9:41", cfg.ShowDateInNotch, delegate(bool v)
 		{
 			cfg.ShowDateInNotch = v;
 		}, null, "setting-date-019", () => cfg.ShowDateInNotch);
@@ -792,7 +754,7 @@ internal static class SettingsPages
 				for (int i = 0; i < allScreens.Length; i++)
 				{
 					Screen screen = allScreens[i];
-					string value = string.Format("Display {0} Â· {1}Ã—{2}{3}", i + 1, screen.Bounds.Width, screen.Bounds.Height, screen.Primary ? " (primary)" : "");
+					string value = string.Format("Display {0} · {1}×{2}{3}", i + 1, screen.Bounds.Width, screen.Bounds.Height, screen.Primary ? " (primary)" : "");
 					list.Add(new KeyValuePair<string, string>(screen.DeviceName, value));
 				}
 			}
@@ -843,56 +805,6 @@ internal static class SettingsPages
 			VerticalAlignment = VerticalAlignment.Center
 		};
 		return border;
-	}
-
-	internal static FrameworkElement EyesSettingsPreview(string skin)
-	{
-		EyesView eyes = new EyesView
-		{
-			CardWidthDip = 240.0,
-			HoverHalfWidthDip = 63.0,
-			HoverHalfHeightDip = 22.0
-		};
-		Border border = new Border();
-		border.Width = 126.0;
-		border.Height = 44.0;
-		border.CornerRadius = new CornerRadius(0.0, 0.0, 14.0, 14.0);
-		border.Background = Brushes.Black;
-		border.ClipToBounds = true;
-		border.Child = eyes;
-		Border result = border;
-		Action<bool> sync = delegate(bool on)
-		{
-			try
-			{
-				if (!on)
-				{
-					eyes.Release();
-				}
-				else
-				{
-					eyes.Configure(skin, 36.0, VisualTreeHelper.GetDpi(eyes).DpiScaleX);
-					eyes.Start();
-				}
-			}
-			catch (Exception ex)
-			{
-				TransactionLogger.Warn("Eyes preview: " + ex.Message);
-			}
-		};
-		eyes.Loaded += delegate
-		{
-			sync(eyes.IsVisible);
-		};
-		eyes.Unloaded += delegate
-		{
-			sync(obj: false);
-		};
-		eyes.IsVisibleChanged += delegate
-		{
-			sync(eyes.IsVisible && eyes.IsLoaded);
-		};
-		return result;
 	}
 
 	internal static FrameworkElement MaximizedLookPreview(OverMaximizedLook look)
@@ -1151,8 +1063,8 @@ internal static class SettingsPages
 			stackPanel.Children.Add(SUI.SectionLabel("Glass studio"));
 			stackPanel.Children.Add(hero);
 			stackPanel.Children.Add(SUI.Group(
-				SUI.SliderRow("Outer frame opacity", "Frost on the outer frame", 0, 40, 1, Math.Round(glass.GlassOuterOpacity * 100), v => $"{v:0}%", v => { glass.GlassOuterOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-outer", () => Math.Round(glass.GlassOuterOpacity * 100)),
-				SUI.SliderRow("Action card opacity", "Dark glass card", 20, 90, 1, Math.Round(glass.GlassCardOpacity * 100), v => $"{v:0}%", v => { glass.GlassCardOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-card", () => Math.Round(glass.GlassCardOpacity * 100)),
+				SUI.SliderRow("Outer frame opacity", "Frost on the outer frame", 0, 40, 1, Math.Round(glass.GlassOuterOpacity * 100), v => $"{v:0}%", v => { glass.GlassOuterOpacity = v / 100; glass.Save(); hero.ApplyGlass(); SettingsWindow.Current?.ApplyGlobalTransparency(); }, 180, "setting-glass-outer", () => Math.Round(glass.GlassOuterOpacity * 100)),
+				SUI.SliderRow("Action card opacity", "Dark glass card", 55, 95, 1, Math.Round(glass.GlassCardOpacity * 100), v => $"{v:0}%", v => { glass.GlassCardOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-card", () => Math.Round(glass.GlassCardOpacity * 100)),
 				SUI.SliderRow("Glass blur", "Backdrop blur intensity", 0, 32, 1, glass.GlassBlur, v => $"{v:0} px", v => { glass.GlassBlur = v; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-blur", () => glass.GlassBlur),
 				SUI.SliderRow("Border visibility", "Frosted edge highlight", 0, 50, 1, Math.Round(glass.GlassBorderOpacity * 100), v => $"{v:0}%", v => { glass.GlassBorderOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-border", () => Math.Round(glass.GlassBorderOpacity * 100))));
 		}
@@ -1478,7 +1390,7 @@ internal static class SettingsPages
 			SetEvents(v, ActivityType.Volume);
 		}, Tile("system", "speaker_2"), "setting-volume-041", () => EventOn(ActivityType.Volume))));
 		stackPanel.Children.Add(SUI.SectionLabel("Copied"));
-		Grid maskRow = SUI.ToggleRow("Hide copied text", "Show â€œTextâ€ or â€œImageâ€ instead of what you copied", cfg.MaskClipboardToast, delegate(bool v)
+		Grid maskRow = SUI.ToggleRow("Hide copied text", "Show “Text” or “Image” instead of what you copied", cfg.MaskClipboardToast, delegate(bool v)
 		{
 			cfg.MaskClipboardToast = v;
 		}, new Border
@@ -1529,8 +1441,23 @@ internal static class SettingsPages
 	private static UIElement PrivacyPage(PageContext ctx)
 	{
 		StackPanel stackPanel = Page("privacy");
-		stackPanel.Children.Add(SUI.Note("Ayn Pet uses only a local app category (never window titles or content), activity, battery, media, timer, and water-goal information already available on this PC to show local greetings and suggestions; this information is not sent anywhere."));
-		stackPanel.Children.Add(SUI.Note("Ayn stores your data in your user folder on this PC. Network requests include weather, calendar feeds and analytics sites you connect, plus license-server communication to activate, validate or deactivate your license."));
+		stackPanel.Children.Add(SUI.SectionLabel("Permissions"));
+		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Full-PC screen time", "Count screen-on time from boot to shutdown, using Windows' System event log. Read on this PC only. Off by default.", WindowsBuddy.Services.PermissionStore.Current.SystemScreenTime, delegate(bool v)
+		{
+			WindowsBuddy.Services.PermissionStore.Update(p => p.SystemScreenTime = v);
+			if (v) { WindowsBuddy.Services.PcUptimeService.Instance.Start(); WindowsBuddy.Services.PcUptimeService.Instance.Refresh(); } else { WindowsBuddy.Services.PcUptimeService.Instance.Stop(); }
+		}, null, "setting-privacy-pc-screen-time", () => WindowsBuddy.Services.PermissionStore.Current.SystemScreenTime)));
+		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Agent prompts in Ayn", "Claude Code permission requests are shown in Ayn. Off by default. Same switch as AI Coding.", WindowsBuddy.Services.PermissionStore.Current.AgentBridge, delegate(bool v)
+		{
+			if (v) { WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.Enable(); } else { WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.Disable(); }
+		}, null, "setting-privacy-agent-bridge", () => WindowsBuddy.Services.PermissionStore.Current.AgentBridge)));
+		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Mail and calendar connections", "Allow the Gmail IMAP sync and private iCal sync to run in the background. Both connections are optional and stay off by default. Your App Password and calendar address are encrypted with DPAPI on this PC.", WindowsBuddy.Services.PermissionStore.Current.PersonalIntegrations, delegate(bool v)
+		{
+			WindowsBuddy.Services.PermissionStore.Update(p => p.PersonalIntegrations = v);
+			if (v) { WindowsBuddy.Extras.GmailImapService.Instance.Start(); WindowsBuddy.Extras.GoogleIcsCalendarService.Instance.Start(); }
+			else { WindowsBuddy.Extras.GmailImapService.Instance.Stop(); WindowsBuddy.Extras.GoogleIcsCalendarService.Instance.Stop(); }
+		}, null, "setting-privacy-personal-integrations", () => WindowsBuddy.Services.PermissionStore.Current.PersonalIntegrations)));
+		stackPanel.Children.Add(SUI.Note("Ayn stores your data in your user folder on this PC. Network requests include weather, calendar feeds and the Gmail/Google Calendar addresses you connect. There is no OAuth consent screen and no Google Cloud project."));
 		AddBackupControls(stackPanel, ctx);
 		stackPanel.Children.Add(SUI.SectionLabel("Links"));
 		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Show website icons in Links", "Download icons directly from websites you save", AppPreferences.Instance.ShowWebsiteIconsInLinks, delegate(bool v)
@@ -1584,7 +1511,7 @@ internal static class SettingsPages
 			stackPanel2.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 			stackPanel2.VerticalAlignment = VerticalAlignment.Center;
 			StackPanel stackPanel3 = stackPanel2;
-			TextBlock textBlock = SettingsTheme.Text("â€¦", 13.5, SettingsTheme.TextSecondary, FontWeights.Normal);
+			TextBlock textBlock = SettingsTheme.Text("…", 13.5, SettingsTheme.TextSecondary, FontWeights.Normal);
 			textBlock.TextWrapping = TextWrapping.NoWrap;
 			textBlock.Margin = new Thickness(0.0, 0.0, 16.0, 0.0);
 			textBlock.VerticalAlignment = VerticalAlignment.Center;
@@ -1650,7 +1577,7 @@ internal static class SettingsPages
 		WeatherService instance = WeatherService.Instance;
 		stackPanel.Children.Add(SUI.Group(SUI.Row("Weather location", "Windows location is " + text + ". " + (instance.FollowLocation ? "Weather follows your location; without it, Ayn estimates your city from your network." : "Weather uses the city you picked, so location isn't needed."), sButton2, IconTile.Create(SettingsTheme.Hex("#38BDF8"), "location", 28.0), isRightAlignedAction: true, "setting-weather-location-053")));
 		stackPanel.Children.Add(SUI.SectionLabel("Your settings"));
-		SButton export = new SButton("Exportâ€¦");
+		SButton export = new SButton("Export…");
 		export.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 		export.Click += async delegate
 		{
@@ -1698,7 +1625,7 @@ internal static class SettingsPages
 				}
 			}
 		};
-		SButton sButton3 = new SButton("Importâ€¦");
+		SButton sButton3 = new SButton("Import…");
 		sButton3.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 		sButton3.Click += delegate
 		{
@@ -1743,7 +1670,7 @@ internal static class SettingsPages
 		};
 		stackPanel.Children.Add(SUI.Group(SUI.Row("Export settings", "Save every setting to one file, e.g. to move to another PC", export, null, isRightAlignedAction: true, "setting-export-settings-054"), SUI.Row("Import settings", "Load settings from an exported file", sButton3, null, isRightAlignedAction: true, "setting-import-settings-055"), SUI.Row("Open data folder", AppPaths.OpenableDataDir, sButton4, null, isRightAlignedAction: true, "setting-open-data-folder-056")));
 		stackPanel.Children.Add(SUI.SectionLabel("Start over"));
-		SButton sButton5 = new SButton("Clear all dataâ€¦", SButtonKind.Danger);
+		SButton sButton5 = new SButton("Clear all data…", SButtonKind.Danger);
 		sButton5.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 		sButton5.Click += delegate
 		{
@@ -1770,8 +1697,8 @@ internal static class SettingsPages
 		bool replace = false;
 		page.Children.Add(SUI.SectionLabel("Backup & restore"));
 		page.Children.Add(SUI.Note("Backups stay on this PC unless you move them. Save a backup before uninstalling or moving to another PC. Backups are not encrypted: keep them somewhere private. Licence keys, integration secrets, calendar feed URLs, trial files and logs are excluded."));
-		SButton sButton = new SButton("Export backupâ€¦");
-		SButton sButton2 = new SButton("Import backupâ€¦");
+		SButton sButton = new SButton("Export backup…");
+		SButton sButton2 = new SButton("Import backup…");
 		TextBlock status = SettingsTheme.Text("No backup exported this session", 13.5, SettingsTheme.TextSecondary, FontWeights.Normal);
 		sButton.Click += async delegate
 		{
@@ -1799,7 +1726,7 @@ internal static class SettingsPages
 					long size = await Task.Run(() => UserBackupService.Export(dialog.FileName, images, copies));
 					if (ctx.CanUpdateUi)
 					{
-						status.Text = "Backup saved Â· " + SettingsData.FormatBytes(size);
+						status.Text = "Backup saved · " + SettingsData.FormatBytes(size);
 					}
 				}
 				catch (Exception ex2)
@@ -1832,7 +1759,7 @@ internal static class SettingsPages
 			try
 			{
 				UserBackupService.Bundle bundle = UserBackupService.Read(openFileDialog.FileName);
-				string message = SettingsData.FormatBytes(new FileInfo(openFileDialog.FileName).Length) + " Â· " + bundle.CreatedUtc + "\n\n" + UserBackupService.Preview(bundle) + "\n\n" + (replace ? "Replace the stores included in this backup. Missing stores remain unchanged." : "Merge items by ID. Existing values win conflicts; new items are added.") + " Ayn will restart to restore all tools together.";
+				string message = SettingsData.FormatBytes(new FileInfo(openFileDialog.FileName).Length) + " · " + bundle.CreatedUtc + "\n\n" + UserBackupService.Preview(bundle) + "\n\n" + (replace ? "Replace the stores included in this backup. Missing stores remain unchanged." : "Merge items by ID. Existing values win conflicts; new items are added.") + " Ayn will restart to restore all tools together.";
 				if (!SUI.Confirm(ctx.Window, "Restore backup?", message, (replace ? "Replace" : "Merge") + " and restart", replace))
 				{
 					return;
@@ -1855,7 +1782,7 @@ internal static class SettingsPages
 			}
 			catch (Exception ex)
 			{
-				SUI.Confirm(ctx.Window, "Couldnâ€™t restore backup", "Your data has been preserved. " + ex.Message, "OK", danger: false);
+				SUI.Confirm(ctx.Window, "Couldn’t restore backup", "Your data has been preserved. " + ex.Message, "OK", danger: false);
 			}
 		};
 		page.Children.Add(SUI.Group(SUI.ToggleRow("Include clipboard images", "Text history is always included; password-manager exclusions still apply", AppPreferences.Instance.BackupIncludeClipboardImages, delegate(bool v)
@@ -1867,7 +1794,7 @@ internal static class SettingsPages
 		}, null, "setting-backup-shelf-files", () => AppPreferences.Instance.BackupIncludeShelfFiles), SUI.Row("Export backup", "Notes, clipboard, calendar, links, shelf, timers, water, widgets, dock and settings", sButton, null, isRightAlignedAction: true, "setting-export-backup"), SUI.Row("Last export", "Compressed backup file size", status, null, isRightAlignedAction: true, "setting-backup-size"), SUI.SegmentedRow("Restore mode", "Merge keeps existing values; Replace uses the backed-up stores", new string[2] { "Merge", "Replace" }, new string[2] { "merge", "replace" }, "merge", delegate(string v)
 		{
 			replace = v == "replace";
-		}, "setting-backup-mode"), SUI.Row("Import backup", "Preview counts before restoring", sButton2, null, isRightAlignedAction: true, "setting-import-backup"), SUI.ToggleRow("Automatic weekly backup", "While Ayn runs Â· Documents\\Ayn Backups Â· last 4 Â· text and lists only", AppPreferences.Instance.AutomaticWeeklyBackup, delegate(bool v)
+		}, "setting-backup-mode"), SUI.Row("Import backup", "Preview counts before restoring", sButton2, null, isRightAlignedAction: true, "setting-import-backup"), SUI.ToggleRow("Automatic weekly backup", "While Ayn runs · Documents\\Ayn Backups · last 4 · text and lists only", AppPreferences.Instance.AutomaticWeeklyBackup, delegate(bool v)
 		{
 			AppPreferences.Instance.AutomaticWeeklyBackup = v;
 		}, null, "setting-backup-weekly", () => AppPreferences.Instance.AutomaticWeeklyBackup)));
@@ -1906,15 +1833,13 @@ internal static class SettingsPages
 		return (registryKey != null) ? (registryKey.GetValue("Value") as string) : null;
 	}
 
-	private static UIElement LicenseAndUpdatesPage(PageContext ctx)
+	private static UIElement UpdatesPage(PageContext ctx)
 	{
-		StackPanel page = Page("license");
+		StackPanel page = Page("updates");
 		page.Children.Add(SUI.SectionLabel("Ayn"));
 		page.Children.Add(SUI.Note("Ayn is an open-source Windows app by SabrWare. No account, no purchase, no subscription - everything is available to everyone."));
 		page.Children.Add(SUI.SectionLabel("Updates"));
 		page.Children.Add(SUI.Note("Version " + SettingsPages.ShortVersion() + ". Built " + SettingsPages.BuildString()));
-		page.Children.Add(SUI.SectionLabel("Source"));
-		page.Children.Add(SUI.Note("Source code and issue tracker: https://github.com/"));
 		return page;
 	}
 	internal static string VersionString()
@@ -1946,15 +1871,15 @@ internal static class SettingsPages
 	{
 		ReadStamp(out var number, out var commit, out var time);
 		if (number == null && commit == null) return "Development build";
-		return string.Format("Build {0} Â· {1} Â· {2}", number ?? "?", commit ?? "?", time ?? "?");
+		return string.Format("Build {0} · {1} · {2}", number ?? "?", commit ?? "?", time ?? "?");
 	}
 
 	internal static string VersionLine()
 	{
 		ReadStamp(out var number, out var commit, out var _);
 		string text = "Version " + ShortVersion();
-		if (number == null && commit == null) return text + " Â· dev build";
-		return text + " Â· " + (number ?? "?") + " (" + (commit ?? "?") + ")";
+		if (number == null && commit == null) return text + " · dev build";
+		return text + " · " + (number ?? "?") + " (" + (commit ?? "?") + ")";
 	}
 
 	internal static string ShortVersion()
@@ -1992,27 +1917,17 @@ internal static class SettingsPages
 		textBlock3.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
 		if (!string.IsNullOrEmpty(commit))
 		{
-			textBlock3.ToolTip = string.Format("Commit {0}{1}", commit, (!string.IsNullOrEmpty(time)) ? (" Â· " + time) : "");
+			textBlock3.ToolTip = string.Format("Commit {0}{1}", commit, (!string.IsNullOrEmpty(time)) ? (" · " + time) : "");
 		}
 		stackPanel4.Children.Add(textBlock3);
 		stackPanel2.Children.Add(stackPanel4);
 		FrameworkElement frameworkElement2 = SUI.SectionLabel("Ayn");
 		frameworkElement2.Margin = new Thickness(0.0, 16.0, 0.0, 12.0);
 		stackPanel2.Children.Add(frameworkElement2);
-		Func<string, string, SButton> func = delegate(string text, string url)
-		{
-			SButton sButton2 = new SButton(text);
-			sButton2.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-			sButton2.Click += delegate
-			{
-				AppLinks.Open(url);
-			};
-			return sButton2;
-		};
 		TextBlock textBlock4 = SettingsTheme.Text("SabrWare", 15.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		textBlock4.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 		textBlock4.VerticalAlignment = VerticalAlignment.Center;
-		stackPanel2.Children.Add(SUI.Group(SUI.Row("Made by", null, textBlock4, null, isRightAlignedAction: true, "setting-made-by-064"), SUI.Row("Source code", "github.com/salahuddinselim/Ayn", func("Open", "https://github.com/salahuddinselim/Ayn"), null, isRightAlignedAction: true, "setting-website-065"), SUI.Row("Issues", "Report a bug or request a feature", func("Open", "https://github.com/salahuddinselim/Ayn/issues"), null, isRightAlignedAction: true, "setting-support-066")));
+		stackPanel2.Children.Add(SUI.Group(SUI.Row("Made by", null, textBlock4, null, isRightAlignedAction: true, "setting-made-by-064")));
 		if (AppPaths.IsPackaged || StoreUpdateService.ForceEnabled)
 		{
 			FrameworkElement frameworkElement3 = SUI.SectionLabel("Updates");
@@ -2110,7 +2025,7 @@ internal static class SettingsPages
 				stopReset();
 				exporting = true;
 				export.IsEnabled = false;
-				export.Text = "Exportingâ€¦";
+				export.Text = "Exporting…";
 				Dispatcher ui = export.Dispatcher;
 				ThreadPool.QueueUserWorkItem(delegate
 				{
@@ -2182,8 +2097,8 @@ internal static class SettingsPages
 		FrameworkElement frameworkElement5 = SUI.SectionLabel("Third-party licenses");
 		frameworkElement5.Margin = new Thickness(0.0, 24.0, 0.0, 12.0);
 		stackPanel2.Children.Add(frameworkElement5);
-		stackPanel2.Children.Add(SUI.Group(LicenseRow("Inter", "Typeface by Rasmus Andersson Â· SIL Open Font License 1.1", "Ayn.Licenses.Inter-OFL.txt"), LicenseRow("Geist", "Typeface by Vercel Â· SIL Open Font License 1.1", "Ayn.Licenses.Geist-OFL.txt"), LicenseRow("Microsoft Fluent Emoji", "Color notch illustrations Â· MIT License", "Ayn.Licenses.FluentEmoji-MIT.txt"), LicenseRow("Fluent UI System Icons", "Filled notch vectors by Microsoft Â· MIT License", "Ayn.Licenses.FluentSystemIcons-MIT.txt")));
-		TextBlock textBlock5 = SettingsTheme.Text("Â© " + DateTime.Now.Year + " SabrWare. All rights reserved.", 13.5, SettingsTheme.TextLabel, FontWeights.Normal);
+		stackPanel2.Children.Add(SUI.Group(LicenseRow("Inter", "Typeface by Rasmus Andersson · SIL Open Font License 1.1", "Ayn.Licenses.Inter-OFL.txt"), LicenseRow("Geist", "Typeface by Vercel · SIL Open Font License 1.1", "Ayn.Licenses.Geist-OFL.txt"), LicenseRow("Microsoft Fluent Emoji", "Color notch illustrations · MIT License", "Ayn.Licenses.FluentEmoji-MIT.txt"), LicenseRow("Fluent UI System Icons", "Filled notch vectors by Microsoft · MIT License", "Ayn.Licenses.FluentSystemIcons-MIT.txt")));
+		TextBlock textBlock5 = SettingsTheme.Text("© " + DateTime.Now.Year + " SabrWare. All rights reserved.", 13.5, SettingsTheme.TextLabel, FontWeights.Normal);
 		textBlock5.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
 		textBlock5.Margin = new Thickness(0.0, 24.0, 0.0, 40.0);
 		stackPanel2.Children.Add(textBlock5);
@@ -2319,9 +2234,6 @@ internal static class SettingsPages
 		case "screentime":
 			ScreenTimeSection(stackPanel2, ctx);
 			break;
-		case "analytics":
-			AnalyticsSection(stackPanel2, ctx);
-			break;
 		case "aicoding":
 			AICodingSection(stackPanel2, ctx);
 			break;
@@ -2355,7 +2267,7 @@ internal static class SettingsPages
 		{
 			AppPreferences.Instance.DropRequirePin = v;
 		}, null, "setting-drop-pin", () => AppPreferences.Instance.DropRequirePin);
-		SButton sButton = new SButton("Changeâ€¦", SButtonKind.Secondary, "folder");
+		SButton sButton = new SButton("Change…", SButtonKind.Secondary, "folder");
 		sButton.Click += delegate
 		{
 			DropTool.PickSaveFolder();
@@ -2466,7 +2378,7 @@ internal static class SettingsPages
 		NotchConfig cfg = NotchConfig.Instance;
 		page.Children.Add(SUI.SectionLabel("History"));
 		List<KeyValuePair<string, string>> items = WithCurrent(NumberItems(new int[4] { 50, 100, 200, 500 }, " items"), svc.MaxHistoryCount, " items");
-		SButton sButton = new SButton("Clearâ€¦");
+		SButton sButton = new SButton("Clear…");
 		sButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 		sButton.Click += delegate
 		{
@@ -2476,7 +2388,7 @@ internal static class SettingsPages
 				ctx.Reload();
 			}
 		};
-		SButton sButton2 = new SButton("Clear pinned tooâ€¦", SButtonKind.Ghost);
+		SButton sButton2 = new SButton("Clear pinned too…", SButtonKind.Ghost);
 		sButton2.Click += delegate
 		{
 			if (SUI.Confirm(ctx.Window, "Clear everything?", "All clipboard items, pinned ones included, are removed.", "Clear all", danger: true))
@@ -2508,7 +2420,7 @@ internal static class SettingsPages
 		SUI.AddToGroup(SUI.GroupStack(border), SUI.ButtonBar(sButton2));
 		page.Children.Add(border);
 		page.Children.Add(SUI.SectionLabel("Notch"));
-		Grid maskRow = SUI.ToggleRow("Hide copied text", "Show â€œTextâ€ or â€œImageâ€ instead of what you copied", cfg.MaskClipboardToast, delegate(bool v)
+		Grid maskRow = SUI.ToggleRow("Hide copied text", "Show “Text” or “Image” instead of what you copied", cfg.MaskClipboardToast, delegate(bool v)
 		{
 			cfg.MaskClipboardToast = v;
 		}, null, "setting-hide-copied-text-087", () => cfg.MaskClipboardToast);
@@ -2718,7 +2630,7 @@ internal static class SettingsPages
 		refresh.Click += delegate
 		{
 			cal.RefreshFeeds(force: true);
-			refresh.Text = "Refreshingâ€¦";
+			refresh.Text = "Refreshing…";
 		};
 		page.Children.Add(refresh);
 		page.Children.Add(SUI.SectionLabel("Notch"));
@@ -2733,7 +2645,7 @@ internal static class SettingsPages
 	{
 		WeatherService w = WeatherService.Instance;
 		page.Children.Add(SUI.SectionLabel("Units"));
-		page.Children.Add(SUI.Group(SUI.SegmentedRow("Temperature", null, new string[2] { "Â°C", "Â°F" }, new string[2] { "c", "f" }, w.UseFahrenheit ? "f" : "c", delegate(string k)
+		page.Children.Add(SUI.Group(SUI.SegmentedRow("Temperature", null, new string[2] { "°C", "°F" }, new string[2] { "c", "f" }, w.UseFahrenheit ? "f" : "c", delegate(string k)
 		{
 			w.UseFahrenheit = k == "f";
 		}, "setting-temperature-103", () => (!w.UseFahrenheit) ? "c" : "f"), SUI.SegmentedRow("Wind speed", null, new string[2] { "km/h", "mph" }, new string[2] { "kmh", "mph" }, w.WindInMph ? "mph" : "kmh", delegate(string k)
@@ -2748,7 +2660,7 @@ internal static class SettingsPages
 		useLoc.Click += delegate
 		{
 			w.UseCurrentLocation();
-			useLoc.Text = "Locatingâ€¦";
+			useLoc.Text = "Locating…";
 		};
 		Border border = SUI.Group(SUI.Row(title, w.FollowLocation ? "Following your location" : "Picked city", useLoc, null, isRightAlignedAction: true, "setting-row-105"));
 		STextBox search = new STextBox("", "Search for a city", 0.0, "City", "search");
@@ -2773,7 +2685,7 @@ internal static class SettingsPages
 			if (text.Length >= 2)
 			{
 				int my = ++gen;
-				results.Children.Add(SUI.Note("Searchingâ€¦"));
+				results.Children.Add(SUI.Note("Searching…"));
 				w.SearchCitiesAsync(text, delegate(List<GeocodedCity> list, string err)
 				{
 					ctx.Window.Dispatcher.BeginInvoke((Action)delegate
@@ -2901,64 +2813,13 @@ internal static class SettingsPages
 		page.Children.Add(SUI.Note("To delete every recorded day, use Privacy."));
 	}
 
-	private static void AnalyticsSection(StackPanel page, PageContext ctx)
-	{
-		AnalyticsService an = AnalyticsService.Instance;
-		SSettingBinding.WatchStructure(page, () => string.Join("|", an.VisibleSites.Select((AnalyticsSite site) => site.SiteId + ":" + site.DisplayName)));
-		page.Children.Add(SUI.SectionLabel("Sites"));
-		Border border = SUI.Group();
-		List<AnalyticsSite> visibleSites = an.VisibleSites;
-		if (visibleSites.Count == 0)
-		{
-			SUI.AddToGroup(SUI.GroupStack(border), SUI.Row("No sites connected", AnalyticsFeatures.GoogleAnalytics ? "Connect Plausible, Google Analytics or DataFast from the Analytics tab" : "Connect Plausible or DataFast from the Analytics tab", null, null, isRightAlignedAction: false, "setting-no-sites-connected-112"));
-		}
-		foreach (AnalyticsSite item in visibleSites)
-		{
-			AnalyticsSite s2 = item;
-			SButton sButton = new SButton("Disconnect", SButtonKind.Ghost);
-			sButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-			sButton.Click += delegate
-			{
-				if (SUI.Confirm(ctx.Window, "Disconnect " + s2.DisplayName + "?", "Its saved key and cached reports are removed from this PC.", "Disconnect", danger: true))
-				{
-					try
-					{
-						an.Disconnect(s2.Key);
-					}
-					catch (Exception ex)
-					{
-						TransactionLogger.Warn("Analytics disconnect failed: " + ex.GetType().Name);
-						System.Windows.MessageBox.Show("Ayn couldn't remove this site's saved key from this PC. Please try again.", "Disconnect", MessageBoxButton.OK, MessageBoxImage.Exclamation);
-						return;
-					}
-					ctx.Reload();
-				}
-			};
-			string text = s2.Provider ?? "";
-			text = ((text.Length > 0) ? (char.ToUpperInvariant(text[0]) + text.Substring(1)) : "Site");
-			SUI.AddToGroup(SUI.GroupStack(border), SUI.Row(string.IsNullOrEmpty(s2.DisplayName) ? s2.SiteId : s2.DisplayName, text + " Â· " + s2.SiteId, sButton, null, isRightAlignedAction: true, "setting-analytics-site-" + s2.SiteId));
-		}
-		SButton sButton2 = new SButton("Add a site in the notch", SButtonKind.Secondary, "external");
-		sButton2.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-		sButton2.Click += delegate
-		{
-			CapsuleWindow.Instance?.OpenToolFromSettings("analytics");
-		};
-		SUI.AddToGroup(SUI.GroupStack(border), SUI.ButtonBar(sButton2));
-		page.Children.Add(border);
-		page.Children.Add(SUI.Note(AnalyticsFeatures.GoogleAnalytics ? "Adding a site needs its key or a Google sign-in, which happens in the Analytics tab." : "Adding a site needs its read-only key, which you paste in the Analytics tab."));
-		page.Children.Add(SUI.SectionLabel("Notch"));
-		page.Children.Add(SUI.Group(SUI.ToggleRow("Live visitors on the notch", "Shows the active site's live visitor count", an.Settings.ShowLiveOnNotch, delegate(bool v)
-		{
-			an.Settings.ShowLiveOnNotch = v;
-			an.Save();
-		}, null, "setting-live-visitors-on-the-notch-114", () => an.Settings.ShowLiveOnNotch)));
-	}
 
 	private static void AICodingSection(StackPanel page, PageContext ctx)
 	{
 		AICodingService ai = AICodingService.Instance;
 		NotchConfig cfg = NotchConfig.Instance;
+		page.Children.Add(SUI.SectionLabel("Agent bridge"));
+		page.Children.Add(AgentBridgeSettings.Build());
 		page.Children.Add(SUI.SectionLabel("Monthly budget"));
 		Border border = SUI.Group();
 		AICodingToolType[] array = new AICodingToolType[4]
@@ -3087,7 +2948,8 @@ internal static class SettingsPages
 		if (section == "all" || section == "salat")
 		{
 		page.Children.Add(SUI.SectionLabel("Salat (prayer) times"));
-		System.Windows.Controls.TextBox cityBox = MakeBox(cfg.City, delegate(string v) { cfg.City = v.Trim(); cfg.Save(); }, 180);
+		// City is only saved through "Find city" (a real geocode). Typed text alone is never saved.
+		System.Windows.Controls.TextBox cityBox = MakeBox(cfg.City, delegate(string v) { }, 180);
 		TextBlock locationStatus = SettingsTheme.Text(cfg.City + ", " + cfg.Country, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		SButton detectButton = new SButton("Use my area");
 		detectButton.Click += delegate
@@ -3118,27 +2980,434 @@ internal static class SettingsPages
 				cfg.SalatEnabled = v;
 				cfg.Save();
 			}, null, "setting-extras-salat", () => cfg.SalatEnabled),
-			SUI.Row("Method", "Calculation angle", MakeBox(cfg.SalatMethod, delegate(string v) { cfg.SalatMethod = v; cfg.Save(); }, 130)),
+			SUI.DropdownRow("Method", "Calculation method; the Asr madhab follows it", AynSalatMethodItems(), cfg.SalatMethod, delegate(string k) { cfg.SalatMethod = k; cfg.Save(); }, 320, "setting-salat-method", () => cfg.SalatMethod),
 			SUI.Row("City / area", "Prayer times follow this location", cityBox),
 			SUI.Row("Find location", "", SUI.ButtonBar(detectButton, findButton)),
 			SUI.Row("Detected", "", locationStatus),
 			SUI.Row("Latitude", "Your location", MakeBox(cfg.Latitude.ToString(CultureInfo.InvariantCulture), delegate(string v)
 			{
-				if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)) { cfg.Latitude = d; cfg.Save(); }
+				if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)) { cfg.Latitude = d; cfg.Save(); WindowsBuddy.Extras.SharedLocation.Push(cfg.City, cfg.Latitude, cfg.Longitude); }
 			}, 90)),
 			SUI.Row("Longitude", "Your location", MakeBox(cfg.Longitude.ToString(CultureInfo.InvariantCulture), delegate(string v)
 			{
-				if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)) { cfg.Longitude = d; cfg.Save(); }
+				if (double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out var d)) { cfg.Longitude = d; cfg.Save(); WindowsBuddy.Extras.SharedLocation.Push(cfg.City, cfg.Latitude, cfg.Longitude); }
 			}, 90))
 		));
-		TextBlock prayers = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-		foreach (AynPrayerTime prayer in extras.TodayPrayers())
-			prayers.Text += prayer.Name.PadRight(12) + prayer.Time.ToString("h:mm tt") + "\n";
-		page.Children.Add(SUI.Group(prayers));
+		page.Children.Add(BuildPrayerTimetable(extras.TodayPrayers()));
 
 		}
 		return page;
 	}
+	private static List<KeyValuePair<string, string>> AynSalatMethodItems() =>
+		new List<KeyValuePair<string, string>>(WindowsBuddy.Extras.AynSalatService.MethodOptions.Select(o => new KeyValuePair<string, string>(o.Key, o.Label)));
+
+	/// <summary>Today's prayers in a padded card. The next upcoming prayer is highlighted with a countdown badge.</summary>
+	private static UIElement BuildPrayerTimetable(IReadOnlyList<WindowsBuddy.Extras.AynPrayerTime> prayers)
+	{
+		var now = DateTime.Now;
+		var next = prayers.FirstOrDefault(p => p.Time > now && p.Name != "Sunrise") ?? prayers.FirstOrDefault();
+		var stack = new StackPanel();
+		foreach (var p in prayers)
+		{
+			bool isNext = next != null && p.Name == next.Name && p.Time == next.Time;
+			var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+			row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+			row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+			var weight = isNext ? FontWeights.SemiBold : FontWeights.Normal;
+			var ink = isNext ? SettingsTheme.TextPrimary : SettingsTheme.TextSecondary;
+			row.Children.Add(SettingsTheme.Text(p.Name, 14.0, ink, weight));
+			var right = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+			if (isNext)
+			{
+				var left = p.Time - now;
+				string when = left.TotalHours >= 1
+					? ((int)left.TotalHours) + "h " + left.Minutes + "m"
+					: Math.Max(0, left.Minutes) + "m";
+				right.Children.Add(new Border
+				{
+					Background = SettingsTheme.ControlBg,
+					CornerRadius = new CornerRadius(10),
+					Padding = new Thickness(8, 2, 8, 2),
+					Margin = new Thickness(0, 0, 10, 0),
+					Child = SettingsTheme.Text("in " + when, 11.0, SettingsTheme.TextPrimary, FontWeights.SemiBold)
+				});
+			}
+			right.Children.Add(SettingsTheme.Text(p.Time.ToString("h:mm tt", CultureInfo.InvariantCulture), 14.0, ink, weight));
+			Grid.SetColumn(right, 1);
+			row.Children.Add(right);
+			stack.Children.Add(row);
+		}
+		return SUI.Group(stack);
+	}
+
+	/// <summary>Google's public Bangladesh holiday calendar (iCal). Works with no sign-in.</summary>
+	private const string BangladeshHolidayIcs = "https://calendar.google.com/calendar/ical/en.bd%23holiday%40group.v.calendar.google.com/public/basic.ics";
+	private const string AppPasswordHelpUrl = "https://myaccount.google.com/apppasswords";
+
+	private static System.Windows.Controls.TextBox ConnectField(string value, double width)
+	{
+		return new System.Windows.Controls.TextBox
+		{
+			Text = value ?? "",
+			Width = width,
+			Height = 34,
+			Padding = new Thickness(12, 8, 12, 8),
+			Background = ThemeTokens.ControlFill,
+			Foreground = ThemeTokens.Text,
+			CaretBrush = ThemeTokens.Text,
+			BorderBrush = ThemeTokens.Border,
+			BorderThickness = new Thickness(1),
+			VerticalContentAlignment = VerticalAlignment.Center
+		};
+	}
+
+	/// <summary>A small monochrome status pill whose text and ink can change after a sync.</summary>
+	private static (Border Pill, TextBlock Text) NewStatusPill(string initial)
+	{
+		var label = SettingsTheme.Text(initial, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var pill = new Border
+		{
+			Background = ThemeTokens.ControlFill,
+			BorderBrush = ThemeTokens.Border,
+			BorderThickness = new Thickness(1),
+			CornerRadius = new CornerRadius(4),
+			Padding = new Thickness(8, 4, 8, 4),
+			HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+			Child = label
+		};
+		return (pill, label);
+	}
+
+	private static void SetStatus(TextBlock label, string text, bool ok = false, bool warn = false)
+	{
+		label.Text = text;
+		label.Foreground = ok ? SettingsTheme.Success : warn ? SettingsTheme.Danger : SettingsTheme.TextSecondary;
+	}
+
+	/// <summary>Clickable helper link (no browser consent screen involved).</summary>
+	private static TextBlock HelpLink(string label, string url)
+	{
+		var link = new Hyperlink(new Run(label)) { NavigateUri = new Uri(url) };
+		link.RequestNavigate += (_, e) =>
+		{
+			try { Process.Start(new ProcessStartInfo(e.Uri.ToString()) { UseShellExecute = true }); } catch { }
+		};
+		var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = ThemeTokens.Text2, FontSize = 12.0 };
+		text.Inlines.Add(link);
+		return text;
+	}
+
+	/// <summary>
+	/// Google Calendar with no OAuth: the private iCal address goes into the DPAPI vault, is
+	/// parsed with Ical.Net, and recurring events are expanded into Today / Next 7 Days.
+	/// </summary>
+	private static StackPanel CalendarPage()
+	{
+		var vault = CredentialVaultService.ForUser;
+		var page = Page("calendar");
+		var ics = ConnectField(vault.Data.CalendarIcsUrl, 360);
+		var pill = NewStatusPill(vault.Data.HasCalendar ? "Calendar link saved" : "Paste your secret iCal address, then sync.");
+		var today = new StackPanel();
+		var upcoming = new StackPanel();
+
+		var sync = new SButton("Sync Calendar");
+		sync.Click += async delegate
+		{
+			var link = ics.Text.Trim();
+			bool looksRight = link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+				&& (link.Contains(".ics", StringComparison.OrdinalIgnoreCase) || link.Contains("/ical/", StringComparison.OrdinalIgnoreCase));
+			if (!looksRight)
+			{
+				SetStatus(pill.Text, "That is not a calendar link. It starts with https:// and ends with .ics", warn: true);
+				return;
+			}
+			try { vault.SetCalendar(link); }
+			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); return; }
+			SetStatus(pill.Text, "Syncing…");
+			_ = LoadCalendarAsync(today, upcoming, pill.Text);
+		};
+		var disconnect = new SButton("Disconnect", SButtonKind.Danger);
+		disconnect.Click += delegate
+		{
+			vault.ClearCalendar();
+			ics.Text = "";
+			today.Children.Clear();
+			upcoming.Children.Clear();
+			SetStatus(pill.Text, "Disconnected. The calendar link was removed from this PC.");
+		};
+		var holidays = new SButton("Use Bangladesh holidays");
+		holidays.Click += delegate { ics.Text = BangladeshHolidayIcs; };
+
+		page.Children.Add(SUI.SectionLabel("Connect your calendar in 3 steps"));
+		page.Children.Add(SUI.Note("1. On calendar.google.com, open Settings for your calendar.\n2. Scroll to \"Integrate calendar\" and copy \"Secret address in iCal format\".\n3. Paste it below and click Sync Calendar. No Google sign-in or client ID is needed."));
+		page.Children.Add(SUI.Group(
+			SUI.Row("Secret iCal address", "Encrypted with DPAPI on this PC; never shown in logs", ics),
+			SUI.Row("Sync", "Fetches now and caches for offline use", sync),
+			SUI.Row("Disconnect", "Forgets the address on this PC", disconnect),
+			SUI.Row("Status", "", pill.Pill)));
+		page.Children.Add(SUI.Group(SUI.Row("No calendar of your own?", "Google's public Bangladesh holiday calendar", holidays)));
+		page.Children.Add(SUI.SectionLabel("Today"));
+		page.Children.Add(SUI.Group(today));
+		page.Children.Add(SUI.SectionLabel("Next 7 days"));
+		page.Children.Add(SUI.Group(upcoming));
+		if (vault.Data.HasCalendar) _ = LoadCalendarAsync(today, upcoming, pill.Text);
+		return page;
+	}
+
+	private static async Task LoadCalendarAsync(StackPanel today, StackPanel upcoming, TextBlock status)
+	{
+		today.Children.Clear();
+		upcoming.Children.Clear();
+		var svc = GoogleIcsCalendarService.Instance;
+		var snapshot = await svc.SyncAsync(true);
+		var now = DateTime.Now;
+		var todayEvents = svc.Today(now);
+		var future = svc.Upcoming(7, now).Where(e => e.Start >= now.Date.AddDays(1)).Take(20).ToList();
+
+		if (snapshot.FromCache && snapshot.Events.Count == 0)
+			SetStatus(status, "Offline and no cached calendar yet. Sync again when connected.", warn: true);
+		else
+			SetStatus(status, (snapshot.FromCache ? "Offline · cached calendar · " : "Connected · ")
+				+ snapshot.Events.Count + " events", ok: !snapshot.FromCache, warn: snapshot.FromCache);
+
+		if (todayEvents.Count == 0)
+			today.Children.Add(SettingsTheme.Text("Nothing scheduled today.", 13.0, SettingsTheme.TextSecondary, FontWeights.Normal));
+		foreach (var e in todayEvents)
+			today.Children.Add(EventRow(e.Title, (e.AllDay ? "All day" : e.Start.ToString("h:mm tt", CultureInfo.InvariantCulture))
+				+ (string.IsNullOrWhiteSpace(e.Location) ? "" : " · " + e.Location)));
+
+		if (future.Count == 0)
+			upcoming.Children.Add(SettingsTheme.Text("Nothing scheduled in the next 7 days.", 13.0, SettingsTheme.TextSecondary, FontWeights.Normal));
+		foreach (var e in future)
+		{
+			var when = e.Start.ToString("ddd d MMM, h:mm tt", CultureInfo.InvariantCulture);
+			if (e.End.HasValue) when += " – " + e.End.Value.ToString("h:mm tt", CultureInfo.InvariantCulture);
+			upcoming.Children.Add(EventRow(e.Title, when + (string.IsNullOrWhiteSpace(e.Location) ? "" : " · " + e.Location)));
+		}
+	}
+
+	private static Grid EventRow(string title, string when)
+	{
+		var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		row.Children.Add(SettingsTheme.Text(title, 14.0, SettingsTheme.TextPrimary, FontWeights.Normal));
+		var t = SettingsTheme.Text(when, 13.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		Grid.SetColumn(t, 1);
+		row.Children.Add(t);
+		return row;
+	}
+
+	private static StackPanel AiModelsPage()
+	{
+		var page = Page("aimodels");
+		var cfg = AynExtrasService.Instance.Config;
+		var hw = WindowsBuddy.Extras.AiModels.HardwareDetector.Detect();
+		var recommended = WindowsBuddy.Extras.AiModels.AiModelCatalog.Recommend(hw);
+		var chosen = WindowsBuddy.Extras.AiModels.AiModelCatalog.All.FirstOrDefault(m => m.Id == cfg.AiModelId) ?? recommended;
+
+		var hardwareText = SettingsTheme.Text(
+			FormatRam(hw.TotalRamBytes) + " RAM · " + (hw.GpuName ?? "no GPU detected") + " · Ollama is optional, not needed",
+			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var recommendText = SettingsTheme.Text("Recommended: " + recommended.Name, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		page.Children.Add(SUI.SectionLabel("This PC"));
+		page.Children.Add(SUI.Group(SUI.Row("Hardware", "Used to recommend a model that fits", hardwareText), SUI.Row("Suggestion", "Light models run on the CPU", recommendText)));
+
+		page.Children.Add(SUI.SectionLabel("Models"));
+		var list = new StackPanel();
+		foreach (var model in WindowsBuddy.Extras.AiModels.AiModelCatalog.All)
+		{
+			var m = model;
+			var status = SettingsTheme.Text(StatusText(m, chosen), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			var progress = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			var action = new SButton(WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? (chosen.Id == m.Id ? "In use" : "Use this model") : "Download (" + (m.ApproxBytes / 1048576) + " MB)");
+			action.Click += async delegate
+			{
+				if (WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m))
+				{
+					cfg.AiModelId = m.Id;
+					cfg.Save();
+					status.Text = "Selected. It loads the next time Ayn chats.";
+					return;
+				}
+				action.IsEnabled = false;
+				var report = new Progress<double>(p => progress.Text = "Downloading " + (int)(p * 100) + "%");
+				try
+				{
+					await WindowsBuddy.Extras.AiModels.ModelDownloader.DownloadAsync(m, report, System.Threading.CancellationToken.None);
+					progress.Text = "Downloaded.";
+					status.Text = "Downloaded to this PC. Choose it to use it.";
+				}
+				catch (Exception ex)
+				{
+					progress.Text = "Download failed: " + ex.Message;
+				}
+				finally
+				{
+					action.IsEnabled = true;
+				}
+			};
+			var delete = new SButton("Delete");
+			delete.Click += delegate
+			{
+				if (!WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m)) return;
+				WindowsBuddy.Extras.AiModels.AiModelCatalog.Delete(m);
+				if (cfg.AiModelId == m.Id) { cfg.AiModelId = ""; cfg.Save(); }
+				status.Text = "Deleted from this PC.";
+				progress.Text = "";
+			};
+			list.Children.Add(SUI.Group(SUI.Row(m.Name, m.Note, SUI.ButtonBar(action, delete)), SUI.Row("Status", "", status), SUI.Row("Progress", "", progress)));
+		}
+		page.Children.Add(list);
+		page.Children.Add(SUI.SectionLabel("Voice"));
+		var voiceStatus = SettingsTheme.Text("Speak for 5 seconds. Needs the chat model and the speech model.", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var ask = new SButton("Record 5 s and answer");
+		ask.Click += async delegate
+		{
+			ask.IsEnabled = false;
+			voiceStatus.Text = "Listening…";
+			try
+			{
+				var (heard, reply) = await WindowsBuddy.Extras.AiModels.VoiceAssistant.Instance.ListenAndAnswerAsync(5);
+				voiceStatus.Text = "You said: " + heard + "\n" + "Ayn: " + reply;
+			}
+			catch (Exception ex)
+			{
+				voiceStatus.Text = "Voice test failed: " + ex.Message;
+			}
+			finally
+			{
+				ask.IsEnabled = true;
+			}
+		};
+		page.Children.Add(SUI.Group(SUI.Row("Try it", "Microphone to answer on this PC", ask), SUI.Row("Result", "", voiceStatus)));
+		return page;
+	}
+
+	private static string StatusText(WindowsBuddy.Extras.AiModels.LocalModel m, WindowsBuddy.Extras.AiModels.LocalModel chosen)
+	{
+		if (m.Id == chosen.Id) return WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? "Downloaded · in use" : "Chosen · not downloaded yet";
+		return WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? "Downloaded" : "Not downloaded";
+	}
+
+	private static string FormatRam(long bytes) => (bytes / 1073741824.0).ToString("0.#", CultureInfo.InvariantCulture) + " GB";
+
+	private static StackPanel MailPage()
+	{
+		var vault = CredentialVaultService.ForUser;
+		var page = Page("mail");
+		var address = ConnectField(vault.Data.GmailAddress, 280);
+		var password = ConnectorKit.CleanPasswordBox();
+		password.Width = 280;
+		password.Height = 34;
+		var pill = NewStatusPill(vault.Data.HasGmail ? "Connected" : "Not connected");
+		var latest = new StackPanel();
+
+		var connect = new SButton("Test & Connect", SButtonKind.Primary);
+		connect.Click += async delegate
+		{
+			if (string.IsNullOrWhiteSpace(address.Text) || password.Password.Length == 0)
+			{
+				SetStatus(pill.Text, "Enter your Gmail address and 16-character App Password.", warn: true);
+				return;
+			}
+			SetStatus(pill.Text, "Connecting…");
+			try
+			{
+				vault.SetGmail(address.Text, password.Password);
+				password.Password = "";
+				var result = await GmailImapService.Instance.TestAsync();
+				SetStatus(pill.Text, result.Message, result.Success, !result.Success);
+				_ = LoadMailAsync(latest, pill.Text);
+			}
+			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); }
+		};
+		var sync = new SButton("Sync Now");
+		sync.Click += async delegate
+		{
+			SetStatus(pill.Text, "Syncing…");
+			_ = LoadMailAsync(latest, pill.Text);
+		};
+		var disconnect = new SButton("Disconnect", SButtonKind.Danger);
+		disconnect.Click += delegate
+		{
+			vault.ClearGmail();
+			address.Text = "";
+			password.Password = "";
+			latest.Children.Clear();
+			SetStatus(pill.Text, "Disconnected. The App Password was removed from this PC.");
+		};
+		var summarize = new SButton("Summarize Unread with AI");
+		summarize.Click += async delegate
+		{
+			SetStatus(pill.Text, "Summarizing on this PC…");
+			try
+			{
+				var text = await WindowsBuddy.Extras.AiModels.AssistantTools.SummarizeInboxAsync();
+				latest.Children.Clear();
+				foreach (var line in text.Split('\n'))
+					if (!string.IsNullOrWhiteSpace(line))
+						latest.Children.Add(SettingsTheme.Text(line, 13.0, SettingsTheme.TextPrimary, FontWeights.Normal));
+			}
+			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); }
+		};
+
+		page.Children.Add(SUI.SectionLabel("Gmail · no OAuth, no client ID"));
+		page.Children.Add(SUI.Note("1. Turn on 2-Step Verification in your Google Account.\n2. Open App passwords, choose \"Mail\" and \"Windows Computer\", then copy the 16-character password.\n3. Paste it below. Ayn stores it encrypted with DPAPI on this PC only."));
+		page.Children.Add(HelpLink("Open Google App passwords →", AppPasswordHelpUrl));
+		page.Children.Add(SUI.Group(
+			SUI.Row("Gmail address", "The address you sign in with", address),
+			SUI.Row("App Password", "16 characters, spaces are ignored", password),
+			SUI.Row("Test & Connect", "Reads the latest 25 INBOX headers", connect),
+			SUI.Row("Sync Now", "Instant refresh, no need to wait 5 minutes", sync),
+			SUI.Row("Disconnect", "Deletes the stored password", disconnect),
+			SUI.Row("Status", "", pill.Pill)));
+		page.Children.Add(SUI.SectionLabel("Inbox preview"));
+		page.Children.Add(SUI.Group(latest));
+		if (vault.Data.HasGmail) _ = LoadMailAsync(latest, pill.Text);
+		return page;
+	}
+
+	private static async Task LoadMailAsync(StackPanel latest, TextBlock status)
+	{
+		latest.Children.Clear();
+		if (!GmailImapService.Instance.IsConfigured)
+		{
+			SetStatus(status, "Add your Gmail address and App Password first.");
+			return;
+		}
+		var snapshot = await GmailImapService.Instance.SyncAsync(true);
+		SetStatus(status, (snapshot.FromCache ? "Offline · cached mail · " : "Connected · ")
+			+ snapshot.Unread + " unread", ok: !snapshot.FromCache, warn: snapshot.FromCache);
+		if (snapshot.Latest.Count == 0)
+		{
+			latest.Children.Add(SettingsTheme.Text("No messages.", 13.0, SettingsTheme.TextSecondary, FontWeights.Normal));
+			return;
+		}
+		foreach (var m in snapshot.Latest)
+		{
+			var stack = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+			stack.Children.Add(SettingsTheme.Text(
+				(m.IsUnread ? "● " : "") + m.Subject, 14.0,
+				m.IsUnread ? SettingsTheme.TextPrimary : SettingsTheme.TextSecondary, FontWeights.Normal));
+			stack.Children.Add(SettingsTheme.Text(
+				m.From + " · " + RelativeTime(m.Date), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal));
+			if (!string.IsNullOrWhiteSpace(m.Snippet))
+				stack.Children.Add(SettingsTheme.Text(m.Snippet, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal));
+			latest.Children.Add(stack);
+		}
+	}
+
+	private static string RelativeTime(DateTimeOffset date)
+	{
+		var delta = DateTimeOffset.Now - date;
+		if (delta.TotalMinutes < 1) return "now";
+		if (delta.TotalMinutes < 60) return (int)delta.TotalMinutes + " min ago";
+		if (delta.TotalHours < 24) return (int)delta.TotalHours + " h ago";
+		if (delta.TotalDays < 7) return (int)delta.TotalDays + " d ago";
+		return date.ToString("d MMM", CultureInfo.InvariantCulture);
+	}
+
 	private static UIElement PersonalToolPage(PageContext ctx, string id)
 	{
 		StackPanel page = Page(id);
@@ -3157,7 +3426,7 @@ internal static class SettingsPages
 		button.Margin = new Thickness(0, 16, 0, 0);
 		button.Click += delegate
 		{
-			CapsuleWindow.Instance?.OpenToolFromSettings(id == "wifi" ? "qr" : (id == "pets" ? "pets" : "todo"));
+			CapsuleWindow.Instance?.OpenToolFromSettings(id == "wifi" ? "qr" : "todo");
 		};
 		page.Children.Add(button);
 		return page;

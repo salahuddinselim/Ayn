@@ -11,9 +11,9 @@ namespace WindowsBuddy.Tools;
 
 public class ToolRegistry
 {
-	public const int DefaultDockCount = 13;
+	public const int DefaultDockCount = 15;
 
-	public const int MaxDockTabs = 14;
+	public const int MaxDockTabs = 15;
 
 	private const int CurrentDockVersion = 2;
 
@@ -27,11 +27,11 @@ public class ToolRegistry
 
 	private static ToolRegistry _instance;
 
-	public static readonly string[] CanonicalDefaultDockOrder = new string[22]
+	public static readonly string[] CanonicalDefaultDockOrder = new string[]
 	{
 		"home", "system", "clipboard", "notes", "timer", "todo", "shelf", "drop", "weather", "clock",
-		"breaks", "salat", "qr", "docs", "units", "links", "screentime",
-		"calendar", "files", "analytics", "aicoding", "revenue"
+		"breaks", "salat", "qr", "mail", "gcal", "docs", "units", "links", "screentime",
+		"calendar", "files", "aicoding"
 	};
 
 	private readonly List<IBuddyTool> _tools = new List<IBuddyTool>();
@@ -746,7 +746,7 @@ public class ToolRegistry
 				int num = Array.FindIndex(CanonicalDefaultDockOrder, (string id) => id.Equals(tool.Id, StringComparison.OrdinalIgnoreCase));
 				if (num >= 0)
 				{
-					tool.IsEnabled = num < 13;
+					tool.IsEnabled = num < DefaultDockCount;
 					tool.OrderIndex = num;
 				}
 				else
@@ -762,15 +762,19 @@ public class ToolRegistry
 			{
 				tool.IsEnabled = toolItemConfig.IsEnabled;
 				tool.OrderIndex = toolItemConfig.OrderIndex;
-				if (tool.Id is "pets" or "todo" or "qr")
+				if (tool.Id is "todo" or "qr")
 				{
 					tool.IsEnabled = true;
 					tool.OrderIndex = tool.Id switch
 					{
 						"todo" => 5,
-						"pets" => 6,
 						_ => 7
 					};
+				}
+				else if (tool.Id is "gcal" or "mail")
+				{
+					tool.IsEnabled = true;
+					tool.OrderIndex = tool.Id == "gcal" ? 14 : 13;
 				}
 			}
 			else
@@ -779,7 +783,7 @@ public class ToolRegistry
 					(string id) => id.Equals(tool.Id, StringComparison.OrdinalIgnoreCase));
 				if (canonical >= 0)
 				{
-					tool.IsEnabled = canonical < 14;
+					tool.IsEnabled = canonical < DefaultDockCount;
 					tool.OrderIndex = canonical;
 				}
 				else

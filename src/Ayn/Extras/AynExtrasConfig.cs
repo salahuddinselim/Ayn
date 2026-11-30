@@ -18,7 +18,7 @@ public sealed class AynExtrasConfig
     public string DinnerTime { get; set; } = "19:30";
 
     public bool SalatEnabled { get; set; } = true;
-    public string SalatMethod { get; set; } = "Karachi";
+    public string SalatMethod { get; set; } = AynSalatService.DefaultMethod;
     public double Latitude { get; set; } = 23.8103;
     public double Longitude { get; set; } = 90.4125;
     public string TimezoneId { get; set; } = "Asia/Dhaka";
@@ -30,6 +30,21 @@ public sealed class AynExtrasConfig
     public double GlassCardOpacity { get; set; } = 0.55;
     public double GlassBlur { get; set; } = 16;
     public double GlassBorderOpacity { get; set; } = 0.20;
+
+    // Google (Calendar + Gmail): signed in through the browser with OAuth (PKCE, loopback redirect).
+    // The client ID identifies this app to Google; it is not a secret. The refresh token is DPAPI-encrypted on this PC.
+    public string GoogleClientId { get; set; } = "";
+    public string GoogleRefreshToken { get; set; } = "";
+    public bool GoogleConnected { get; set; }
+
+    // Agent bridge: off by default. When on, Ayn's hooks are in Claude's settings and the local bridge runs.
+    public bool AgentBridgeConsent { get; set; }
+
+    // Optional: a private iCal address (no sign-in). Stored on this PC only.
+    public string CalendarIcsUrl { get; set; } = "";
+
+    // Local AI model chosen by the user (see AiModelCatalog). Empty means: use the recommendation.
+    public string AiModelId { get; set; } = "";
 
     public double SettingsTransparency { get; set; }
     public double NotchTransparency { get; set; }

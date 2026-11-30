@@ -16,7 +16,7 @@ namespace WindowsBuddy.BuddyCapsule.UI;
 
 public class BuddyHeader : Border
 {
-	private ContentControl _petLead;
+	private ContentControl _logoLead;
 
 	private TextBlock _titleText;
 
@@ -64,13 +64,24 @@ public class BuddyHeader : Border
 
 	public event EventHandler SettingsRequested;
 
+	public event EventHandler MicRequested;
+
+	private Border _micButton;
+
+	public void SetListening(bool listening)
+	{
+		if (_micButton == null) return;
+		_micButton.Background = listening ? ThemeTokens.Accent : Brushes.Transparent;
+		_micButton.ToolTip = listening ? "Listening… speak now" : "Ask Ayn by voice (Alt+V)";
+	}
+
 	public event EventHandler CollapseRequested;
 
-	public void SetPet(FrameworkElement pet)
+	public void SetLogo(FrameworkElement logo)
 	{
-		if (_petLead != null)
+		if (_logoLead != null)
 		{
-			_petLead.Content = pet;
+			_logoLead.Content = logo;
 		}
 	}
 
@@ -116,13 +127,13 @@ public class BuddyHeader : Border
 			Orientation = Orientation.Horizontal,
 			VerticalAlignment = VerticalAlignment.Center
 		};
-		_petLead = new ContentControl
+		_logoLead = new ContentControl
 		{
 			VerticalAlignment = VerticalAlignment.Center,
 			Focusable = false,
 			IsHitTestVisible = false
 		};
-		stackPanel.Children.Add(_petLead);
+		stackPanel.Children.Add(_logoLead);
 		_titleText = BuddyTheme.Text(string.Empty, 15.0, BuddyTheme.Text100, FontWeights.SemiBold);
 		_titleText.FontFamily = BuddyTheme.DisplayFont;
 		_titleText.VerticalAlignment = VerticalAlignment.Center;
@@ -238,6 +249,11 @@ public class BuddyHeader : Border
 			}
 		};
 		stackPanel2.Children.Add(_editButton);
+		_micButton = (Border)CircleButton("mic", "Ask Ayn by voice (Alt+V)", delegate
+		{
+			this.MicRequested?.Invoke(this, EventArgs.Empty);
+		});
+		stackPanel2.Children.Add(_micButton);
 		FrameworkElement element = CircleButton("settings", "Settings", delegate
 		{
 			this.SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -327,7 +343,7 @@ public class BuddyHeader : Border
 		{
 			Width = num,
 			Height = num,
-			CornerRadius = new CornerRadius(num / 2.0),
+			CornerRadius = new CornerRadius(10.0),
 			Background = Brushes.Transparent,
 			Cursor = Cursors.Hand,
 			Focusable = true,

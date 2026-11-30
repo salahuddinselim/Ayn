@@ -38,7 +38,7 @@ internal sealed class NotchBeatOverlay : IDisposable
 
 	private readonly IntPtr _hwnd;
 
-	private object _target;
+	private IntPtr _target;
 
 	private readonly Compositor _c;
 
@@ -153,7 +153,7 @@ internal sealed class NotchBeatOverlay : IDisposable
 		_mini = _c.CreateShapeVisual();
 		_root.Children.InsertAtTop(_line);
 		_root.Children.InsertAtTop(_mini);
-		((Windows.UI.Composition.CompositionTarget)_target).Root = _root;
+		EdgeLightComposition.PutRoot(_target, _root);
 		_p = _c.CreatePropertySet();
 		for (int i = 0; i < 14; i++)
 		{
@@ -467,11 +467,11 @@ internal sealed class NotchBeatOverlay : IDisposable
 	{
 		try
 		{
-			if (_target != null)
+			if (_target != IntPtr.Zero)
 			{
-				((Windows.UI.Composition.CompositionTarget)_target).Root = null;
+				EdgeLightComposition.PutRoot(_target, null);
 			}
-			_target = null;
+			_target = IntPtr.Zero;
 			DestroyWindow(_hwnd);
 		}
 		catch (Exception ex)

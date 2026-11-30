@@ -12,7 +12,6 @@ using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
-using WindowsBuddy.Services.Pet;
 
 namespace WindowsBuddy.BuddyCapsule.Core;
 
@@ -76,6 +75,10 @@ public sealed class NotchEdgeLight : IDisposable
 	private Color? _previewColor;
 
 	private DispatcherTimer _timer;
+
+	private DispatcherTimer _pulseTimer;
+
+	private Color _pulseColor;
 
 	private EdgeLightMode _mode;
 
@@ -280,7 +283,6 @@ public sealed class NotchEdgeLight : IDisposable
 
 	public bool SetBeat(bool on, Color color)
 	{
-		on = on && !PetPreferences.Instance.Enabled;
 		try
 		{
 			if (on && !EnsureSurface())
@@ -310,6 +312,39 @@ public sealed class NotchEdgeLight : IDisposable
 		if (_surface is EdgeLightComposition edgeLightComposition)
 		{
 			edgeLightComposition.SetBeatLevel(level);
+		}
+	}
+
+	/// <summary>
+	/// Short edge-light pulse for a status event. Turns the beat on immediately and
+	/// switches it off again after a fraction of a second. Safe to call repeatedly.
+	/// </summary>
+	public void Pulse(Color color)
+	{
+		try
+		{
+			if (!SetBeat(on: true, color))
+			{
+				return;
+			}
+			_pulseColor = color;
+			SetBeatLevel(1f);
+			if (_pulseTimer == null)
+			{
+				_pulseTimer = new DispatcherTimer(DispatcherPriority.Normal);
+				_pulseTimer.Tick += delegate
+				{
+					_pulseTimer.Stop();
+					SetBeat(on: false, _pulseColor);
+				};
+			}
+			_pulseTimer.Stop();
+			_pulseTimer.Interval = TimeSpan.FromMilliseconds(750.0);
+			_pulseTimer.Start();
+		}
+		catch (Exception ex)
+		{
+			TransactionLogger.Warn("[EdgeLight] pulse: " + ex.Message);
 		}
 	}
 
@@ -343,6 +378,10 @@ public sealed class NotchEdgeLight : IDisposable
 	{
 		try
 		{
+			if (_disabledByError)
+			{
+				return;
+			}
 			DateTime utcNow = DateTime.UtcNow;
 			EdgeLightMode edgeLightMode = Decide(utcNow);
 			if (edgeLightMode != 0 && !EnsureSurface())
@@ -374,7 +413,8 @@ public sealed class NotchEdgeLight : IDisposable
 		}
 		catch (Exception ex)
 		{
-			TransactionLogger.Warn("[EdgeLight] disabled after error: " + ex.GetType().Name + ": " + ex.Message);
+			_disabledByError = true;
+			TransactionLogger.Warn("[EdgeLight] disabled after error: " + ex.GetType().Name + ": " + ex.Message + " @ " + StackSummary(ex));
 			try
 			{
 				if (_surface != null)
@@ -424,6 +464,12 @@ public sealed class NotchEdgeLight : IDisposable
 		_timer.Start();
 	}
 
+	// The WPF fallback animates dash offsets and opacity forever and redraws every frame
+	// (about 20% of a core while idle). It stays off unless explicitly enabled.
+	internal static bool AllowWpfFallback = false;
+
+	private bool _fallbackLogged;
+
 	private bool EnsureSurface()
 	{
 		if (_surface != null)
@@ -438,7 +484,15 @@ public sealed class NotchEdgeLight : IDisposable
 		_surface = CreateComposition(handle, out var error);
 		if (_surface == null)
 		{
-			TransactionLogger.Warn("[EdgeLight] compositor unavailable, drawing with WPF: " + error);
+			if (!_fallbackLogged)
+			{
+				_fallbackLogged = true;
+				TransactionLogger.Warn("[EdgeLight] compositor unavailable; edge light stays off (WPF fallback disabled, it redraws every frame): " + error);
+			}
+			if (!AllowWpfFallback)
+			{
+				return false;
+			}
 			EdgeLightWpf edgeLightWpf = new EdgeLightWpf();
 			int val = _card.Children.IndexOf(_content);
 			_card.Children.Insert(Math.Max(0, val), edgeLightWpf);
@@ -446,6 +500,15 @@ public sealed class NotchEdgeLight : IDisposable
 		}
 		_surface.SetLook(_look);
 		return true;
+	}
+
+	private bool _disabledByError;
+
+	private static string StackSummary(Exception ex)
+	{
+		string st = ex.StackTrace ?? string.Empty;
+		st = st.Replace(System.Environment.NewLine, " | ").Replace("\n", " | ");
+		return st.Length > 900 ? st.Substring(0, 900) : st;
 	}
 
 	[MethodImpl(MethodImplOptions.NoInlining)]
@@ -542,6 +605,10 @@ public sealed class NotchEdgeLight : IDisposable
 		if (_timer != null)
 		{
 			_timer.Stop();
+		}
+		if (_pulseTimer != null)
+		{
+			_pulseTimer.Stop();
 		}
 		if (_surface != null)
 		{

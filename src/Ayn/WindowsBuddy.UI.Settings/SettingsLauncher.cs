@@ -159,14 +159,7 @@ public static class SettingsLauncher
 
 	internal static void RevealForLaunch(bool backgroundLaunch)
 	{
-		if (!EntitlementGate.Evaluate())
-		{
-			if (!backgroundLaunch || !LicenseStub.AwaitingFirstServerContact)
-			{
-				OpenForNotEntitled();
-			}
-		}
-		else if (!backgroundLaunch)
+		if (!backgroundLaunch)
 		{
 			Action redirect = Redirect;
 			if (redirect != null)
@@ -213,6 +206,6 @@ public static class SettingsLauncher
 
 	public static void OpenForNotEntitled()
 	{
-		AynConnectWindow.ShowOrActivate();
+		SettingsWindow.ShowOrActivate(null);
 	}
 }

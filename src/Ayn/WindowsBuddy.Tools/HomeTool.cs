@@ -246,6 +246,7 @@ public class HomeTool : IBuddyTool
 	private readonly int[] _barSec = new int[7];
 
 	private int _stLastTotal = -1;
+	private int _stLastPc = -1;
 
 	private int _barMax = -1;
 
@@ -1023,26 +1024,25 @@ public class HomeTool : IBuddyTool
 		Grid.SetColumn(_stSub, 1);
 		grid2.Children.Add(_stSub);
 		grid.Children.Add(grid2);
-		StackPanel stackPanel = new StackPanel();
-		stackPanel.Orientation = Orientation.Horizontal;
-		stackPanel.Height = 20.0;
-		stackPanel.HorizontalAlignment = HorizontalAlignment.Left;
-		StackPanel stackPanel2 = Bottom(stackPanel);
+		// Seven equal columns across the card, one bar per day (oldest left, today right).
+		Grid chart = Bottom(new Grid { Height = 24.0 });
 		for (int i = 0; i < 7; i++)
 		{
+			chart.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
 			_bars[i] = new Border
 			{
-				Width = 10.0,
+				Width = 12.0,
 				Height = 3.0,
 				CornerRadius = new CornerRadius(3.0),
 				Background = BuddyTheme.BarPast,
 				VerticalAlignment = VerticalAlignment.Bottom,
-				Margin = new Thickness(0.0, 0.0, (i < 6) ? 22.0 : 0.0, 0.0)
+				HorizontalAlignment = HorizontalAlignment.Center
 			};
+			Grid.SetColumn(_bars[i], i);
 			_barSec[i] = -1;
-			stackPanel2.Children.Add(_bars[i]);
+			chart.Children.Add(_bars[i]);
 		}
-		grid.Children.Add(stackPanel2);
+		grid.Children.Add(chart);
 		return card;
 	}
 
@@ -1087,7 +1087,9 @@ public class HomeTool : IBuddyTool
 	private FrameworkElement BuildWeatherCard()
 	{
 		BuddyThemeCard card;
-		Grid grid = NewCard("weather_partly_cloudy_day", "Weather", "weather", "weather", out card);
+		Grid grid = NewCard("weather_partly_cloudy_day", "Clock & Weather", "weather", "clock", out card);
+		// Visibility follows the saved "weather" slot; the click opens the combined Clock & Weather page.
+		_modules[card] = "weather";
 		_wxTemp = At(Hero("—"), 18.0);
 		grid.Children.Add(_wxTemp);
 		_wxSub = At(HeroSub("Weather unavailable"), 52.0);
@@ -1782,16 +1784,42 @@ public class HomeTool : IBuddyTool
 			int todayTotalSeconds = instance.TodayTotalSeconds;
 			List<KeyValuePair<string, int>> topAppsToday = instance.GetTopAppsToday(1);
 			string text = ((topAppsToday.Count > 0) ? (topAppsToday[0].Key + "|" + topAppsToday[0].Value / 60) : null);
-			if (todayTotalSeconds / 60 != _stLastTotal / 60 || _stLastTotal < 0 || text != _stLastTop)
+			// Full-PC screen time (boot to shutdown) when the permission is on; otherwise Ayn's own timer.
+			var pc = PermissionStore.Current.SystemScreenTime ? PcUptimeService.Instance.Today : null;
+			bool pcOn = pc != null && pc.FirstStart.HasValue;
+			int pcMinutes = pcOn ? (int)pc.ScreenOn.TotalMinutes : -1;
+			if (todayTotalSeconds / 60 != _stLastTotal / 60 || _stLastTotal < 0 || text != _stLastTop || pcMinutes != _stLastPc)
 			{
 				_stLastTotal = todayTotalSeconds;
 				_stLastTop = text;
-				_stHero.Text = FmtDuration(todayTotalSeconds);
+				_stLastPc = pcMinutes;
+				_stHero.Text = pcOn ? FmtDuration((int)pc.ScreenOn.TotalSeconds) : FmtDuration(todayTotalSeconds);
+				if (pcOn)
+				{
+					var locked = WindowsBuddy.Services.PcPresence.LockedToday(DateTime.Now);
+					_stHero.ToolTip = "Screen locked for " + FmtDuration((int)locked.TotalSeconds) + " today";
+				}
 				bool flag = topAppsToday.Count > 0 && todayTotalSeconds >= 60;
-				_stSub.Text = (flag ? (topAppsToday[0].Key + " · " + FmtDuration(topAppsToday[0].Value)) : "No activity yet");
+				string appLine = flag ? (topAppsToday[0].Key + " · " + FmtDuration(topAppsToday[0].Value)) : "No activity yet";
+				_stSub.Text = pcOn ? ("PC on since " + (pc.FirstStart.Value.Date == DateTime.Today ? pc.FirstStart.Value.ToString("h:mm tt", CultureInfo.CurrentCulture) : pc.FirstStart.Value.ToString("ddd h:mm tt", CultureInfo.CurrentCulture)) + (flag ? "  ·  " + appLine : "")) : appLine;
 				SetTopAppIcon(flag ? topAppsToday[0].Key : null);
 			}
-			UpdateBars(instance, todayTotalSeconds);
+			// Bars match the big number: full-PC time when that permission is on, Ayn's own usage otherwise.
+			var pcWeek = PcUptimeService.Instance.Week;
+			bool usePc = pcOn && pcWeek != null && pcWeek.Count == 7;
+			int[] week = new int[7];
+			for (int d = 0; d < 7; d++)
+			{
+				if (d == 6)
+				{
+					week[d] = usePc ? (int)pc.ScreenOn.TotalSeconds : todayTotalSeconds;
+				}
+				else
+				{
+					week[d] = usePc ? (int)pcWeek[d].ScreenOn.TotalSeconds : AppDayTotal(instance, DateTime.Today.AddDays(d - 6));
+				}
+			}
+			UpdateBars(week);
 		}
 		catch
 		{
@@ -1839,50 +1867,32 @@ public class HomeTool : IBuddyTool
 		}
 	}
 
-	private void UpdateBars(ScreenTimeService svc, int todaySec)
+	/// <summary>Draws the seven day bars. values[6] is today; heights scale to the busiest day.</summary>
+	private void UpdateBars(int[] values)
 	{
-		int[] array = new int[7];
-		string[] array2 = new string[7];
-		IReadOnlyList<DayScreenTimeRecord> pastDays = svc.PastDays;
-		for (int i = 0; i < 7; i++)
-		{
-			DateTime d = DateTime.Today.AddDays(i - 6);
-			array2[i] = d.ToString("ddd", CultureInfo.CurrentCulture) + " " + ShortDate(d);
-			if (i == 6)
-			{
-				array[i] = todaySec;
-				continue;
-			}
-			string text = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-			if (pastDays == null)
-			{
-				continue;
-			}
-			foreach (DayScreenTimeRecord item in pastDays)
-			{
-				if (item != null && item.DateString == text)
-				{
-					array[i] = ScreenTimeService.DayTotal(item);
-					break;
-				}
-			}
-		}
-		int num = array.Max();
+		int max = Math.Max(1, values.Max());
 		for (int j = 0; j < 7; j++)
 		{
-			int num2 = array[j] / 60 * 400 + DateTime.Today.DayOfYear;
-			if (_barSec[j] != num2 || _barMax != num)
-			{
-				_barSec[j] = num2;
-				Border border = _bars[j];
-				border.Height = ((array[j] == 0) ? 3.0 : Math.Round(4.0 + 16.0 * (double)array[j] / (double)Math.Max(1, num)));
-				border.Background = ((j == 6 && array[j] > 0) ? ThemeTokens.Accent : BuddyTheme.BarPast);
-				border.ToolTip = $"{array2[j]} · {FmtDuration(array[j])}";
-			}
+			DateTime d = DateTime.Today.AddDays(j - 6);
+			Border bar = _bars[j];
+			bar.Height = values[j] <= 0 ? 3.0 : Math.Round(4.0 + 16.0 * values[j] / max);
+			bar.Background = (j == 6 && values[j] > 0) ? ThemeTokens.Accent : BuddyTheme.BarPast;
+			bar.ToolTip = d.ToString("ddd d MMM", CultureInfo.CurrentCulture) + " · " + FmtDuration(values[j]);
 		}
-		_barMax = num;
 	}
 
+	/// <summary>Ayn's own app-usage total for one past day (used when full-PC screen time is off).</summary>
+	private static int AppDayTotal(ScreenTimeService svc, DateTime d)
+	{
+		string key = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+		IReadOnlyList<DayScreenTimeRecord> past = svc.PastDays;
+		if (past == null) return 0;
+		foreach (DayScreenTimeRecord item in past)
+		{
+			if (item != null && item.DateString == key) return ScreenTimeService.DayTotal(item);
+		}
+		return 0;
+	}
 	private void ApplyPerf(SystemPerfData d)
 	{
 		if (d != null && _cpu != null && ModuleEnabled("system"))
@@ -1947,7 +1957,7 @@ public class HomeTool : IBuddyTool
 			List<DailyForecast> list = instance.UpcomingDays(1);
 			if (list.Count > 0)
 			{
-				_wxHiLo.Text = "H " + instance.Temp(list[0].MaxTemp) + "°   L " + instance.Temp(list[0].MinTemp) + "°";
+				_wxHiLo.Text = DateTime.Now.ToString("h:mm tt", CultureInfo.CurrentCulture) + "   ·   H " + instance.Temp(list[0].MaxTemp) + "°   L " + instance.Temp(list[0].MinTemp) + "°";
 				_wxHiLo.Visibility = Visibility.Visible;
 			}
 			else

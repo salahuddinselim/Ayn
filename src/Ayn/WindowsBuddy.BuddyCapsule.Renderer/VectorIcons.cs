@@ -807,18 +807,6 @@ public static class VectorIcons
 		return canvas2;
 	}
 
-	public static Canvas CreateAnalyticsIcon(double size, Brush stroke)
-	{
-		Canvas canvas = new Canvas();
-		canvas.Width = size;
-		canvas.Height = size;
-		Canvas canvas2 = canvas;
-		double num = size / 16.0;
-		double opticalStroke = GetOpticalStroke(size);
-		string data = string.Format(Inv, "M {0},{1} L {0},{2} L {3},{2} M {4},{5} L {6},{7} L {8},{9} L {10},{11}", 2.4 * num, 2.4 * num, 13.6 * num, 13.6 * num, 3.2 * num, 11.2 * num, 6.6 * num, 8.2 * num, 9.6 * num, 9.8 * num, 13.2 * num, 4.4 * num);
-		canvas2.Children.Add(CreatePath(data, stroke, opticalStroke));
-		return canvas2;
-	}
 
 	public static Canvas CreateHistogramIcon(double size, Brush stroke)
 	{
@@ -894,20 +882,6 @@ public static class VectorIcons
 		return canvas2;
 	}
 
-	public static Canvas CreateRevenueIcon(double size, Brush stroke)
-	{
-		Canvas canvas = new Canvas();
-		canvas.Width = size;
-		canvas.Height = size;
-		Canvas canvas2 = canvas;
-		double num = size / 16.0;
-		double opticalStroke = GetOpticalStroke(size);
-		string data = string.Format(Inv, "M {0},{1} L {2},{1} L {2},{3} L {0},{3} Z M {0},{4} L {2},{4}", 2.2 * num, 4.8 * num, 13.8 * num, 12.2 * num, 7.2 * num);
-		canvas2.Children.Add(CreatePath(data, stroke, opticalStroke));
-		string data2 = string.Format(Inv, "M {0},{1} L {2},{3} M {4},{3} L {2},{3} L {2},{5}", 8.4 * num, 13.8 * num, 13.8 * num, 8.4 * num, 11.0 * num, 11.2 * num);
-		canvas2.Children.Add(CreatePath(data2, stroke, opticalStroke));
-		return canvas2;
-	}
 
 	public static Canvas CreateClaudeIcon(double size, Brush stroke)
 	{

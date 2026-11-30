@@ -176,7 +176,7 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 
 	private IntPtr _hwnd;
 
-	private object _target;
+	private IntPtr _target;
 
 	private Windows.UI.Composition.ContainerVisual _root;
 
@@ -414,7 +414,7 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 		return _compositor;
 	}
 
-	internal static IntPtr CreateCompositionWindow(string title, out object target)
+	internal static IntPtr CreateCompositionWindow(string title, out IntPtr target)
 	{
 		Compositor compositor = SharedCompositor();
 		IntPtr moduleHandle = GetModuleHandle(null);
@@ -435,10 +435,82 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 			throw new InvalidOperationException("CreateWindowEx failed (" + Marshal.GetLastWin32Error() + ")");
 		}
 		SetLayeredWindowAttributes(intPtr, 0u, byte.MaxValue, 2u);
-		((ICompositorDesktopInterop)(object)compositor).CreateDesktopWindowTarget(intPtr, topmost: true, out var target2);
-		target = Marshal.GetObjectForIUnknown(target2);
-		Marshal.Release(target2);
+		CreateDesktopTarget(compositor, intPtr, out target);
 		return intPtr;
+	}
+
+	// The managed cast from the projected Compositor to ICompositorDesktopInterop is rejected
+	// on current Windows builds ("Invalid cast from 'Windows.UI.Composition.Compositor'"), which
+	// silently forced the per-frame WPF fallback. Querying the interface on the raw COM pointer
+	// and calling CreateDesktopWindowTarget through its vtable works (HRESULT S_OK, verified).
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int CreateDesktopWindowTargetFn(IntPtr self, IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool topmost, out IntPtr target);
+
+	private static void CreateDesktopTarget(Compositor compositor, IntPtr hwnd, out IntPtr target)
+	{
+		IntPtr unk = Marshal.GetIUnknownForObject(compositor);
+		try
+		{
+			Guid iid = typeof(ICompositorDesktopInterop).GUID;
+			Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unk, ref iid, out IntPtr interop));
+			try
+			{
+				IntPtr vtbl = Marshal.ReadIntPtr(interop);
+				IntPtr fn = Marshal.ReadIntPtr(vtbl, 3 * IntPtr.Size);
+				var create = Marshal.GetDelegateForFunctionPointer<CreateDesktopWindowTargetFn>(fn);
+				Marshal.ThrowExceptionForHR(create(interop, hwnd, true, out target));
+			}
+			finally
+			{
+				Marshal.Release(interop);
+			}
+		}
+		finally
+		{
+			Marshal.Release(unk);
+		}
+	}
+
+	// ICompositionTarget.Root setter via the raw vtable (the managed projection cast fails on this build).
+	// Slot 7 is put_Root after IUnknown (0-2), IInspectable (3-5) and get_Root (6).
+	[UnmanagedFunctionPointer(CallingConvention.StdCall)]
+	private delegate int PutRootFn(IntPtr self, IntPtr visual);
+
+	internal static void PutRoot(IntPtr target, object visual)
+	{
+		if (target == IntPtr.Zero)
+		{
+			return;
+		}
+		Guid iidTarget = new Guid("A1BEA8BA-D726-4663-8129-6B5E7927FFA6");
+		Marshal.ThrowExceptionForHR(Marshal.QueryInterface(target, ref iidTarget, out IntPtr ct));
+		IntPtr visualPtr = IntPtr.Zero;
+		try
+		{
+			if (visual != null)
+			{
+				IntPtr unk = Marshal.GetIUnknownForObject(visual);
+				try
+				{
+					Guid iidVisual = new Guid("117E202D-A859-4C89-873B-C2AA566788E3");
+					Marshal.ThrowExceptionForHR(Marshal.QueryInterface(unk, ref iidVisual, out visualPtr));
+				}
+				finally
+				{
+					Marshal.Release(unk);
+				}
+			}
+			IntPtr fn = Marshal.ReadIntPtr(Marshal.ReadIntPtr(ct), 7 * IntPtr.Size);
+			Marshal.ThrowExceptionForHR(Marshal.GetDelegateForFunctionPointer<PutRootFn>(fn)(ct, visualPtr));
+		}
+		finally
+		{
+			if (visualPtr != IntPtr.Zero)
+			{
+				Marshal.Release(visualPtr);
+			}
+			Marshal.Release(ct);
+		}
 	}
 
 	private EdgeLightComposition(IntPtr notchHwnd)
@@ -486,7 +558,7 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 		_fade.Children.InsertAtTop(_clipHost);
 		_root.Children.InsertAtTop(_fade);
 		BuildBeatVisuals(compositor);
-		((Windows.UI.Composition.CompositionTarget)_target).Root = _root;
+		PutRoot(_target, _root);
 		_props = compositor.CreatePropertySet();
 		_props.InsertScalar("p", 0f);
 		_props.InsertScalar("v", 1f);
@@ -1081,11 +1153,11 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 				_hideTimer.Stop();
 			}
 			StopAll();
-			if (_target != null)
+			if (_target != IntPtr.Zero)
 			{
-				((Windows.UI.Composition.CompositionTarget)_target).Root = null;
+				PutRoot(_target, null);
 			}
-			_target = null;
+			_target = IntPtr.Zero;
 			if (_strokeSurface != null)
 			{
 				_strokeSurface.SourceVisual = null;

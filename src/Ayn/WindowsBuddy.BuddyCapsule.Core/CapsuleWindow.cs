@@ -41,10 +41,8 @@ using WindowsBuddy.Services.Bluetooth;
 using WindowsBuddy.Services.CoreAudio;
 using WindowsBuddy.Services.Media;
 using WindowsBuddy.Services.Messages;
-using WindowsBuddy.Services.Pet;
 using WindowsBuddy.Tools;
 using WindowsBuddy.Tools.AICoding;
-using WindowsBuddy.Tools.Analytics;
 using WindowsBuddy.Tools.Calendar;
 using WindowsBuddy.Tools.Clipboard;
 using WindowsBuddy.Tools.Clock;
@@ -54,7 +52,6 @@ using WindowsBuddy.Tools.Files;
 using WindowsBuddy.Tools.Links;
 using WindowsBuddy.Tools.Message;
 using WindowsBuddy.Tools.Notes;
-using WindowsBuddy.Tools.Revenue;
 using WindowsBuddy.Tools.ScreenTime;
 using WindowsBuddy.Tools.Sounds;
 using WindowsBuddy.Tools.Timer;
@@ -281,27 +278,7 @@ public class CapsuleWindow : Window, INotchSurface
 		public int FullLife;
 	}
 
-	private struct PetQaMouse
-	{
-		public int X;
 
-		public int Y;
-
-		public uint Data;
-
-		public uint Flags;
-
-		public uint Time;
-
-		public IntPtr Extra;
-	}
-
-	private struct PetQaInput
-	{
-		public uint Type;
-
-		public PetQaMouse Mouse;
-	}
 
 	private const int WS_EX_TOOLWINDOW = 128;
 
@@ -527,13 +504,13 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private EventHandler _hotkeyHandler;
 
-	private EventHandler _licenseHandler;
-
 	private DispatcherTimer _entitlementTimer;
 
-	private bool _activationPromptedForExpiry;
-
 	private EventHandler<string> _headerSubtitleHandler;
+
+	private IBuddyTool _headerSubtitleTool;
+
+	private EventHandler _headerSubtitleChangedHandler;
 
 	private Grid _capsuleCard;
 
@@ -1015,58 +992,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private long _beatLastAcceptedTicks;
 
-	private GardenView _petOutside;
-
-	private PetStageWindow _petStageWindow;
-
-	private Geometry _petStageShapeSource;
-
-	private bool _petPlacementDirty = true;
-
-	private bool _arrangingPet;
-
-	private bool _gardenHandoff;
-
-	private bool _gardenOfferPending;
-
-	private bool _petPromptResize;
-
-	private bool _petRowSuppressed;
-
-	private double _petRowOpacity;
-
-	private bool _petRowHitTest;
-
-	private AynRobotMark _petHeader;
-
-	private bool _petInitialized;
-
-	private bool _petAtomicOwner;
-
-	private bool _lastPetEnabled;
-
-	private bool _lastPetEnvironmentVisible;
-
-	private string _petLayoutKey;
-
-	private bool _petPausedForMorph;
-
-	private DispatcherTimer _petResume;
-
-	private EyesView _eyesResting;
-
-	private EyesView _eyesMini;
-
-	private DispatcherTimer _eyesSentinel;
-
-	private bool _eyesInitialized;
-
-	private bool _eyesModeSeen;
-
-	internal string EyesState = "off";
-
-	private bool _eyesRowHidden;
-
 	private readonly HashSet<IntPtr> _hiddenSurfaceRegions = new HashSet<IntPtr>();
 
 	internal static readonly bool DwmComposed;
@@ -1360,6 +1285,12 @@ public class CapsuleWindow : Window, INotchSurface
 		try { _edgeLight?.Trigger(); } catch { }
 	}
 
+	/// <summary>Short, coloured edge-light pulse requested through <see cref="NotchStatus"/>.</summary>
+	internal void PulseEdgeLight(System.Windows.Media.Color color)
+	{
+		try { _edgeLight?.Pulse(color); } catch { }
+	}
+
 	/// <summary>Explicit notch approval gate for the sandboxed PowerShell tool.</summary>
 	internal bool AskSandboxApproval(string command)
 	{
@@ -1373,75 +1304,6 @@ public class CapsuleWindow : Window, INotchSurface
 	internal TimeSpan BeatUiTime => TimeSpan.FromSeconds((double)_beatUiTicks / (double)Stopwatch.Frequency);
 
 	internal long BeatUiFrames => _beatUiFrames;
-
-	private bool GardenOwnsStage
-	{
-		get
-		{
-			if (!_gardenOfferPending && GardenResting(PillActivityArbiter.Instance.CurrentActivity))
-			{
-				return !OfferCanDisplay(PillActivityArbiter.Instance.CurrentActivity);
-			}
-			return false;
-		}
-	}
-
-	private bool GardenBlocksHover
-	{
-		get
-		{
-			if (!IsRestingSurface || !GardenOwnsStage || _petOutside == null || !_petOutside.IsVisible)
-			{
-				return false;
-			}
-			if (_petOutside.HasActionPrompt)
-			{
-				return true;
-			}
-			if (!GetCursorPos(out var lpPoint))
-			{
-				return false;
-			}
-			try
-			{
-				return _petOutside.BlocksHover(_petOutside.PointFromScreen(new System.Windows.Point(lpPoint.X, lpPoint.Y)));
-			}
-			catch (InvalidOperationException)
-			{
-				return false;
-			}
-		}
-	}
-
-	internal bool PetPausedForPanel => _petPausedForMorph;
-
-	internal EyesView EyesRestingView => _eyesResting;
-
-	internal EyesView EyesMiniView => _eyesMini;
-
-	internal bool EyesSentinelActive
-	{
-		get
-		{
-			if (_eyesSentinel != null)
-			{
-				return _eyesSentinel.IsEnabled;
-			}
-			return false;
-		}
-	}
-
-	internal static bool EyesModeOn
-	{
-		get
-		{
-			if (EyesPreferences.Instance.Enabled)
-			{
-				return !PetPreferences.Instance.Enabled;
-			}
-			return false;
-		}
-	}
 
 	public event EventHandler<CapsuleState> CapsuleLifecycleStateChanged;
 
@@ -1679,8 +1541,6 @@ public class CapsuleWindow : Window, INotchSurface
 		EntitlementGate.Register("converter", ConvertEngine.PauseOutputs);
 		EntitlementGate.Register("clipboard", () => ClipboardService.Instance.PauseForShutdown());
 		EntitlementGate.Register("file-shelf", () => FileShelfService.Instance.PauseForShutdown());
-		EntitlementGate.Register("analytics-network", AnalyticsService.PauseNetwork);
-		EntitlementGate.Register("revenue-network", RevenueService.PauseNetwork);
 		EntitlementGate.Register("live-activities", delegate
 		{
 			PillActivityArbiter.Instance.SetSuppressed(suppressed: true);
@@ -1708,7 +1568,6 @@ public class CapsuleWindow : Window, INotchSurface
 			}
 			return;
 		}
-		_activationPromptedForExpiry = false;
 		if (_machine != null)
 		{
 			_machine.SetEnabled(ToolRegistry.Instance.CapsuleEnabled, "entitled");
@@ -1735,15 +1594,6 @@ public class CapsuleWindow : Window, INotchSurface
 			}
 		}
 		ToolRouter.Instance.EnsureUsableTab();
-	}
-
-	private void MaybeShowExpiredActivation()
-	{
-		if (!EntitlementGate.IsEntitled && !LicenseStub.AwaitingFirstServerContact && !_activationPromptedForExpiry && !_isShuttingDown && !_shutdownSession.Running && !_shutdownSession.Committed && LicenseService.Instance.State != LicenseState.Revoked)
-		{
-			_activationPromptedForExpiry = true;
-			SettingsLauncher.OpenForNotEntitled();
-		}
 	}
 
 	private void RefreshEditing()
@@ -1828,32 +1678,14 @@ public class CapsuleWindow : Window, INotchSurface
 		BuildUI();
 		InitializeTimers();
 		StartupMark("UI built");
-		if (LicenseStub.Status != LicenseStatus.Active)
-		{
-			LicenseStub.StartAyn();
-		}
 		RegisterEntitlementProducers();
 		EntitlementGate.Changed += delegate(bool entitled)
 		{
 			base.Dispatcher.BeginInvoke((Action)delegate
 			{
 				ApplyEntitlementUi(entitled);
-				if (!entitled)
-				{
-					MaybeShowExpiredActivation();
-				}
 			});
 		};
-		_licenseHandler = delegate
-		{
-			base.Dispatcher.BeginInvoke((Action)delegate
-			{
-				EntitlementGate.Evaluate();
-				ApplyTrayEntitlementState(EntitlementGate.IsEntitled);
-				MaybeShowExpiredActivation();
-			});
-		};
-		LicenseStub.Changed += _licenseHandler;
 		EntitlementGate.Evaluate();
 		StartupMark("entitlement evaluated");
 		RegisterCoreTools();
@@ -1883,6 +1715,7 @@ public class CapsuleWindow : Window, INotchSurface
 			EntitlementGate.Evaluate();
 		};
 		_entitlementTimer.Start();
+		base.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(WindowsBuddy.Extras.AiModels.VoiceController.Start));
 		StartupMark("window constructor done");
 		base.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, (Action)delegate
 		{
@@ -1890,10 +1723,32 @@ public class CapsuleWindow : Window, INotchSurface
 		});
 	}
 
+	private DispatcherTimer _alertCollapse;
+
+	/// <summary>
+	/// Shows an alert on the Ayn card itself: the notch opens, the message shows, then it closes again after 8 seconds.
+	/// This does not depend on Windows notification settings, so alerts are seen even when notifications are off.
+	/// </summary>
+	private void ShowNotchAlert(string title, string message)
+	{
+		if (_editUndo == null) return;
+		_editUndo.ShowNotice(string.IsNullOrEmpty(title) ? message : title + "  ·  " + message);
+		RequestExpand("Ayn alert");
+		_alertCollapse?.Stop();
+		_alertCollapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+		_alertCollapse.Tick += delegate
+		{
+			_alertCollapse.Stop();
+			RequestCollapse("Ayn alert");
+		};
+		_alertCollapse.Start();
+	}
+
 	public void ShowToastNotification(string title, string message, Action onClick = null)
 	{
 		try
 		{
+			ShowNotchAlert(title, message);
 			if (_notifyIcon == null)
 			{
 				return;
@@ -2173,19 +2028,6 @@ public class CapsuleWindow : Window, INotchSurface
 				SettingsLauncher.OpenForNotEntitled();
 			});
 		};
-		System.Windows.Forms.MenuItem menuItem2 = new System.Windows.Forms.MenuItem("Ayn");
-		menuItem2.Click += delegate
-		{
-			AppLinks.Open("https://github.com/salahuddinselim/Ayn");
-		};
-		System.Windows.Forms.MenuItem menuItem3 = new System.Windows.Forms.MenuItem("Enter license key");
-		menuItem3.Click += delegate
-		{
-			base.Dispatcher.BeginInvoke((Action)delegate
-			{
-				AynConnectWindow.ShowOrActivate(keyEntry: true);
-			});
-		};
 		System.Windows.Forms.MenuItem menuItem4 = new System.Windows.Forms.MenuItem("Quit");
 		menuItem4.Click += delegate
 		{
@@ -2195,8 +2037,6 @@ public class CapsuleWindow : Window, INotchSurface
 			});
 		};
 		contextMenu.MenuItems.Add(menuItem);
-		contextMenu.MenuItems.Add(menuItem2);
-		contextMenu.MenuItems.Add(menuItem3);
 		contextMenu.MenuItems.Add("Reset notch", delegate
 		{
 			base.Dispatcher.BeginInvoke(new Action(ResetNotchWindows));
@@ -2222,7 +2062,7 @@ public class CapsuleWindow : Window, INotchSurface
 			else
 			{
 				TrayMenu = _expiredTrayMenu;
-				_notifyIcon.Text = (LicenseStub.HasStoredKey ? "Ayn - free build" : ((LicenseStub.Access == AccessState.Offline) ? "Ayn - free build" : ((LicenseStub.Access == AccessState.Checking) ? "Ayn - free build" : (LicenseStub.AynStarted ? "Ayn - free build" : "Ayn - free build"))));
+				_notifyIcon.Text = "Ayn";
 			}
 		}
 		catch (Exception ex)
@@ -2321,7 +2161,6 @@ public class CapsuleWindow : Window, INotchSurface
 				}
 				RecordInteractionState("environment repaired");
 				NotchVisibilityEngine.Instance.ForceReevaluate("environment: " + pendingEnvironmentReason);
-				EyesEnvironmentChanged();
 				PresentRestingNotch("environment: " + pendingEnvironmentReason, animate: false, rebuildEffects: true);
 				EnvironmentRepairs++;
 				NotchLog.Info("Visual recovery completed: " + pendingEnvironmentReason + "; elapsedMs=" + stopwatch.ElapsedMilliseconds + "; count=" + EnvironmentRepairs);
@@ -2356,23 +2195,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
 	{
-		if ((msg == 512 || msg == 514) && IsRestingSurface && GardenOwnsStage && _petOutside != null && _petOutside.IsVisible && GetCursorPos(out var lpPoint))
-		{
-			System.Windows.Point point = _petOutside.PointFromScreen(new System.Windows.Point(lpPoint.X, lpPoint.Y));
-			if (msg == 512)
-			{
-				_petOutside.ObserveStagePointer(point);
-				if (_machine != null)
-				{
-					_machine.PointerMoved(!GardenBlocksHover && IsPointerInside() && !HoldsActionCard(), "pet-native-hover");
-				}
-			}
-			else if (_petOutside.HandleStageClick(point))
-			{
-				handled = true;
-				return IntPtr.Zero;
-			}
-		}
 		switch (msg)
 		{
 		case 132:
@@ -2381,11 +2203,6 @@ public class CapsuleWindow : Window, INotchSurface
 			int num4 = (short)((long)lParam >> 16);
 			if (HitTestScreenPoint(num3, num4, includeOwnPopups: false))
 			{
-				if (IsRestingSurface && GardenOwnsStage && _petOutside != null && _petOutside.IsVisible)
-				{
-					handled = true;
-					return new IntPtr(1);
-				}
 				handled = false;
 				return IntPtr.Zero;
 			}
@@ -2839,8 +2656,6 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			if (!_isShuttingDown)
 			{
-				InitializePet();
-				InitializeEyes();
 				BuddyMessageService.Instance.TryShowStartupGreeting();
 			}
 		});
@@ -2986,10 +2801,6 @@ public class CapsuleWindow : Window, INotchSurface
 			{
 				HotkeyService.Instance.Pressed -= _hotkeyHandler;
 			}
-			if (_licenseHandler != null)
-			{
-				LicenseStub.Changed -= _licenseHandler;
-			}
 			if (_entitlementTimer != null)
 			{
 				_entitlementTimer.Stop();
@@ -2997,6 +2808,10 @@ public class CapsuleWindow : Window, INotchSurface
 			if (_headerSubtitleHandler != null)
 			{
 				ToolRouter.Instance.HeaderSubtitleUpdated -= _headerSubtitleHandler;
+			}
+			if (_headerSubtitleTool is IHeaderSubtitle previousSubtitle && _headerSubtitleChangedHandler != null)
+			{
+				previousSubtitle.HeaderSubtitleChanged -= _headerSubtitleChangedHandler;
 			}
 			if (_arbiterActivityChangedHandler != null)
 			{
@@ -3070,8 +2885,6 @@ public class CapsuleWindow : Window, INotchSurface
 			break;
 		}
 		PresentRestingNotch("settings: " + area, area == NotchSettingsArea.Appearance, area == NotchSettingsArea.Appearance);
-		UpdatePetHeader();
-		PetView.RefreshAll();
 	}
 
 	public void RequestQuit(string source)
@@ -4185,6 +3998,7 @@ public class CapsuleWindow : Window, INotchSurface
 			Height = new GridLength(60.0)
 		});
 		_capsuleHeader = new BuddyHeader();
+		_capsuleHeader.SetLogo(AynBrand.CreateLogo(28.0));
 		_capsuleHeader.CollapseRequested += delegate
 		{
 			if (_machine != null)
@@ -4196,6 +4010,11 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			OpenSettings(null);
 		};
+		_capsuleHeader.MicRequested += delegate
+		{
+			WindowsBuddy.Extras.AiModels.VoiceController.Listen();
+		};
+		WindowsBuddy.Extras.AiModels.VoiceController.ListeningChanged += on => _capsuleHeader?.SetListening(on);
 		_capsuleHeader.EditRequested += delegate
 		{
 			NotchEditing.Set(!NotchEditing.IsEditing);
@@ -4269,7 +4088,7 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			Width = 36.0,
 			Height = 36.0,
-			CornerRadius = new CornerRadius(18.0),
+			CornerRadius = new CornerRadius(10.0),
 			Background = ThemeTokens.DockPill,
 			HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
 			VerticalAlignment = VerticalAlignment.Center,
@@ -4443,33 +4262,6 @@ public class CapsuleWindow : Window, INotchSurface
 			if (e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop))
 			{
 				string[] array = (string[])e.Data.GetData(System.Windows.DataFormats.FileDrop);
-				if (IsRestingSurface && GardenOwnsStage && _petOutside != null && _petOutside.IsVisible && GetCursorPos(out var lpPoint2) && _petOutside.TryAcceptFiles(_petOutside.PointFromScreen(new System.Windows.Point(lpPoint2.X, lpPoint2.Y)), array))
-				{
-					e.Handled = true;
-				}
-				else
-				{
-					IFileDropTarget fileDropTarget = ActiveFileDropTarget();
-					if (fileDropTarget != null)
-					{
-						fileDropTarget.OnFileDragOver(over: false);
-						fileDropTarget.OnFilesDropped(array);
-						e.Handled = true;
-					}
-					else if (_state != CapsuleDisplayState.Expanded && RouteRestingDrop(array))
-					{
-						e.Handled = true;
-					}
-					else
-					{
-						FileShelfService.Instance.AddFiles(array);
-						ToolRouter.Instance.RouteTo("shelf");
-						if (_machine != null)
-						{
-							_machine.RequestOpen("files dropped");
-						}
-					}
-				}
 			}
 		};
 		_capsuleCard.AddHandler(DragDrop.DragOverEvent, (System.Windows.DragEventHandler)delegate
@@ -4490,72 +4282,24 @@ public class CapsuleWindow : Window, INotchSurface
 		}, handledEventsToo: true);
 		_capsuleCard.MouseEnter += delegate
 		{
-			if (IsRestingSurface && GardenOwnsStage && _petOutside != null && _petOutside.IsVisible)
-			{
-				_petOutside.Hover();
-			}
 			if (_machine != null)
 			{
-				_machine.PointerMoved(!GardenBlocksHover && IsPointerInside() && !HoldsActionCard(), "enter");
+				_machine.PointerMoved(true && IsPointerInside() && !HoldsActionCard(), "enter");
 			}
 		};
 		_capsuleCard.MouseLeave += delegate
 		{
 			if (_machine != null)
 			{
-				_machine.PointerMoved(!GardenBlocksHover && IsPointerInside(), "leave");
+				_machine.PointerMoved(true && IsPointerInside(), "leave");
 			}
 		};
 		_capsuleCard.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
 		{
-			if (IsRestingSurface && GardenOwnsStage && _petOutside != null && _petOutside.IsVisible && GetCursorPos(out var lpPoint) && _petOutside.HandleStageClick(_petOutside.PointFromScreen(new System.Windows.Point(lpPoint.X, lpPoint.Y))))
-			{
-				e.Handled = true;
-			}
-			else if (GardenBlocksHover)
-			{
-				if (_petOutside != null)
-				{
-					_petOutside.React();
-				}
-				e.Handled = true;
-			}
-			else if (IsRestingSurface)
-			{
-				CancelFirstRunHold();
-				try
-				{
-					DynamicActivityService.Instance.DismissCurrentTemporaryActivity();
-				}
-				catch
-				{
-				}
-				if (_welcomeActivityStack != null && _welcomeActivityStack.Visibility == Visibility.Visible)
-				{
-					_welcomeActivityStack.Visibility = Visibility.Collapsed;
-					if (_activityViewport != null)
-					{
-						_activityViewport.Visibility = Visibility.Visible;
-					}
-					if (_defaultCollapsedStack != null)
-					{
-						_defaultCollapsedStack.Visibility = Visibility.Visible;
-					}
-				}
-				NotchActivity currentActivity = DynamicActivityService.Instance.CurrentActivity;
-				if (currentActivity != null && !string.IsNullOrEmpty(currentActivity.NavigateToToolId))
-				{
-					ToolRouter.Instance.RouteTo(currentActivity.NavigateToToolId);
-				}
-				if (_machine != null)
-				{
-					_machine.Click("notch card");
-				}
-			}
 		};
 		base.PreviewMouseMove += delegate
 		{
-			if (_machine != null && !GardenBlocksHover && !_machine.PointerInside && _machine.Phase != 0 && IsPointerInside() && !HoldsActionCard())
+			if (_machine != null && !_machine.PointerInside && _machine.Phase != 0 && IsPointerInside() && !HoldsActionCard())
 			{
 				_machine.PointerMoved(inside: true, "move");
 			}
@@ -4880,26 +4624,26 @@ public class CapsuleWindow : Window, INotchSurface
 		reg.RegisterTool(new SystemTool());
 		reg.RegisterTool(new ClipboardTool());
 		reg.RegisterTool(new NotesTool());
+		reg.RegisterTool(new WindowsBuddy.Tools.Assistant.AssistantTool());
 		reg.RegisterTool(new TimerTool());
 		reg.RegisterTool(new FileShelfTool());
 		reg.RegisterTool(new DropTool());
 		reg.RegisterTool(new CalendarTool());
-		reg.RegisterTool(new ClockTool());
-		reg.RegisterTool(new WeatherTool());
+		reg.RegisterTool(new WindowsBuddy.Tools.ClockWeather.ClockWeatherTool());
 		reg.RegisterTool(new FilesConverterTool());
 		reg.RegisterTool(new LinksTool());
 		reg.RegisterTool(new UnitsConverterTool());
 		reg.RegisterTool(new MessageBannerTool());
 		reg.RegisterTool(new ScreenTimeTool());
-		reg.RegisterTool(new AnalyticsTool());
-		reg.RegisterTool(new RevenueTool());
 		reg.RegisterTool(new AICodingTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.BreaksTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.SalatTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.QrWifiTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.DocConvertTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.TodoTool());
-		foreach (var id in new[] { "pets", "todo", "qr" })
+		reg.RegisterTool(new WindowsBuddy.Tools.Personal.MailTool());
+		reg.RegisterTool(new WindowsBuddy.Extras.GoogleCalendarTool());
+		foreach (var id in new[] { "todo", "qr", "gcal", "mail" })
 		{
 			var tool = reg.GetTool(id);
 			if (tool != null) { tool.IsEnabled = true; }
@@ -4927,7 +4671,8 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			if (_capsuleHeader != null)
 			{
-				_capsuleHeader.UpdateStatus(sub);
+				IBuddyTool activeTool = ToolRouter.Instance.ActiveTool;
+				_capsuleHeader.UpdateStatus(activeTool is IHeaderSubtitle dynamicSubtitle ? dynamicSubtitle.HeaderSubtitle : sub);
 			}
 		};
 		ToolRouter.Instance.HeaderSubtitleUpdated += _headerSubtitleHandler;
@@ -4963,7 +4708,7 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private bool CanRunIdleWork()
 	{
-		if (!_isShuttingDown && _machine != null && _machine.Phase == NotchPhase.Resting && !_machine.PointerInside && !_restingResizeActive && !GardenBlocksHover && !HoldsActionCard())
+		if (!_isShuttingDown && _machine != null && _machine.Phase == NotchPhase.Resting && !_machine.PointerInside && !_restingResizeActive && !HoldsActionCard())
 		{
 			return !SettingsLauncher.IsOpen;
 		}
@@ -5033,6 +4778,7 @@ public class CapsuleWindow : Window, INotchSurface
 				_capsuleHeader.SetContent(e.Tool.CreateIcon(16.0, BuddyTokens.Text100Brush), e.Tool.DisplayName, status, headerActions);
 				IHeaderStatusLead headerStatusLead = e.Tool as IHeaderStatusLead;
 				_capsuleHeader.SetStatusLead(headerStatusLead?.GetHeaderStatusLead());
+				SubscribeHeaderSubtitle(e.Tool);
 			}
 		}
 		catch (Exception ex3)
@@ -5341,50 +5087,6 @@ public class CapsuleWindow : Window, INotchSurface
 		textBlock3.Margin = new Thickness(0.0, 0.0, 0.0, 20.0);
 		TextBlock element2 = textBlock3;
 		stackPanel2.Children.Add(element2);
-		StackPanel stackPanel3 = new StackPanel();
-		stackPanel3.Orientation = System.Windows.Controls.Orientation.Horizontal;
-		stackPanel3.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-		StackPanel stackPanel4 = stackPanel3;
-		Border border5 = new Border();
-		border5.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(245, 158, 11));
-		border5.CornerRadius = new CornerRadius(6.0);
-		border5.Padding = new Thickness(16.0, 7.0, 16.0, 7.0);
-		border5.Cursor = System.Windows.Input.Cursors.Hand;
-		border5.Margin = new Thickness(0.0, 0.0, 10.0, 0.0);
-		Border border6 = border5;
-		TextBlock textBlock4 = new TextBlock();
-		textBlock4.Text = "Ayn";
-		textBlock4.FontSize = 13.0;
-		textBlock4.FontWeight = AynType.Medium;
-		textBlock4.Foreground = System.Windows.Media.Brushes.Black;
-		TextBlock child2 = textBlock4;
-		border6.Child = child2;
-		border6.MouseLeftButtonUp += delegate
-		{
-			AppLinks.Open("https://github.com/salahuddinselim/Ayn");
-		};
-		stackPanel4.Children.Add(border6);
-		Border border7 = new Border();
-		border7.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(40, byte.MaxValue, byte.MaxValue, byte.MaxValue));
-		border7.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(60, byte.MaxValue, byte.MaxValue, byte.MaxValue));
-		border7.BorderThickness = new Thickness(1.0);
-		border7.CornerRadius = new CornerRadius(6.0);
-		border7.Padding = new Thickness(16.0, 7.0, 16.0, 7.0);
-		border7.Cursor = System.Windows.Input.Cursors.Hand;
-		Border border8 = border7;
-		TextBlock textBlock5 = new TextBlock();
-		textBlock5.Text = "Enter license key";
-		textBlock5.FontSize = 13.0;
-		textBlock5.FontWeight = FontWeights.Medium;
-		textBlock5.Foreground = BuddyTheme.Text100;
-		TextBlock child3 = textBlock5;
-		border8.Child = child3;
-		border8.MouseLeftButtonUp += delegate
-		{
-			SettingsLauncher.Open("license");
-		};
-		stackPanel4.Children.Add(border8);
-		stackPanel2.Children.Add(stackPanel4);
 		border2.Child = stackPanel2;
 		_lockView = border2;
 		return _lockView;
@@ -5624,11 +5326,49 @@ public class CapsuleWindow : Window, INotchSurface
 		return ToolRouter.Instance.ActiveTool as IFileDropTarget;
 	}
 
+	private void SubscribeHeaderSubtitle(IBuddyTool tool)
+	{
+		if (_headerSubtitleTool is IHeaderSubtitle previous && _headerSubtitleChangedHandler != null)
+		{
+			previous.HeaderSubtitleChanged -= _headerSubtitleChangedHandler;
+		}
+		_headerSubtitleTool = tool;
+		_headerSubtitleChangedHandler = null;
+		if (tool is IHeaderSubtitle dynamicSubtitle)
+		{
+			_headerSubtitleChangedHandler = (_, _) => RefreshDynamicHeader(tool);
+			dynamicSubtitle.HeaderSubtitleChanged += _headerSubtitleChangedHandler;
+		}
+	}
+
+	private void RefreshDynamicHeader(IBuddyTool tool)
+	{
+		if (_capsuleHeader == null || !ReferenceEquals(ToolRouter.Instance.ActiveTool, tool))
+		{
+			return;
+		}
+		Dispatcher.BeginInvoke((Action)delegate
+		{
+			if (_capsuleHeader == null || !ReferenceEquals(ToolRouter.Instance.ActiveTool, tool))
+			{
+				return;
+			}
+			UIElement headerActions = tool.GetHeaderActions();
+			ToolRouter.DetachFromParent(headerActions);
+			_capsuleHeader.SetContent(tool.CreateIcon(16.0, BuddyTokens.Text100Brush), tool.DisplayName, GetContextualSubtitle(tool), headerActions);
+			_capsuleHeader.SetStatusLead((tool as IHeaderStatusLead)?.GetHeaderStatusLead());
+		});
+	}
+
 	private string GetContextualSubtitle(IBuddyTool tool)
 	{
 		if (tool == null)
 		{
 			return "Desktop Utility";
+		}
+		if (tool is IHeaderSubtitle dynamicSubtitle)
+		{
+			return dynamicSubtitle.HeaderSubtitle;
 		}
 		return tool.Id.ToLowerInvariant() switch
 		{
@@ -5653,12 +5393,11 @@ public class CapsuleWindow : Window, INotchSurface
 			"units" => "Conversion", 
 			"links" => "Quick Bookmarks", 
 			"message" => "Notch banner", 
-			"analytics" => string.Empty, 
-			"revenue" => "Sales & revenue", 
 			"aicoding" => "Today", 
 			"claude" => "CLI Terminal Integration", 
-			"focus" => "Deep Work Session", 
-			_ => tool.DisplayName, 
+			"focus" => "Deep Work Session",
+			// No subtitle for tools without one: the title is already shown, so repeating it duplicated the header.
+			_ => string.Empty,
 		};
 	}
 
@@ -6204,23 +5943,6 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			num = Math.Max(num, _restingFitWidth);
 		}
-		if (EyesModeOn && (snap == null || snap.Type == ActivityType.RestingClock || snap.Type == ActivityType.Clock))
-		{
-			num = EyesRestingWidth(restingSize);
-		}
-		else if (snap.Type == ActivityType.TimerRunning && _activeOwner.VisualType == CollapsedVisualType.Timer && _activeOwner.VisualInstance != null)
-		{
-			_activeOwner.VisualInstance.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
-			num = Math.Ceiling(Math.Max(num, _activeOwner.VisualInstance.DesiredSize.Width));
-		}
-		if (PetPreferences.Instance.Enabled && GardenResting(snap) && _petOutside != null)
-		{
-			if (_petOutside.DialogueExpands)
-			{
-				num = Math.Max(num, _petOutside.DialogueWidth);
-			}
-			num2 = Math.Max(num2, _petOutside.DialogueHeight + ((NotchConfig.Instance.StyleFamily == "Island") ? 5.0 : 0.0));
-		}
 		return new System.Windows.Size(num, num2);
 	}
 
@@ -6325,7 +6047,6 @@ public class CapsuleWindow : Window, INotchSurface
 				_collapsedContent.HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch;
 			}
 			SettleRestingShape();
-			SettlePetStage();
 		});
 		CapsuleMotion.AnimateDouble(_capsuleCard, FrameworkElement.HeightProperty, size.Height, num, CapsuleMotion.EaseOutCubic);
 	}
@@ -6449,10 +6170,6 @@ public class CapsuleWindow : Window, INotchSurface
 	{
 		_panelAlpha = (byte)Math.Round(255.0 * (1.0 - WindowsBuddy.Extras.AynExtrasService.Instance.Config.NotchTransparency / 100.0));
 		_closedNotchOpacity = cfg.ClosedNotchOpacity;
-		if (_petOutside != null)
-		{
-			_petOutside.NotchOpacity = _closedNotchOpacity;
-		}
 		if (_miniOpacityFill == null)
 		{
 			_miniOpacityFill = new SolidColorBrush(System.Windows.Media.Color.FromArgb(byte.MaxValue, 0, 0, 0));
@@ -6722,10 +6439,6 @@ public class CapsuleWindow : Window, INotchSurface
 				ResetCardTuck();
 				UpdateMorphState(MorphProgress);
 			}
-		}
-		if (fromRest && _petOutside != null)
-		{
-			SuspendPetForPanel();
 		}
 		if (fromRest && _expandedContent != null && _expandedContent.Visibility != 0 && NotchSettings.Instance.OpenSeconds > 0.0)
 		{
@@ -7084,7 +6797,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private void SettleRestingVisuals()
 	{
-		SchedulePetResume();
 		SetAnimationCache(on: false);
 		SetNonActivating(noActivate: true);
 		_morphCardPinned = false;
@@ -7203,7 +6915,7 @@ public class CapsuleWindow : Window, INotchSurface
 
 	bool INotchSurface.IsPointerInside()
 	{
-		if (!GardenBlocksHover && IsPointerInside())
+		if (IsPointerInside())
 		{
 			return !HoldsActionCard();
 		}
@@ -7212,10 +6924,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	bool INotchSurface.IsContentReady()
 	{
-		if (_petOutside != null && _petOutside.IsVisible && _petOutside.SceneName == "exit" && !_petOutside.HasExited)
-		{
-			return true;
-		}
 		if (_expandedContent == null || _viewportHost == null)
 		{
 			return false;
@@ -7277,28 +6985,6 @@ public class CapsuleWindow : Window, INotchSurface
 		double morphProgress = MorphProgress;
 		bool flag = base.Visibility == Visibility.Visible;
 		bool flag2 = (DateTime.UtcNow - _presenceAnimStartedUtc).TotalMilliseconds < 600.0;
-		if (PetPreferences.Instance.Enabled && presence != NotchPresence.None && !flag2)
-		{
-			if (!PetNativeVisible(_hwnd))
-			{
-				PetNativeShow(_hwnd, 4);
-				return "pet watchdog: native notch hidden";
-			}
-			if (base.WindowState == WindowState.Minimized)
-			{
-				base.WindowState = WindowState.Normal;
-				return "pet watchdog: notch minimized";
-			}
-			string text = PetPlacementProblem();
-			if (text != null)
-			{
-				return text;
-			}
-			if (IsRestingSurface && GardenOwnsStage)
-			{
-				ArrangeOutsidePet();
-			}
-		}
 		switch (phase)
 		{
 		case NotchPhase.Hidden:
@@ -7380,10 +7066,6 @@ public class CapsuleWindow : Window, INotchSurface
 			}
 			return;
 		}
-		if (PetPreferences.Instance.Enabled && _hwnd != IntPtr.Zero && !PetNativeVisible(_hwnd))
-		{
-			PetNativeShow(_hwnd, 4);
-		}
 		if (base.Visibility != 0)
 		{
 			base.Visibility = Visibility.Visible;
@@ -7420,7 +7102,6 @@ public class CapsuleWindow : Window, INotchSurface
 		}
 		int gen = ++_presenceGen;
 		_shownPresence = presence;
-		EyesRefresh();
 		_presenceAnimStartedUtc = (animate ? DateTime.UtcNow : DateTime.MinValue);
 		double num = ((animate && CapsuleMotion.AnimationsEnabled) ? 0.18 : 0.0);
 		double num2 = Math.Max(10.0, (_capsuleCard.ActualHeight > 0.0) ? _capsuleCard.ActualHeight : _capsuleCard.Height);
@@ -7608,7 +7289,7 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 		}
 		double restRadius = ((NotchConfig.Instance != null) ? NotchConfig.Instance.CornerRadius : 16.0);
-		return ComputeCollapsedLook(mini, EyesModeOn, NotchSettings.Instance.RestingSize, restRadius, dpi);
+		return ComputeCollapsedLook(mini, false, NotchSettings.Instance.RestingSize, restRadius, dpi);
 	}
 
 	private Border BuildCollapsedShape(ScaleTransform scale, System.Windows.Media.Brush fill, out System.Windows.Shapes.Path shape, out Grid slot, UIElement content)
@@ -7726,7 +7407,6 @@ public class CapsuleWindow : Window, INotchSurface
 		if (_lineLayer != null)
 		{
 			UpdateCollapsedLookOnly();
-			EyesRefresh();
 		}
 	}
 
@@ -8173,19 +7853,6 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			newSnap = PillActivityArbiter.Instance.CurrentActivity;
 		}
-		if (DeferGardenActivity(newSnap))
-		{
-			return;
-		}
-		if (GardenResting(newSnap) && newSnap.Type == ActivityType.Media)
-		{
-			newSnap = new NotchActivity
-			{
-				Id = "pet_music_stage",
-				Type = ActivityType.RestingClock,
-				Mode = ActivityMode.Persistent
-			}.ToSnapshot();
-		}
 		NotchStabilityCounters.RenderCalls++;
 		if (_presentationOfferView != null)
 		{
@@ -8230,7 +7897,7 @@ public class CapsuleWindow : Window, INotchSurface
 			{
 				_currentWidthProfile = collapsedActivityProfile;
 				_lastCapsuleTargetWidth = width;
-				if (transition == ActivityTransitionType.RestingInstant && (!PetPreferences.Instance.Enabled || !(_capsuleCard.Width - width > 4.0) || !CapsuleMotion.AnimationsEnabled))
+				if (transition == ActivityTransitionType.RestingInstant)
 				{
 					StopCardWidthAnimation();
 					_capsuleCard.Width = width;
@@ -8416,14 +8083,6 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			targetVisual = BuildActivityVisual(newSnap, _isCollapsedHovered);
 			NotchStabilityCounters.VisualInstancesCreated++;
-		}
-		if (PetAtomicSwap(newSnap))
-		{
-			if (targetVisual != null)
-			{
-				targetVisual.Measure(GetActiveCollapsedSize(newSnap));
-			}
-			transition = ActivityTransitionType.RestingInstant;
 		}
 		if (transition == ActivityTransitionType.RestingInstant || (contentControl.Content == targetVisual && contentControl.Opacity >= 0.99 && contentControl.Visibility == Visibility.Visible))
 		{
@@ -8630,7 +8289,6 @@ public class CapsuleWindow : Window, INotchSurface
 	private void EnforceSlotSettledInvariants(string context)
 	{
 		UpdateBeat();
-		UpdatePetResting();
 		if (_morphRestLine || _isSlotTransitionInProgress || (!IsRestingSurface && _state != CapsuleDisplayState.Collapsing) || _capsuleLifecycleState == CapsuleState.Welcome)
 		{
 			return;
@@ -8720,11 +8378,6 @@ public class CapsuleWindow : Window, INotchSurface
 			return null;
 		}
 		CapsuleTheme current = CapsuleTheme.Current;
-		FrameworkElement frameworkElement = BuildPetActivity(act);
-		if (frameworkElement != null)
-		{
-			return frameworkElement;
-		}
 		NotchConfig instance = NotchConfig.Instance;
 		System.Windows.Media.Brush foregroundBrush = instance.GetForegroundBrush();
 		System.Windows.Media.Brush secondaryForeground = current.SecondaryForeground;
@@ -8882,10 +8535,6 @@ public class CapsuleWindow : Window, INotchSurface
 			if (act.Id == "update_ready" || act.Id == "backup_restore_offer")
 			{
 				return BuildMessageCard(act, (act.Id == "update_ready") ? "download" : "backup", LiveMessageVisuals.Blue, act.Title, act.Subtitle, act.Payload as IList<MessageAction>, null);
-			}
-			if ((act.Id ?? "").StartsWith("analytics", StringComparison.Ordinal))
-			{
-				return BuildMessagePill(null, LiveMessageVisuals.Green, act.Title, act.Subtitle, act.Profile, LiveMessageVisuals.VisitorsDot(22.0 * MessageScale));
 			}
 			if (!(act.Id == "aicoding_budget_alert"))
 			{
@@ -9363,10 +9012,6 @@ public class CapsuleWindow : Window, INotchSurface
 			}
 		}
 		string batteryText = ((_collapsedBatteryText != null) ? _collapsedBatteryText.Text : "");
-		if (PetPreferences.Instance.Enabled)
-		{
-			UpdatePetResting();
-		}
 		DynamicActivityService.Instance.SetRestingClock((_collapsedPrimaryValueText != null) ? _collapsedPrimaryValueText.Text : "", now.ToString("ddd, MMM d"), batteryText);
 		if (_activeOwner.VisualType == CollapsedVisualType.Clock)
 		{
@@ -9585,7 +9230,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private void ApplyRestingLayout()
 	{
-		UpdatePetResting();
 		if (_defaultCollapsedStack != null)
 		{
 			NotchConfig instance = NotchConfig.Instance;
@@ -9687,10 +9331,6 @@ public class CapsuleWindow : Window, INotchSurface
 		if (RestingWantsOverride != null)
 		{
 			return RestingWants.Parse(RestingWantsOverride);
-		}
-		if (EyesModeOn)
-		{
-			return default(RestingWants);
 		}
 		NotchConfig instance = NotchConfig.Instance;
 		SystemTelemetryData liveTelemetry = SystemMonitorService.GetLiveTelemetry();
@@ -9912,7 +9552,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private void RefreshRestingFit()
 	{
-		UpdatePetResting();
 		if (_defaultCollapsedStack != null && _collapsedPrimaryValueText != null)
 		{
 			NotchConfig instance = NotchConfig.Instance;
@@ -9928,7 +9567,6 @@ public class CapsuleWindow : Window, INotchSurface
 				_restingPlan = BuildRestingPlan(wants, restingSize, num, text);
 			}
 			ApplyRestingPlan(wants);
-			_restingFitWidth = (EyesModeOn ? EyesRestingWidth(restingSize) : _restingPlan.Width);
 			if (RestingTimeForm != restingTimeForm)
 			{
 				UpdateCollapsedClock(DateTime.Now);
@@ -10223,18 +9861,7 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			Content = LiveMessageVisuals.Glyph(_volumeLiveGlyph, num, muted ? LiveMessageVisuals.Grey : Colors.White)
 		};
-		object obj;
-		if (!PetPreferences.Instance.Enabled)
-		{
-			obj = MessageIcon(null, num * 30.0 / 22.0, muted ? LiveMessageVisuals.Grey : Colors.White, _volumeLiveIconHost);
-		}
-		else
-		{
-			AynRobotMark aynRobotMark = new AynRobotMark(MessageRobot(StatusMessageHeight));
-			aynRobotMark.VerticalAlignment = VerticalAlignment.Center;
-			obj = aynRobotMark;
-		}
-		FrameworkElement element = (FrameworkElement)obj;
+		FrameworkElement element = (FrameworkElement)MessageIcon(null, num * 30.0 / 22.0, muted ? LiveMessageVisuals.Grey : Colors.White, _volumeLiveIconHost);
 		grid2.Children.Add(element);
 		TextBlock textBlock = MessageTitle(muted ? "Muted" : "Volume", 15.0 * messageScale);
 		textBlock.Margin = new Thickness(10.0 * messageScale, 0.0, 10.0 * messageScale, 0.0);
@@ -10696,30 +10323,6 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			return false;
 		}
-		if (PetPreferences.Instance.Enabled && _petOutside != null && _petOutside.IsVisible && !_petOutside.HasExited)
-		{
-			if (_gardenOfferPending)
-			{
-				return true;
-			}
-			_gardenOfferPending = true;
-			if (_petOutside.Exit(delegate
-			{
-				try
-				{
-					TryShowBackupOffer(subtitle, notNow, restore);
-				}
-				finally
-				{
-					_gardenOfferPending = false;
-					UpdatePetResting();
-				}
-			}))
-			{
-				return true;
-			}
-			_gardenOfferPending = false;
-		}
 		_presentationOffer = new NotchActivity
 		{
 			Id = "backup_restore_offer",
@@ -10767,10 +10370,6 @@ public class CapsuleWindow : Window, INotchSurface
 		if (snap == null)
 		{
 			return false;
-		}
-		if (IsPetStatus(snap) || IsPetSuggestion(snap))
-		{
-			return true;
 		}
 		if (ReminderDelivery.IsReminder(snap.Type) || snap.Type == ActivityType.ScreenTimeLimit)
 		{
@@ -10845,10 +10444,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	internal static bool UsesMoment(PillActivitySnapshot snap)
 	{
-		if (IsPetSuggestion(snap))
-		{
-			return false;
-		}
 		if (snap != null && snap.Type == ActivityType.CompanionMessage)
 		{
 			if (snap.Payload is MessageSettings)
@@ -10862,10 +10457,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	internal static bool UsesStatusPill(PillActivitySnapshot snap)
 	{
-		if (IsPetStatus(snap))
-		{
-			return false;
-		}
 		if (snap == null)
 		{
 			return false;
@@ -10885,10 +10476,6 @@ public class CapsuleWindow : Window, INotchSurface
 		case ActivityType.NetworkDisconnected:
 			return true;
 		default:
-			if (snap.Type == ActivityType.Custom)
-			{
-				return (snap.Id ?? "").StartsWith("analytics", StringComparison.Ordinal);
-			}
 			return false;
 		}
 	}
@@ -10975,10 +10562,6 @@ public class CapsuleWindow : Window, INotchSurface
 
 	internal static System.Windows.Size MessageSize(PillActivitySnapshot snap)
 	{
-		if (IsPetStatus(snap) || snap.Payload is PetMoment)
-		{
-			return PetMessageSize(snap);
-		}
 		double messageScale = MessageScale;
 		NotchActivity notchActivity = snap.ToLegacyActivity();
 		string text = DisplaySubtitle(notchActivity);
@@ -11031,7 +10614,7 @@ public class CapsuleWindow : Window, INotchSurface
 			{
 				text = ReminderSubtitle(notchActivity.Payload as string, DateTime.Now) + " +9 more";
 			}
-			double num3 = (PetPreferences.Instance.Enabled ? MessageRobot(num * messageScale) : MessageGlyph(num * messageScale));
+			double num3 = (false ? MessageRobot(num * messageScale) : MessageGlyph(num * messageScale));
 			val = num3 + 10.0 * messageScale + MessageLineWidth(title2, text) + ButtonsWidth(array, flag2) + 2.0 * MessageSideInset(array.Length > 0) + 6.0 * messageScale;
 			val = Math.Max(NotchConfig.Instance.GetCollapsedWidth(), Math.Min(560.0 * messageScale, val));
 		}
@@ -11110,10 +10693,9 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			Width = new GridLength(1.0, GridUnitType.Star)
 		});
-		grid2.Children.Add(new AynRobotMark(32.0 * messageScale)
-		{
-			VerticalAlignment = VerticalAlignment.Center
-		});
+		FrameworkElement markLogo = AynBrand.CreateLogo(32.0 * messageScale);
+		markLogo.VerticalAlignment = VerticalAlignment.Center;
+		grid2.Children.Add(markLogo);
 		StackPanel stackPanel = new StackPanel();
 		stackPanel.Margin = new Thickness(16.0 * messageScale, 0.0, 0.0, 0.0);
 		stackPanel.VerticalAlignment = VerticalAlignment.Center;
@@ -11203,18 +10785,7 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			Width = GridLength.Auto
 		});
-		object obj;
-		if (!PetPreferences.Instance.Enabled)
-		{
-			obj = RowIcon(glyph, num, tint, customGlyph);
-		}
-		else
-		{
-			AynRobotMark aynRobotMark = new AynRobotMark(MessageRobot(num));
-			aynRobotMark.VerticalAlignment = VerticalAlignment.Center;
-			obj = aynRobotMark;
-		}
-		FrameworkElement frameworkElement = (FrameworkElement)obj;
+		FrameworkElement frameworkElement = (FrameworkElement)RowIcon(glyph, num, tint, customGlyph);
 		frameworkElement.Margin = new Thickness(0.0, 0.0, 10.0 * messageScale, 0.0);
 		grid4.Children.Add(frameworkElement);
 		TextBlock heading;
@@ -11274,7 +10845,7 @@ public class CapsuleWindow : Window, INotchSurface
 		bool budget = id == "aicoding_budget_alert";
 		double scaleX = (budget ? Math.Max(0.0, Math.Min(1.0, (double)DigitsOf(title, 0) / 100.0)) : (timed ? (remaining.TotalMilliseconds / Math.Max(1.0, total.TotalMilliseconds)) : 1.0));
 		scale.ScaleX = scaleX;
-		border3.Visibility = ((PetPreferences.Instance.Enabled || ((!timed || !LiveMessageVisuals.Motion) && !budget)) ? Visibility.Collapsed : Visibility.Visible);
+		border3.Visibility = ((false || ((!timed || !LiveMessageVisuals.Motion) && !budget)) ? Visibility.Collapsed : Visibility.Visible);
 		Action run = delegate
 		{
 			if (LiveMessageVisuals.Motion && timed && !budget)
@@ -12090,7 +11661,7 @@ public class CapsuleWindow : Window, INotchSurface
 
 	private bool BeatCanRun()
 	{
-		if (!PetPreferences.Instance.Enabled && _beatLineSlot != null && _mediaPlaying && _activeOwner.VisualType == CollapsedVisualType.Media && IsRestingSurface && MorphProgress <= 0.001 && _beatPresenceFull && base.IsVisible)
+		if (_beatLineSlot != null && _mediaPlaying && _activeOwner.VisualType == CollapsedVisualType.Media && IsRestingSurface && MorphProgress <= 0.001 && _beatPresenceFull && base.IsVisible)
 		{
 			return base.Visibility == Visibility.Visible;
 		}
@@ -12403,1129 +11974,6 @@ public class CapsuleWindow : Window, INotchSurface
 			float num6 = (float)((double)bands[num4] * (1.0 - num5) + (double)bands[Math.Min(bands.Length - 1, num4 + 1)] * num5);
 			bars[i] = num6;
 		}
-	}
-
-	[DllImport("user32.dll", EntryPoint = "IsWindowVisible")]
-	private static extern bool PetNativeVisible(IntPtr hwnd);
-
-	[DllImport("user32.dll", EntryPoint = "ShowWindow")]
-	private static extern bool PetNativeShow(IntPtr hwnd, int command);
-
-	private string PetPlacementProblem()
-	{
-		if (IsRestingSurface)
-		{
-			return CheckWindowPlacement();
-		}
-		MONITORINFO mONITORINFO = default(MONITORINFO);
-		mONITORINFO.cbSize = Marshal.SizeOf(typeof(MONITORINFO));
-		MONITORINFO lpmi = mONITORINFO;
-		if (GetWindowRect(_hwnd, out var lpRect) && GetMonitorInfo(MonitorFromWindow(_hwnd, 2u), ref lpmi) && (lpRect.Right <= lpmi.rcMonitor.Left || lpRect.Left >= lpmi.rcMonitor.Right || lpRect.Bottom <= lpmi.rcMonitor.Top || lpRect.Top >= lpmi.rcMonitor.Bottom))
-		{
-			return "pet panel off-screen";
-		}
-		return null;
-	}
-
-	private bool PetAtomicSwap(PillActivitySnapshot snapshot)
-	{
-		bool flag = PetPreferences.Instance.Enabled || snapshot.Payload is PetMoment;
-		bool result = flag || _petAtomicOwner;
-		_petAtomicOwner = flag;
-		return result;
-	}
-
-	private void InitializePet()
-	{
-		if (_petInitialized)
-		{
-			return;
-		}
-		_petInitialized = true;
-		if (_machine != null)
-		{
-			_machine.ImmediateRecovery = () => PetPreferences.Instance.Enabled;
-		}
-		if (_machine != null)
-		{
-			_machine.Recovered += delegate(string reason)
-			{
-				if (PetPreferences.Instance.Enabled)
-				{
-					TransactionLogger.Warn("Pet notch recovery: " + reason);
-				}
-			};
-		}
-		PetEngine.Instance.Start();
-		PetEngine.Instance.Changed += PetChanged;
-		PetPreferences.Instance.Changed += PetChanged;
-		_capsuleHeader.IsVisibleChanged += delegate
-		{
-			UpdatePetHeader();
-		};
-		_lastPetEnabled = PetPreferences.Instance.Enabled;
-		_lastPetEnvironmentVisible = PetEngine.Instance.EnvironmentVisible;
-		UpdatePetResting();
-		UpdatePetHeader();
-		base.Closed += delegate
-		{
-			if (_petStageWindow != null && _petStageWindow.IsLoaded)
-			{
-				_petStageWindow.Close();
-			}
-			PetView.Shutdown();
-			PetPreferences.Instance.Changed -= PetChanged;
-			PetEngine.Instance.Changed -= PetChanged;
-			PetEngine.Instance.Dispose();
-		};
-	}
-
-	private void PetChanged(object s, EventArgs e)
-	{
-		if (_isShuttingDown)
-		{
-			return;
-		}
-		bool environmentVisible = PetEngine.Instance.EnvironmentVisible;
-		if (!(s is PetEngine) || _lastPetEnabled != PetPreferences.Instance.Enabled || _lastPetEnvironmentVisible != environmentVisible)
-		{
-			_lastPetEnvironmentVisible = environmentVisible;
-			if (PetPreferences.Instance.Enabled)
-			{
-				PetEngine.Instance.Start();
-			}
-			else
-			{
-				PetEngine.Instance.Dispose();
-			}
-			bool flag = _lastPetEnabled != PetPreferences.Instance.Enabled;
-			if (flag)
-			{
-				_petLayoutKey = null;
-			}
-			_lastPetEnabled = PetPreferences.Instance.Enabled;
-			UpdatePetResting();
-			UpdatePetHeader();
-			ArrangeOutsidePet();
-			PetView.RefreshAll();
-			if (_edgeLight != null)
-			{
-				_edgeLight.Refresh();
-			}
-			UpdateBeat();
-			if (flag)
-			{
-				_restingPlan = null;
-				_restingFitWidth = 0.0;
-				_restingMetricsKey = double.NaN;
-				_collapsedContent.Width = double.NaN;
-				_defaultCollapsedStack.ClearValue(UIElement.ClipProperty);
-				_slotA.ClearValue(UIElement.ClipProperty);
-				_slotB.ClearValue(UIElement.ClipProperty);
-				_activityViewport.ClearValue(UIElement.ClipProperty);
-				RefreshRestingPresentation(rebuild: true, animate: false);
-			}
-			else if (IsRestingSurface)
-			{
-				RefreshRestingContentSize();
-				RenderCurrentResolvedPillActivity(immediate: true);
-			}
-		}
-	}
-
-	private void UpdatePetHeader()
-	{
-		if (!_capsuleHeader.IsVisible)
-		{
-			if (_petHeader != null)
-			{
-				_capsuleHeader.SetPet(null);
-				_petHeader = null;
-			}
-		}
-		else if (_petHeader == null)
-		{
-			_petHeader = new AynRobotMark(28.0)
-			{
-				Margin = new Thickness(0.0, 0.0, 8.0, 0.0),
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			_capsuleHeader.SetPet(_petHeader);
-		}
-	}
-
-	private static bool GardenResting(PillActivitySnapshot snap)
-	{
-		if (PetPreferences.Instance.Enabled)
-		{
-			if (snap != null && snap.Type != 0)
-			{
-				if (snap.Type == ActivityType.Media && snap.IsPlaying)
-				{
-					return PetPreferences.Instance.DanceToMusic;
-				}
-				return false;
-			}
-			return true;
-		}
-		return false;
-	}
-
-	private bool UpdatePetResting()
-	{
-		if (_collapsedContent == null)
-		{
-			return false;
-		}
-		if (_defaultCollapsedStack != null && PetPreferences.Instance.Enabled)
-		{
-			if (!_petRowSuppressed)
-			{
-				_petRowOpacity = _defaultCollapsedStack.Opacity;
-				_petRowHitTest = _defaultCollapsedStack.IsHitTestVisible;
-				_petRowSuppressed = true;
-			}
-			_defaultCollapsedStack.Opacity = 0.0;
-			_defaultCollapsedStack.IsHitTestVisible = false;
-		}
-		else if (_defaultCollapsedStack != null && _petRowSuppressed)
-		{
-			_defaultCollapsedStack.Opacity = _petRowOpacity;
-			_defaultCollapsedStack.IsHitTestVisible = _petRowHitTest;
-			_petRowSuppressed = false;
-		}
-		if (!PetPreferences.Instance.Enabled)
-		{
-			_petPromptResize = false;
-			SetPetStageVisible(visible: false);
-			return false;
-		}
-		if (_petOutside == null)
-		{
-			_petOutside = new GardenView
-			{
-				NotchOpacity = _closedNotchOpacity,
-				NotchSurface = _notchSilhouettePath,
-				HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-				VerticalAlignment = VerticalAlignment.Top,
-				Visibility = Visibility.Collapsed
-			};
-			_petOutside.CanPresentDialogue = () => IsRestingSurface && !_restingResizeActive && !_petPausedForMorph && MorphProgress <= 0.001;
-			_petStageWindow = new PetStageWindow(this, _petOutside);
-			_petStageWindow.PointerInput = delegate(System.Windows.Point point, bool click)
-			{
-				if (IsRestingSurface && GardenOwnsStage)
-				{
-					if (click)
-					{
-						if (!_petOutside.HandleStageClick(point) && _machine != null)
-						{
-							_machine.Click("pet stage");
-						}
-					}
-					else
-					{
-						_petOutside.ObserveStagePointer(point);
-						if (_machine != null)
-						{
-							_machine.PointerMoved(!GardenBlocksHover && IsPointerInside() && !HoldsActionCard(), "pet stage hover");
-						}
-					}
-				}
-			};
-			_petOutside.DialogueChanged += delegate
-			{
-				if (!_isShuttingDown && IsRestingSurface)
-				{
-					if (_petOutside.HasActionPrompt)
-					{
-						_petPromptResize = true;
-						if (_machine != null)
-						{
-							_machine.PointerMoved(inside: false, "pet prompt owns input");
-						}
-					}
-					RefreshRestingContentSize();
-				}
-			};
-			_capsuleCard.LayoutUpdated += delegate
-			{
-				ArrangeOutsidePet();
-			};
-			base.LocationChanged += delegate
-			{
-				_petPlacementDirty = true;
-				ArrangeOutsidePet();
-			};
-			base.SizeChanged += delegate
-			{
-				_petPlacementDirty = true;
-				ArrangeOutsidePet();
-			};
-			_capsuleCard.SizeChanged += delegate
-			{
-				_petPlacementDirty = true;
-				ArrangeOutsidePet();
-			};
-			base.IsVisibleChanged += delegate
-			{
-				ArrangeOutsidePet();
-			};
-		}
-		ArrangeOutsidePet();
-		return GardenOwnsStage;
-	}
-
-	private void SuspendPetForPanel()
-	{
-		if (_petOutside == null || _petPausedForMorph)
-		{
-			return;
-		}
-		_petPausedForMorph = true;
-		if (_petStageWindow != null)
-		{
-			_petStageWindow.Suspended = true;
-			_petStageWindow.SetNativeHidden(hidden: true);
-		}
-		_petOutside.Visibility = Visibility.Collapsed;
-		if (_petResume == null)
-		{
-			_petResume = new DispatcherTimer(DispatcherPriority.Background)
-			{
-				Interval = TimeSpan.FromMilliseconds(160.0)
-			};
-			_petResume.Tick += delegate
-			{
-				if (_machine == null || _machine.Phase != NotchPhase.Resting || Math.Abs(MorphProgress) > 0.001)
-				{
-					_petResume.Interval = TimeSpan.FromMilliseconds(500.0);
-				}
-				else
-				{
-					_petResume.Stop();
-					ResumePetAfterPanel();
-				}
-			};
-		}
-		_petResume.Stop();
-	}
-
-	private void SchedulePetResume()
-	{
-		if (_petPausedForMorph && _petResume != null)
-		{
-			_petResume.Interval = TimeSpan.FromMilliseconds(160.0);
-			_petResume.Stop();
-			_petResume.Start();
-		}
-	}
-
-	private void ResumePetAfterPanel()
-	{
-		if (_petPausedForMorph)
-		{
-			_petPausedForMorph = false;
-			if (_petStageWindow != null)
-			{
-				_petStageWindow.Suspended = false;
-			}
-			_petPlacementDirty = true;
-			UpdatePetResting();
-		}
-	}
-
-	private void SettlePetStage()
-	{
-		ArrangeOutsidePet();
-		if (!_restingResizeActive && (_petOutside == null || !_petOutside.HasActionPrompt))
-		{
-			_petPromptResize = false;
-		}
-	}
-
-	private void ArrangeOutsidePet()
-	{
-		if (_petOutside == null || _activityViewport == null)
-		{
-			return;
-		}
-		if (_petPausedForMorph)
-		{
-			if (!PetPreferences.Instance.Enabled && _petStageWindow != null && _petStageWindow.IsVisible)
-			{
-				_petStageWindow.Hide();
-			}
-		}
-		else if (_restingResizeActive && _petPromptResize)
-		{
-			if (_petStageWindow != null)
-			{
-				_petStageWindow.SetNativeHidden(hidden: true);
-			}
-			_petPlacementDirty = true;
-		}
-		else
-		{
-			if (PresentationSource.FromVisual(this) == null || _arrangingPet)
-			{
-				return;
-			}
-			_arrangingPet = true;
-			try
-			{
-				bool flag = _petOutside.SceneName == "exit" && !_petOutside.HasExited;
-				if (flag && !IsRestingSurface && !NotchSettings.Instance.OpensOnClick)
-				{
-					return;
-				}
-				bool flag2 = IsRestingSurface && _petOutside.IsVisible && !_petOutside.HasExited;
-				if (!base.IsVisible || base.WindowState == WindowState.Minimized || !PetEngine.Instance.EnvironmentVisible || !PetPreferences.Instance.Enabled || (!IsRestingSurface && !flag) || (!GardenOwnsStage && !flag && !flag2))
-				{
-					SetPetStageVisible(visible: false);
-				}
-				else
-				{
-					if (_notchSilhouettePath.Data == null)
-					{
-						return;
-					}
-					Rect bounds = _notchSilhouettePath.Data.Bounds;
-					_petOutside.Width = bounds.Width;
-					_petOutside.Height = bounds.Height;
-					if (_petPlacementDirty || _petStageShapeSource != _notchSilhouettePath.Data)
-					{
-						if (_petStageShapeSource != null && !_petStageShapeSource.IsFrozen)
-						{
-							_petStageShapeSource.Changed -= PetShapeChanged;
-						}
-						_petStageShapeSource = _notchSilhouettePath.Data;
-						if (!_petStageShapeSource.IsFrozen)
-						{
-							_petStageShapeSource.Changed += PetShapeChanged;
-						}
-						Geometry geometry = _petStageShapeSource.CloneCurrentValue();
-						Matrix matrix = ((geometry.Transform == null) ? Matrix.Identity : geometry.Transform.Value);
-						matrix.Translate(0.0 - bounds.Left, 0.0 - bounds.Top);
-						geometry.Transform = new MatrixTransform(matrix);
-						geometry.Freeze();
-						_petOutside.StageShape = geometry;
-						_petOutside.InvalidateStageClip();
-					}
-					if (!_petStageWindow.IsVisible)
-					{
-						_petStageWindow.Width = bounds.Width;
-						_petStageWindow.Height = bounds.Height;
-					}
-					SetPetStageVisible(visible: true);
-					_petStageWindow.Place(_notchSilhouettePath.PointToScreen(bounds.TopLeft), _notchSilhouettePath.PointToScreen(bounds.BottomRight));
-					_petPlacementDirty = false;
-					if (GardenOwnsStage)
-					{
-						_petOutside.ReturnToStage();
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				TransactionLogger.Warn("Pet surface recovery: " + ex);
-				_petPlacementDirty = true;
-			}
-			finally
-			{
-				_arrangingPet = false;
-			}
-		}
-	}
-
-	private void PetShapeChanged(object sender, EventArgs args)
-	{
-		_petPlacementDirty = true;
-	}
-
-	private void SetPetStageVisible(bool visible)
-	{
-		if (_petOutside == null || (_petPausedForMorph && visible))
-		{
-			return;
-		}
-		_petOutside.Visibility = ((!visible) ? Visibility.Collapsed : Visibility.Visible);
-		if (_petStageWindow == null || (_petPausedForMorph && PetPreferences.Instance.Enabled))
-		{
-			return;
-		}
-		if (visible)
-		{
-			if (!_petStageWindow.IsVisible)
-			{
-				_petStageWindow.Owner = this;
-				_petStageWindow.Show();
-			}
-		}
-		else if (_petStageWindow.IsVisible)
-		{
-			_petStageWindow.Hide();
-		}
-	}
-
-	private bool DeferGardenActivity(PillActivitySnapshot next)
-	{
-		if (_gardenHandoff || _petOutside == null || !PetPreferences.Instance.Enabled || GardenResting(next) || !IsRestingSurface)
-		{
-			return false;
-		}
-		TransactionLogger.Info("Pet Garden: hand-off for " + ((next == null) ? "nothing" : string.Concat(next.Type, " ", next.Id)));
-		return _petOutside.Exit(delegate
-		{
-			_gardenHandoff = true;
-			try
-			{
-				RenderCurrentResolvedPillActivity(immediate: true);
-				ArrangeOutsidePet();
-			}
-			finally
-			{
-				_gardenHandoff = false;
-			}
-		});
-	}
-
-	internal static bool IsPetStatus(PillActivitySnapshot snap)
-	{
-		if (PetPreferences.Instance.Enabled && snap != null && snap.Type != 0 && snap.Type != ActivityType.Clock && snap.Type != ActivityType.Media && snap.Type != ActivityType.TimerRunning && snap.Type != ActivityType.Volume && snap.Type != ActivityType.BluetoothConnected && snap.Type != ActivityType.BluetoothDisconnected && !ReminderDelivery.IsReminder(snap.Type) && snap.Type != ActivityType.CalendarAlert && snap.Type != ActivityType.ScreenTimeLimit)
-		{
-			if (snap.Type == ActivityType.Custom)
-			{
-				if (!(snap.Id == "update_ready") && !(snap.Id == "backup_restore_offer") && !(snap.Id == "aicoding_budget_alert"))
-				{
-					return !(snap.Id == "drop_complete");
-				}
-				return false;
-			}
-			return true;
-		}
-		return false;
-	}
-
-	internal static bool IsPetSuggestion(PillActivitySnapshot snap)
-	{
-		return ((snap == null) ? null : (snap.Payload as PetMoment))?.Suggestion ?? false;
-	}
-
-	private static System.Windows.Size PetMessageSize(PillActivitySnapshot snap)
-	{
-		double messageScale = MessageScale;
-		PetMoment petMoment = snap.Payload as PetMoment;
-		bool flag = petMoment?.Suggestion ?? false;
-		string title = ((petMoment != null) ? petMoment.Title : snap.Title);
-		string detail = ((petMoment != null) ? petMoment.Subtitle : snap.ToLegacyActivity().Subtitle);
-		double num = MessageRowHeight(flag);
-		double num2 = (flag ? ButtonsWidth(new string[2] { petMoment.PrimaryLabel, "Later" }, calendar: false) : 0.0);
-		double val = 2.0 * MessageSideInset(flag) + MessageRobot(num) + 10.0 * messageScale + MessageLineWidth(title, detail) + num2 + 6.0 * messageScale;
-		val = Math.Min(560.0 * messageScale, Math.Max(NotchConfig.Instance.GetCollapsedWidth(), val));
-		return new System.Windows.Size(Math.Ceiling(val), Math.Round(num) + ((NotchConfig.Instance.StyleFamily == "Island") ? 5.0 : 0.0));
-	}
-
-	internal static void PetEventLook(ActivityType type, string id, bool battery, out string glyph, out System.Windows.Media.Color tint, out string pose)
-	{
-		glyph = null;
-		tint = LiveMessageVisuals.Blue;
-		pose = "wave";
-		switch (type)
-		{
-		case ActivityType.ClipboardCopied:
-			glyph = "clipboard.check";
-			pose = "paper";
-			return;
-		case ActivityType.BatteryLow:
-			glyph = "battery.warning";
-			tint = LiveMessageVisuals.Red;
-			pose = "low-battery";
-			return;
-		}
-		if (battery)
-		{
-			glyph = "battery.charge";
-			tint = LiveMessageVisuals.Green;
-			pose = "plug";
-			return;
-		}
-		switch (id)
-		{
-		case "screenshot":
-			glyph = "camera";
-			pose = "photo";
-			return;
-		case "download":
-			glyph = "download";
-			pose = "paper";
-			return;
-		case "shelf":
-			glyph = "backup";
-			pose = "paper";
-			return;
-		}
-		if (type == ActivityType.HydrationReminder || id == "ask-water")
-		{
-			glyph = "drop.fill";
-			tint = LiveMessageVisuals.Cyan;
-			pose = "wave";
-		}
-	}
-
-	internal static FrameworkElement PetWithBadge(FrameworkElement robot, string glyph, System.Windows.Media.Color tint, double size)
-	{
-		if (glyph == null)
-		{
-			return robot;
-		}
-		Grid grid = new Grid();
-		grid.Width = size;
-		grid.Height = size;
-		grid.VerticalAlignment = VerticalAlignment.Center;
-		Grid grid2 = grid;
-		grid2.Children.Add(robot);
-		double num = size * 0.42;
-		Border border = new Border();
-		border.Width = num;
-		border.Height = num;
-		border.CornerRadius = new CornerRadius(num / 2.0);
-		border.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(235, 28, 28, 32));
-		border.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-		border.VerticalAlignment = VerticalAlignment.Bottom;
-		border.Child = ((glyph == "camera") ? PetCameraGlyph(num * 0.72) : LiveMessageVisuals.Glyph(glyph, num * 0.72, tint));
-		Border border2 = border;
-		((FrameworkElement)border2.Child).HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-		((FrameworkElement)border2.Child).VerticalAlignment = VerticalAlignment.Center;
-		grid2.Children.Add(border2);
-		return grid2;
-	}
-
-	internal static FrameworkElement PetCameraGlyph(double size)
-	{
-		DrawingGroup drawingGroup = new DrawingGroup();
-		using (DrawingContext drawingContext = drawingGroup.Open())
-		{
-			drawingContext.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(142, 142, 147)), null, new Rect(1.0, 6.0, 22.0, 15.0), 3.5, 3.5);
-			drawingContext.DrawRoundedRectangle(new SolidColorBrush(System.Windows.Media.Color.FromRgb(142, 142, 147)), null, new Rect(7.0, 3.0, 10.0, 5.0), 1.5, 1.5);
-			drawingContext.DrawEllipse(new SolidColorBrush(System.Windows.Media.Color.FromRgb(28, 28, 30)), null, new System.Windows.Point(12.0, 13.5), 5.6, 5.6);
-			drawingContext.DrawEllipse(new SolidColorBrush(System.Windows.Media.Color.FromRgb(100, 210, byte.MaxValue)), null, new System.Windows.Point(12.0, 13.5), 3.4, 3.4);
-			drawingContext.DrawEllipse(System.Windows.Media.Brushes.White, null, new System.Windows.Point(13.4, 12.0), 1.1, 1.1);
-			drawingContext.DrawEllipse(new SolidColorBrush(System.Windows.Media.Color.FromRgb(byte.MaxValue, 214, 10)), null, new System.Windows.Point(19.5, 9.2), 1.3, 1.3);
-		}
-		drawingGroup.Freeze();
-		System.Windows.Controls.Image image = new System.Windows.Controls.Image();
-		image.Source = new DrawingImage(drawingGroup);
-		image.Width = size;
-		image.Height = size;
-		image.IsHitTestVisible = false;
-		return image;
-	}
-
-	private FrameworkElement BuildPetActivity(NotchActivity activity)
-	{
-		PetMoment moment = activity.Payload as PetMoment;
-		_ = PetPreferences.Instance.Enabled;
-		bool flag = IsPetStatus(activity.ToSnapshot());
-		if (moment == null && !flag)
-		{
-			return null;
-		}
-		bool flag2 = activity.Type == ActivityType.BatteryLow || activity.Type == ActivityType.BatteryCharging || activity.Type == ActivityType.BatteryFull;
-		double messageScale = MessageScale;
-		string title = ((moment != null) ? moment.Title : activity.Title);
-		string detail = ((moment != null) ? moment.Subtitle : activity.Subtitle);
-		PetEventLook(activity.Type, (moment != null) ? moment.Id : activity.Id, flag2, out var _, out var _, out var pose);
-		if (moment != null && pose == "wave" && moment.Pose != null)
-		{
-			pose = moment.Pose;
-		}
-		bool flag3 = moment != null && moment.Suggestion;
-		double num = MessageRowHeight(flag3);
-		double num2 = MessageSideInset(flag3);
-		Grid grid = new Grid();
-		grid.Width = Math.Max(0.0, PetMessageSize(activity.ToSnapshot()).Width - 2.0 * num2);
-		grid.Height = num;
-		grid.Margin = new Thickness(num2, 0.0, num2, 0.0);
-		grid.VerticalAlignment = VerticalAlignment.Center;
-		grid.Background = System.Windows.Media.Brushes.Transparent;
-		grid.UseLayoutRounding = true;
-		Grid grid2 = grid;
-		grid2.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = GridLength.Auto
-		});
-		grid2.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = new GridLength(1.0, GridUnitType.Star)
-		});
-		grid2.ColumnDefinitions.Add(new ColumnDefinition
-		{
-			Width = GridLength.Auto
-		});
-		AynRobotMark aynRobotMark = new AynRobotMark(MessageRobot(num));
-		aynRobotMark.VerticalAlignment = VerticalAlignment.Center;
-		aynRobotMark.Margin = new Thickness(0.0, 0.0, 10.0 * messageScale, 0.0);
-		AynRobotMark element = aynRobotMark;
-		grid2.Children.Add(element);
-		TextBlock heading;
-		Grid grid3 = MessageLine(title, detail, out heading);
-		if (flag2 && activity.Type != ActivityType.BatteryLow)
-		{
-			heading.Foreground = NotchInk.Success;
-		}
-		Grid.SetColumn(grid3, 1);
-		grid2.Children.Add(grid3);
-		if (flag3)
-		{
-			StackPanel stackPanel = new StackPanel();
-			stackPanel.Orientation = System.Windows.Controls.Orientation.Horizontal;
-			stackPanel.VerticalAlignment = VerticalAlignment.Center;
-			StackPanel stackPanel2 = stackPanel;
-			Action close = delegate
-			{
-				PillActivityArbiter.Instance.DismissCurrentTransient();
-			};
-			double messageButtonHeight = MessageButtonHeight;
-			grid3.Margin = new Thickness(0.0, 0.0, 12.0 * messageScale, 0.0);
-			Border border = PillButton(moment.PrimaryLabel, Ink(ReminderAccent(), byte.MaxValue), ActionInk(ReminderAccent()), messageButtonHeight, new CornerRadius(messageButtonHeight / 2.0), delegate
-			{
-				close();
-				if (moment.Primary != null)
-				{
-					moment.Primary();
-				}
-			});
-			Border border2 = PillButton("Later", Ink(Colors.White, 31), NotchInk.Primary, messageButtonHeight, new CornerRadius(messageButtonHeight / 2.0), close);
-			Thickness padding = (border2.Padding = new Thickness(11.0 * messageScale, 0.0, 11.0 * messageScale, 0.0));
-			border.Padding = padding;
-			border2.Margin = new Thickness(8.0 * messageScale, 0.0, 0.0, 0.0);
-			stackPanel2.Children.Add(border);
-			stackPanel2.Children.Add(border2);
-			Grid.SetColumn(stackPanel2, 2);
-			grid2.Children.Add(stackPanel2);
-		}
-		return grid2;
-	}
-
-	internal static double EyesRestingWidth(System.Windows.Size rest)
-	{
-		double num = Math.Floor(rest.Height * 0.96);
-		double num2 = 1.6363636363636365 * num * 1.3;
-		double num3 = Math.Max(rest.Height * 0.7, 20.0);
-		return Math.Min(Math.Ceiling(num2 + 2.0 * num3), rest.Width);
-	}
-
-	private void InitializeEyes()
-	{
-		if (_eyesInitialized)
-		{
-			return;
-		}
-		_eyesInitialized = true;
-		_eyesModeSeen = EyesModeOn;
-		EyesPreferences.Instance.Changed += EyesPrefsChanged;
-		PetPreferences.Instance.Changed += EyesPrefsChanged;
-		if (_machine != null)
-		{
-			_machine.PhaseChanged += delegate
-			{
-				EyesRefresh();
-			};
-		}
-		if (_collapsedContent != null)
-		{
-			_collapsedContent.SizeChanged += delegate
-			{
-				EyesRefresh();
-			};
-		}
-		if (_defaultCollapsedStack != null)
-		{
-			_defaultCollapsedStack.IsVisibleChanged += delegate
-			{
-				EyesApplyRowSuppression();
-			};
-		}
-		base.Closed += delegate
-		{
-			EyesPreferences.Instance.Changed -= EyesPrefsChanged;
-			PetPreferences.Instance.Changed -= EyesPrefsChanged;
-			EyesTeardown("shutdown");
-		};
-		if (_eyesModeSeen)
-		{
-			EyesRelayout();
-		}
-		EyesRefresh();
-	}
-
-	private void EyesApplyRowSuppression()
-	{
-		if (_defaultCollapsedStack == null)
-		{
-			return;
-		}
-		if (EyesModeOn)
-		{
-			_eyesRowHidden = true;
-			if (_defaultCollapsedStack.Visibility != Visibility.Collapsed)
-			{
-				_defaultCollapsedStack.Visibility = Visibility.Collapsed;
-			}
-		}
-		else if (_eyesRowHidden)
-		{
-			_eyesRowHidden = false;
-			_defaultCollapsedStack.Visibility = Visibility.Visible;
-		}
-	}
-
-	private void EyesRelayout()
-	{
-		EyesApplyRowSuppression();
-		_restingPlan = null;
-		_restingFitWidth = 0.0;
-		_restingMetricsKey = double.NaN;
-		if (_collapsedContent != null)
-		{
-			_collapsedContent.Width = double.NaN;
-		}
-		RefreshRestingPresentation(rebuild: true, animate: false);
-	}
-
-	private void EyesEnvironmentChanged()
-	{
-		if (_eyesResting != null)
-		{
-			_eyesResting.RefreshCenter();
-		}
-		if (_eyesMini != null)
-		{
-			_eyesMini.RefreshCenter();
-		}
-		UpdateCollapsedLookOnly();
-		EyesRefresh();
-	}
-
-	private void EyesPrefsChanged(object sender, EventArgs e)
-	{
-		Action action = delegate
-		{
-			bool eyesModeOn = EyesModeOn;
-			if (eyesModeOn != _eyesModeSeen)
-			{
-				_eyesModeSeen = eyesModeOn;
-				EyesRelayout();
-			}
-			UpdateCollapsedLookOnly();
-			EyesRefresh();
-		};
-		if (base.Dispatcher.CheckAccess())
-		{
-			action();
-		}
-		else
-		{
-			base.Dispatcher.BeginInvoke(action);
-		}
-	}
-
-	private void EyesEnsureSentinel()
-	{
-		if (_eyesSentinel == null)
-		{
-			_eyesSentinel = new DispatcherTimer(DispatcherPriority.Background)
-			{
-				Interval = TimeSpan.FromSeconds(1.0)
-			};
-			_eyesSentinel.Tick += delegate
-			{
-				EyesRefresh();
-			};
-		}
-		if (!_eyesSentinel.IsEnabled)
-		{
-			_eyesSentinel.Start();
-		}
-	}
-
-	private void EyesTeardown(string state)
-	{
-		if (_eyesSentinel != null)
-		{
-			_eyesSentinel.Stop();
-			_eyesSentinel = null;
-		}
-		if (_eyesResting != null)
-		{
-			_eyesResting.Release();
-			if (_collapsedContent != null)
-			{
-				_collapsedContent.Children.Remove(_eyesResting);
-			}
-			_eyesResting = null;
-		}
-		if (_eyesMini != null)
-		{
-			_eyesMini.Release();
-			if (_eyesMini.Parent is System.Windows.Controls.Panel panel)
-			{
-				panel.Children.Remove(_eyesMini);
-			}
-			_eyesMini = null;
-		}
-		EyesState = state;
-	}
-
-	private static void EyesHide(EyesView v)
-	{
-		if (v != null)
-		{
-			v.Stop();
-			v.BeginAnimation(UIElement.OpacityProperty, null);
-			v.Visibility = Visibility.Collapsed;
-		}
-	}
-
-	private static void EyesReveal(EyesView v)
-	{
-		if (v.Visibility != 0)
-		{
-			v.Opacity = 0.0;
-			v.Visibility = Visibility.Visible;
-			v.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(260.0))
-			{
-				EasingFunction = new CubicEase
-				{
-					EasingMode = EasingMode.EaseOut
-				},
-				FillBehavior = FillBehavior.Stop
-			});
-			v.Opacity = 1.0;
-		}
-	}
-
-	private bool EyesActivityIsResting()
-	{
-		PillActivitySnapshot currentActivity = PillActivityArbiter.Instance.CurrentActivity;
-		if (currentActivity != null)
-		{
-			return currentActivity.Type == ActivityType.RestingClock;
-		}
-		return true;
-	}
-
-	internal void EyesRefresh()
-	{
-		if (_isShuttingDown)
-		{
-			EyesTeardown("shutdown");
-			return;
-		}
-
-		if (!EyesPreferences.Instance.Enabled)
-		{
-			EyesTeardown("off");
-			return;
-		}
-		if (PetPreferences.Instance.Enabled)
-		{
-			EyesTeardown("pet");
-			return;
-		}
-		EyesEnsureSentinel();
-		NotchVisibilityEngine instance = NotchVisibilityEngine.Instance;
-		PresenceInputs lastInputs = instance.LastInputs;
-		string text = null;
-		bool flag = false;
-		bool flag2 = false;
-		if (_machine == null || !base.IsVisible || base.Visibility != 0)
-		{
-			text = "window hidden";
-		}
-		else if (instance.SessionLocked || lastInputs.SessionLocked)
-		{
-			text = "session locked";
-		}
-		else if (lastInputs.FullscreenOnMonitor)
-		{
-			text = "fullscreen";
-		}
-		else if (_shownPresence == NotchPresence.None)
-		{
-			text = "notch hidden";
-		}
-		else if (_shownPresence == NotchPresence.Line)
-		{
-			flag = true;
-		}
-		else if (!IsRestingSurface)
-		{
-			text = "notch open";
-		}
-		else if (!EyesActivityIsResting())
-		{
-			text = "activity";
-		}
-		else
-		{
-			flag2 = true;
-		}
-		bool flag3 = flag && EyesShowMini();
-		bool flag4 = flag2 && EyesShowResting();
-		if (!flag)
-		{
-			EyesHide(_eyesMini);
-		}
-		if (!flag2 && text == "notch open" && _eyesResting != null && _eyesResting.Visibility == Visibility.Visible)
-		{
-			_eyesResting.Stop();
-		}
-		else if (!flag2)
-		{
-			EyesHide(_eyesResting);
-		}
-		if (text != null)
-		{
-			EyesState = "paused:" + text;
-		}
-		else if (flag)
-		{
-			EyesState = (flag3 ? EyesMode(_eyesMini, "mini") : "nospace");
-		}
-		else
-		{
-			EyesState = (flag4 ? EyesMode(_eyesResting, "resting") : "nospace");
-		}
-	}
-
-	private static string EyesMode(EyesView v, string where)
-	{
-		return ((v != null && v.IsAnimated) ? "running:" : "static:") + where;
-	}
-
-	private double EyesGazeWidth()
-	{
-		if (_capsuleCard == null || !(_capsuleCard.ActualWidth > 20.0))
-		{
-			return 240.0;
-		}
-		return _capsuleCard.ActualWidth;
-	}
-
-	private bool EyesShowMini()
-	{
-		Grid grid = (_collapsedIsMini ? _miniSlot : _lineSlot);
-		if (grid == null)
-		{
-			return false;
-		}
-		if (!_collapsedLook.Eyes || _collapsedLook.EyesHeight <= 0.0)
-		{
-			UpdateCollapsedLookOnly();
-		}
-		if (_collapsedLook.EyesHeight <= 0.0)
-		{
-			return false;
-		}
-		if (_eyesMini == null)
-		{
-			_eyesMini = new EyesView
-			{
-				HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-				VerticalAlignment = VerticalAlignment.Center
-			};
-		}
-		if (_eyesMini.Parent != grid)
-		{
-			if (_eyesMini.Parent is System.Windows.Controls.Panel panel)
-			{
-				panel.Children.Remove(_eyesMini);
-			}
-			grid.Children.Add(_eyesMini);
-		}
-		double dpiScaleX = VisualTreeHelper.GetDpi(this).DpiScaleX;
-		_eyesMini.CardWidthDip = Math.Max(120.0, _collapsedLook.W * 2.0);
-		_eyesMini.HoverHalfWidthDip = _collapsedLook.W / 2.0;
-		_eyesMini.Configure(EyesPreferences.Instance.Skin, _collapsedLook.EyesHeight, dpiScaleX);
-		EyesReveal(_eyesMini);
-		if (_eyesMini.IsAnimated)
-		{
-			_eyesMini.Start();
-		}
-		else
-		{
-			_eyesMini.Stop();
-		}
-		return true;
-	}
-
-	internal static double EyesRestingHeight(double cw, double ch, double dpi, double previous)
-	{
-		if (cw < 20.0 || ch < 10.0)
-		{
-			return double.NaN;
-		}
-		if (dpi <= 0.01)
-		{
-			dpi = 1.0;
-		}
-		double val = Math.Floor(cw * dpi + 1E-06) * 44.0 / (120.0 * dpi) - 1E-06;
-		double num = Math.Min(Math.Min(ch * 0.96, 44.0 * cw * 0.8 / 93.60000000000001), val);
-		double num2 = Math.Floor(num);
-		if (num2 / 44.0 < 0.3)
-		{
-			return double.NaN;
-		}
-		if (previous > 0.0 && Math.Abs(num2 - previous) < 1.0 && previous <= num)
-		{
-			num2 = previous;
-		}
-		return num2;
-	}
-
-	private bool EyesShowResting()
-	{
-		if (_collapsedContent == null)
-		{
-			return false;
-		}
-		double actualWidth = _collapsedContent.ActualWidth;
-		double actualHeight = _collapsedContent.ActualHeight;
-		if (actualWidth < 20.0 || actualHeight < 10.0)
-		{
-			return false;
-		}
-		double dpiScaleX = VisualTreeHelper.GetDpi(this).DpiScaleX;
-		double num = EyesRestingHeight(actualWidth, actualHeight, dpiScaleX, (_eyesResting != null && _eyesResting.IsBuilt) ? _eyesResting.HeightDip : 0.0);
-		if (double.IsNaN(num))
-		{
-			EyesHide(_eyesResting);
-			return false;
-		}
-		if (_eyesResting == null)
-		{
-			_eyesResting = new EyesView
-			{
-				HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-				VerticalAlignment = VerticalAlignment.Center,
-				Visibility = Visibility.Collapsed
-			};
-			_collapsedContent.Children.Add(_eyesResting);
-		}
-		_eyesResting.CardWidthDip = EyesGazeWidth();
-		_eyesResting.Configure(EyesPreferences.Instance.Skin, num, dpiScaleX);
-		EyesReveal(_eyesResting);
-		if (_eyesResting.IsAnimated)
-		{
-			_eyesResting.Start();
-		}
-		else
-		{
-			_eyesResting.Stop();
-		}
-		return true;
 	}
 
 	[DllImport("dwmapi.dll")]
@@ -13920,378 +12368,8 @@ public class CapsuleWindow : Window, INotchSurface
 		return false;
 	}
 
-	[DllImport("user32.dll")]
-	private static extern uint SendInput(uint count, PetQaInput[] inputs, int size);
 
 	[DllImport("user32.dll")]
 	private static extern int GetSystemMetrics(int index);
 
-	internal void StartPetContactSheet(string destination)
-	{
-		string output = System.IO.Path.GetFullPath(destination);
-		Directory.CreateDirectory(output);
-		DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background)
-		{
-			Interval = TimeSpan.FromSeconds(3.0)
-		};
-		timer.Tick += delegate
-		{
-			timer.Stop();
-			try
-			{
-				double num = GetDpiForWindow(_hwnd);
-				if (num <= 0.0)
-				{
-					num = 96.0;
-				}
-				string[][] array = new string[4][]
-				{
-					new string[3] { "Compact", "0.9", "contact-90.png" },
-					new string[3] { "Compact", "1.2", "contact-120.png" },
-					new string[3] { "Line", "0.9", "contact-line-90.png" },
-					new string[3] { "Island", "0.9", "contact-island-90.png" }
-				};
-				StringBuilder stringBuilder = new StringBuilder();
-				stringBuilder.AppendLine(string.Concat("{\"binary\":\"", typeof(CapsuleWindow).Assembly.Location.Replace("\\", "\\\\"), "\",\"version\":\"", typeof(CapsuleWindow).Assembly.GetName().Version, "\",\"dpi\":", num, ",\"sheets\":["));
-				for (int i = 0; i < array.Length; i++)
-				{
-					string value = GardenView.WriteContactSheet(System.IO.Path.Combine(output, array[i][2]), array[i][0], double.Parse(array[i][1], CultureInfo.InvariantCulture), num);
-					stringBuilder.Append(value).AppendLine((i < array.Length - 1) ? "," : "");
-				}
-				stringBuilder.AppendLine("]}");
-				File.WriteAllText(System.IO.Path.Combine(output, "contact.json"), stringBuilder.ToString());
-			}
-			catch (Exception ex)
-			{
-				File.WriteAllText(System.IO.Path.Combine(output, "contact-error.txt"), ex.ToString());
-			}
-			RequestQuit("Pet contact sheet completed");
-		};
-		timer.Start();
-	}
-
-	internal void StartPetAcceptanceQa(string destination, int normalSeconds)
-	{
-		string output = System.IO.Path.GetFullPath(destination);
-		Directory.CreateDirectory(output);
-		_ = PetPreferences.Instance.Enabled;
-		string wasOpen = ToolRegistry.Instance.OpenOn;
-		Dictionary<string, object> report = new Dictionary<string, object>();
-		report["binary"] = typeof(CapsuleWindow).Assembly.Location;
-		report["version"] = typeof(CapsuleWindow).Assembly.GetName().Version.ToString();
-		report["licensed"] = EntitlementGate.IsEntitled;
-		report["dpi"] = GetDpiForWindow(_hwnd);
-		DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Background)
-		{
-			Interval = TimeSpan.FromSeconds(1.0)
-		};
-		Stopwatch clock = Stopwatch.StartNew();
-		Process process = Process.GetCurrentProcess();
-		StreamWriter metrics = new StreamWriter(System.IO.Path.Combine(output, "metrics.csv"))
-		{
-			AutoFlush = true
-		};
-		metrics.WriteLine("seconds,phase,cpuPercentOneCore,privateBytes,workingSet,managedBytes,scene,frames,sceneClockMs,quiet,cachedSceneFrames,dynamicRasterFrames,lifeFrames,bodyBuilds");
-		int phase = 0;
-		int count = 0;
-		double previousTime = 0.0;
-		double previousCpu = 0.0;
-		long beforeClick = 0L;
-		long previousSceneFrames = 0L;
-		PetPreferences.Instance.SetQaEnabled(false);
-		DispatcherTimer movement = new DispatcherTimer(DispatcherPriority.Background)
-		{
-			Interval = TimeSpan.FromMilliseconds(100.0)
-		};
-		double movementStart = 0.0;
-		double movementSeconds = 0.0;
-		int movementSamples = 0;
-		movement.Tick += delegate
-		{
-			double num5 = clock.Elapsed.TotalSeconds - movementStart;
-			if (num5 >= 120.0)
-			{
-				movementSeconds = num5;
-				movement.Stop();
-			}
-			else
-			{
-				PetQaMove(new System.Windows.Point((double)GetSystemMetrics(0) * (0.5 + 0.4 * Math.Sin(num5 * 1.7)), (double)GetSystemMetrics(1) * (0.5 + 0.35 * Math.Cos(num5 * 1.1))));
-				movementSamples++;
-			}
-		};
-		PillActivityArbiter arbiter = PillActivityArbiter.Instance;
-		bool heldEvents = false;
-		bool finished = false;
-		DispatcherTimer deadline = new DispatcherTimer(DispatcherPriority.Background)
-		{
-			Interval = TimeSpan.FromSeconds(normalSeconds + 420)
-		};
-		Action finish = delegate
-		{
-			if (!finished)
-			{
-				finished = true;
-				deadline.Stop();
-				timer.Stop();
-				movement.Stop();
-				metrics.Dispose();
-				if (heldEvents)
-				{
-					arbiter.SetSuppressed(suppressed: false);
-					heldEvents = false;
-				}
-				report["ordinaryEventsHeld"] = true;
-				report["cursorMovingSeconds"] = movementSeconds;
-				report["cursorMovementSamples"] = movementSamples;
-				PetPreferences.Instance.SetQaEnabled(null);
-				report["openOnUnchanged"] = ToolRegistry.Instance.OpenOn == wasOpen;
-				File.WriteAllText(System.IO.Path.Combine(output, "installed-result.json"), new JavaScriptSerializer().Serialize(report));
-				try
-				{
-					File.WriteAllLines(System.IO.Path.Combine(output, "engine-evidence.txt"), from line in File.ReadAllLines(System.IO.Path.Combine(AppPaths.DataDir, "logs", "engine.log"))
-						where line.Contains("Pet") || line.Contains("Startup:") || line.Contains("Boot: first")
-						select line);
-				}
-				catch
-				{
-				}
-				RequestQuit("Installed pet acceptance QA completed");
-			}
-		};
-		deadline.Tick += delegate
-		{
-			if (!finished)
-			{
-				report["error"] = "deadline: the run did not finish in time";
-				finish();
-			}
-		};
-		deadline.Start();
-		timer.Tick += delegate
-		{
-			try
-			{
-				process.Refresh();
-				double totalSeconds = clock.Elapsed.TotalSeconds;
-				double totalSeconds2 = process.TotalProcessorTime.TotalSeconds;
-				if (phase == 0)
-				{
-					if (!(totalSeconds < 30.0))
-					{
-						RequestExpand("Warm ordinary panel before pet baseline");
-						phase = 8;
-						count = 0;
-					}
-				}
-				else if (phase == 1 || phase == 6)
-				{
-					string text = ((phase == 1) ? "Off" : "Normal");
-					metrics.WriteLine(string.Join(",", totalSeconds.ToString("F3", CultureInfo.InvariantCulture), text, (100.0 * (totalSeconds2 - previousCpu) / (totalSeconds - previousTime)).ToString("F4", CultureInfo.InvariantCulture), process.PrivateMemorySize64.ToString(), process.WorkingSet64.ToString(), GC.GetTotalMemory(forceFullCollection: false).ToString(), (_petOutside == null) ? "off" : ((_petOutside.SceneName == "idle" && _petOutside.SceneFrames != previousSceneFrames) ? "transition" : _petOutside.SceneName), (_petOutside == null) ? "0" : _petOutside.SceneFrames.ToString(), (_petOutside == null) ? "0" : _petOutside.SceneClockMilliseconds.ToString("F3", CultureInfo.InvariantCulture), PetEngine.Instance.Quiet.ToString(), GardenView.CachedSceneFrames.ToString(), GardenView.DynamicRasterFrames.ToString(), (_petOutside == null) ? "0" : _petOutside.LifeFrames.ToString(), (_petOutside == null) ? "0" : _petOutside.BodyBuilds.ToString()));
-					previousTime = totalSeconds;
-					previousCpu = totalSeconds2;
-					previousSceneFrames = ((_petOutside == null) ? 0 : _petOutside.SceneFrames);
-					count++;
-					if (phase == 6 && count == 1)
-					{
-						movementStart = clock.Elapsed.TotalSeconds;
-						movement.Start();
-					}
-					if (phase == 1 && count >= 60)
-					{
-						PetPreferences.Instance.SetQaEnabled(true);
-						phase = 2;
-						count = 0;
-					}
-					else if (phase == 6 && count >= normalSeconds)
-					{
-						report["completed"] = true;
-						finish();
-					}
-				}
-				else
-				{
-					count++;
-					if (phase == 8 && count >= 4)
-					{
-						PetQaMove(PointToScreen(new System.Windows.Point(20.0, 300.0)));
-						RequestCollapse("Warm ordinary panel complete");
-						phase = 9;
-						count = 0;
-					}
-					else if (phase == 9 && count >= 10)
-					{
-						if (!arbiter.IsSuppressed)
-						{
-							arbiter.SetSuppressed(suppressed: true);
-							heldEvents = true;
-						}
-						report["coldOffPrivateBytes"] = process.PrivateMemorySize64;
-						report["offBaselineBeforePet"] = true;
-						phase = 1;
-						count = 0;
-						previousTime = totalSeconds;
-						previousCpu = totalSeconds2;
-					}
-					else if (phase == 2 && count >= 10)
-					{
-						report["stageExists"] = _petOutside != null;
-						report["stageVisible"] = _petOutside != null && _petOutside.IsVisible;
-						report["presence"] = NotchVisibilityEngine.Instance.CurrentPresence.ToString();
-						report["fullscreen"] = NotchVisibilityEngine.Instance.LastInputs.FullscreenOnMonitor;
-						report["sessionLocked"] = NotchVisibilityEngine.Instance.SessionLocked;
-						report["batterySaver"] = PowerSaver.IsBatterySaverOn;
-						report["focusTimer"] = TimerService.Instance.PomoIsRunning;
-						report["quiet"] = PetEngine.Instance.Quiet;
-						if (_petOutside == null || !_petOutside.IsVisible || PetEngine.Instance.Quiet)
-						{
-							throw new Exception("Real stage unavailable or silence policy active");
-						}
-						if (_petOutside.RobotX < 25.0 || _petOutside.RobotX > 255.0 || _petOutside.SceneName != "idle")
-						{
-							if (count >= 45)
-							{
-								throw new Exception("No on-stage resting pose available for an honest screen capture");
-							}
-						}
-						else
-						{
-							report["capturedScene"] = _petOutside.SceneName;
-							report["capturedRobotX"] = _petOutside.RobotX;
-							System.Windows.Point point = _petOutside.PointToScreen(default(System.Windows.Point));
-							System.Windows.Point point2 = _petOutside.PointToScreen(new System.Windows.Point(_petOutside.ActualWidth, _petOutside.ActualHeight));
-							int num = (int)Math.Round(point2.X - point.X);
-							int num2 = (int)Math.Round(point2.Y - point.Y);
-							int num3 = 0;
-							System.Windows.Point point3 = _petOutside.PointToScreen(new System.Windows.Point(_petOutside.RobotX * _petOutside.ActualWidth / 280.0, 20.0 * _petOutside.ActualHeight / 40.0));
-							using (Bitmap bitmap = new Bitmap(num, num2))
-							{
-								using (Graphics graphics = Graphics.FromImage(bitmap))
-								{
-									graphics.CopyFromScreen((int)point.X, (int)point.Y, 0, 0, new System.Drawing.Size(num, num2));
-								}
-								int num4 = (int)(point3.X - point.X);
-								for (int i = 3; i < num2; i++)
-								{
-									for (int j = Math.Max(0, num4 - 20); j < Math.Min(num, num4 + 20); j++)
-									{
-										System.Drawing.Color pixel = bitmap.GetPixel(j, i);
-										if (pixel.R > 190 && pixel.G > 185 && pixel.B > 175 && Math.Abs(pixel.R - pixel.G) < 18)
-										{
-											num3++;
-										}
-									}
-								}
-								bitmap.Save(System.IO.Path.Combine(output, "installed-stage-150.png"), ImageFormat.Png);
-							}
-							report["robotPixels"] = num3;
-							report["stageWidthPixels"] = num;
-							report["stageHeightPixels"] = num2;
-							if (num3 < 60)
-							{
-								throw new Exception("Robot pixels absent from the physical installed-app screen capture");
-							}
-							if (wasOpen == "hover")
-							{
-								PetQaMove(_petOutside.PointToScreen(new System.Windows.Point(_petOutside.ActualWidth * 0.8, _petOutside.ActualHeight * 0.5)));
-								phase = 4;
-								count = 0;
-							}
-							else
-							{
-								PetQaMove(point3);
-								beforeClick = _petOutside.ClickCount;
-								phase = 3;
-								count = 0;
-							}
-						}
-					}
-					else if (phase == 3 && count == 1)
-					{
-						SendInput(2u, new PetQaInput[2]
-						{
-							new PetQaInput
-							{
-								Mouse = new PetQaMouse
-								{
-									Flags = 2u
-								}
-							},
-							new PetQaInput
-							{
-								Mouse = new PetQaMouse
-								{
-									Flags = 4u
-								}
-							}
-						}, Marshal.SizeOf(typeof(PetQaInput)));
-					}
-					else if (phase == 3 && count >= 2)
-					{
-						report["robotClick"] = _petOutside.ClickCount > beforeClick;
-						if (_petOutside.ClickCount <= beforeClick)
-						{
-							throw new Exception("Native robot click did not reach the notch");
-						}
-						PetQaMove(_petOutside.PointToScreen(new System.Windows.Point(_petOutside.ActualWidth * 0.8, _petOutside.ActualHeight * 0.5)));
-						phase = 4;
-						count = 0;
-					}
-					else if (phase == 4 && count >= 4)
-					{
-						report["stageHoverOpened"] = !_machine.IsResting;
-						report["noPetOverPanel"] = !_petOutside.IsVisible;
-						if (wasOpen == "hover" && (_machine.IsResting || _petOutside.IsVisible))
-						{
-							throw new Exception("Native stage hover did not hand off to the panel");
-						}
-						PetQaMove(PointToScreen(new System.Windows.Point(20.0, 300.0)));
-						RequestCollapse("Installed input QA complete");
-						phase = 5;
-						count = 0;
-					}
-					else
-					{
-						if (phase == 5 && count >= 10)
-						{
-							phase = 7;
-							count = 0;
-						}
-						if (phase == 7 && count >= 10)
-						{
-							phase = 6;
-							count = 0;
-							previousTime = totalSeconds;
-							previousCpu = totalSeconds2;
-						}
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				report["error"] = ex.ToString();
-				report["completed"] = false;
-				finish();
-			}
-		};
-		timer.Start();
-	}
-
-	private void PetQaMove(System.Windows.Point point)
-	{
-		int systemMetrics = GetSystemMetrics(0);
-		int systemMetrics2 = GetSystemMetrics(1);
-		SendInput(1u, new PetQaInput[1]
-		{
-			new PetQaInput
-			{
-				Mouse = new PetQaMouse
-				{
-					X = (int)Math.Round(point.X * 65535.0 / (double)(systemMetrics - 1)),
-					Y = (int)Math.Round(point.Y * 65535.0 / (double)(systemMetrics2 - 1)),
-					Flags = 32769u
-				}
-			}
-		}, Marshal.SizeOf(typeof(PetQaInput)));
-	}
 }

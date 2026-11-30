@@ -4,7 +4,6 @@ using WindowsBuddy.BuddyCapsule.Activity;
 using WindowsBuddy.BuddyCapsule.Behavior;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.UI;
-using WindowsBuddy.Services.Pet;
 
 namespace WindowsBuddy.Services.Messages;
 
@@ -29,7 +28,6 @@ public sealed class BuddyMessageService
 	public void TryShowStartupGreeting()
 	{
 		_startupGreetingShown = true;
-		PetEngine.Instance.TryGreeting();
 	}
 
 	public void TryShowAmbientCompanionMessage()
