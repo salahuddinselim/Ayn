@@ -11043,6 +11043,18 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			return fixedMusicColor.Value;
 		}
+		System.Windows.Media.Color adaptive = AlbumArtColor(art);
+		if (string.Equals(NotchConfig.Instance.MusicColor, "Album Monochrome", StringComparison.Ordinal))
+		{
+			// The album's main color, reduced to a neutral grey so the notch stays monochrome.
+			byte luma = (byte)Math.Round(0.299 * adaptive.R + 0.587 * adaptive.G + 0.114 * adaptive.B);
+			return System.Windows.Media.Color.FromRgb(luma, luma, luma);
+		}
+		return adaptive;
+	}
+
+	private static System.Windows.Media.Color AlbumArtColor(ImageSource art)
+	{
 		if (art == null)
 		{
 			return Colors.White;

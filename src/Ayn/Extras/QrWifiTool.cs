@@ -56,49 +56,97 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
 
     public override UIElement CreateIcon(double size, Brush stroke) => VectorIcons.CreateGridMenuIcon(size, stroke);
 
+
     protected override FrameworkElement BuildView()
     {
         // The capsule header already shows the tool title; no second heading here.
-        var root = new StackPanel { Margin = new Thickness(18, 12, 18, 12) };
+        // Two columns, top-aligned: controls on the left, the QR preview card on the right.
+        var root = new Grid { Margin = new Thickness(18, 14, 18, 12), VerticalAlignment = VerticalAlignment.Top };
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16.0) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        left.Children.Add(FieldLabel("Custom QR text"));
         _input = new System.Windows.Controls.TextBox
         {
-            Height = 30,
-            Margin = new Thickness(0, 12, 0, 0),
+            Height = 32,
+            Padding = new Thickness(10, 6, 10, 6),
             Background = ThemeTokens.Surface2,
             Foreground = ThemeTokens.Text,
-            BorderBrush = ThemeTokens.Border
+            CaretBrush = ThemeTokens.Text,
+            BorderBrush = ThemeTokens.Border,
+            BorderThickness = new Thickness(1),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            ToolTip = "A link, a code or any text"
         };
-        root.Children.Add(_input);
+        left.Children.Add(_input);
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        row.Children.Add(BreaksTool.ActionButton("Generate QR", Generate));
-        row.Children.Add(BreaksTool.ActionButton("Save PNG", SavePng));
-        root.Children.Add(row);
+        var customRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        customRow.Children.Add(BreaksTool.ActionButton("Generate QR", Generate));
+        customRow.Children.Add(BreaksTool.ActionButton("Save PNG", SavePng));
+        left.Children.Add(customRow);
 
-        _image = new Image { Width = 180, Height = 180, Margin = new Thickness(0, 10, 0, 0), Stretch = Stretch.Uniform };
-        root.Children.Add(_image);
-
-        _status = new TextBlock { Foreground = ThemeTokens.Text2, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
-        root.Children.Add(_status);
-
-        root.Children.Add(new TextBlock
-        {
-            Text = "Wi-Fi passwords on this PC",
-            Foreground = ThemeTokens.Text,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 14, 0, 6)
-        });
+        left.Children.Add(new Border { Height = 1, Background = ThemeTokens.Border, Margin = new Thickness(0, 14, 0, 14) });
+        left.Children.Add(FieldLabel("Wi-Fi password saved on this PC"));
         // BuddyComboBox carries the themed item template (no Aero light-grey popup with white text).
         _profiles = WindowsBuddy.BuddyCapsule.UI.BuddyComboBox.Create(13.0, 260);
-        _profiles.Height = 28;
-        root.Children.Add(_profiles);
+        _profiles.Height = 32;
+        _profiles.HorizontalAlignment = HorizontalAlignment.Left;
+        left.Children.Add(_profiles);
         var wifiRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         wifiRow.Children.Add(BreaksTool.ActionButton("Make Wi-Fi QR", UseProfile));
         wifiRow.Children.Add(BreaksTool.ActionButton("Share on LAN", ToggleShare));
-        root.Children.Add(wifiRow);
+        left.Children.Add(wifiRow);
+
+        _status = new TextBlock { Foreground = ThemeTokens.Text2, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+        left.Children.Add(_status);
+        Grid.SetColumn(left, 0);
+        root.Children.Add(left);
+
+        var preview = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        preview.Children.Add(FieldLabel("Preview"));
+        _image = new Image { Width = 150, Height = 150, Stretch = Stretch.Uniform };
+        preview.Children.Add(new Border
+        {
+            Background = System.Windows.Media.Brushes.White,
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8),
+            Child = _image
+        });
+        var card = new Border
+        {
+            Background = ThemeTokens.Surface2,
+            BorderBrush = ThemeTokens.Border,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(20, 16, 20, 16),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = preview
+        };
+        Grid.SetColumn(card, 2);
+        root.Children.Add(card);
+
         LoadProfiles();
+        // Show a real QR code straight away, so the preview box is never empty.
+        if (string.IsNullOrWhiteSpace(_input.Text))
+        {
+            _input.Text = "https://sabrware.dev";
+        }
+        Generate();
         return root;
+    }
+
+    private static TextBlock FieldLabel(string text)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            Foreground = ThemeTokens.Text2,
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
     }
 
     private void Generate()

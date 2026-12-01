@@ -18,7 +18,8 @@ public static class ClaudeHookConfig
     private const string PermissionEvent = "PermissionRequest";
     private const string NotifyEvent = "Notification";
 
-    public static string SettingsPath =>
+    /// <summary>Settings file to edit. Defaults to the user profile; tests point it at a temp file.</summary>
+    public static string SettingsPath { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude", "settings.json");
 
     /// <summary>Adds Ayn's hooks, keeping everything else. Returns the backup path, or null if there was no file yet.</summary>
@@ -144,7 +145,13 @@ public static class ClaudeHookConfig
 
     private static string Backup()
     {
-        var path = SettingsPath + ".ayn-backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        // Millisecond stamp plus a counter so two toggles in the same second never collide.
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmssfff");
+        string path = SettingsPath + ".ayn-backup-" + stamp;
+        for (int n = 1; File.Exists(path); n++)
+        {
+            path = SettingsPath + ".ayn-backup-" + stamp + "-" + n;
+        }
         File.Copy(SettingsPath, path, overwrite: false);
         return path;
     }

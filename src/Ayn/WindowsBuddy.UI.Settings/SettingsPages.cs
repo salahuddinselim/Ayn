@@ -1037,14 +1037,12 @@ internal static class SettingsPages
 		StackPanel stackPanel = Page("appearance");
 		NotchConfig cfg = NotchConfig.Instance;
 		stackPanel.Children.Add(SUI.SectionLabel("Theme"));
-		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[5]
+		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[3]
 		{
 			new ChoiceCards.Option("PureBlack", "Pure Black", "Monochrome on true black", ThemePreview("PureBlack")),
-			new ChoiceCards.Option("EmberDark", "Ember Dark", "Black with an orange accent", ThemePreview("EmberDark")),
-			new ChoiceCards.Option("Vivid", "Vivid", "Black with a blue accent", ThemePreview("Vivid")),
 			new ChoiceCards.Option("Silver", "Silver", "Light panel; the notch stays black", ThemePreview("Silver")),
 			new ChoiceCards.Option("Glass", "Glass", "Warm frosted glass with soft depth", ThemePreview("Glass"))
-		}, cfg.AppTheme, "Theme", 5);
+		}, cfg.AppTheme, "Theme", 3);
 		themeCards.Tag = "setting-card-theme";
 		AutomationProperties.SetName(themeCards, "Theme");
 		SSettingBinding.Attach(themeCards, delegate
@@ -2902,7 +2900,8 @@ internal static class SettingsPages
 
 	private static StackPanel ExtrasPage(PageContext ctx, string section = "all")
 	{
-		StackPanel page = Page("extras");
+		// Each section gets its own header: the Salat page must not show the Breaks & Meals title.
+		StackPanel page = Page(section == "salat" ? "salat" : section == "breaks" ? "breaks" : "extras");
 		AynExtrasService extras = AynExtrasService.Instance;
 		AynExtrasConfig cfg = extras.Config;
 
@@ -3366,7 +3365,7 @@ internal static class SettingsPages
 		page.Children.Add(HelpLink("Open Google App passwords →", AppPasswordHelpUrl));
 		page.Children.Add(SUI.Group(
 			SUI.Row("Gmail address", "The address you sign in with", address),
-			SUI.Row("App Password", "16 characters, spaces are ignored", password),
+			SUI.Row("App Password", "16 characters, spaces are ignored", ConnectorKit.FramedPassword(password, "16-character App Password", 280)),
 			SUI.Row("Test & Connect", "Reads the latest 25 INBOX headers", connect),
 			SUI.Row("Sync Now", "Instant refresh, no need to wait 5 minutes", sync),
 			SUI.Row("Disconnect", "Deletes the stored password", disconnect),

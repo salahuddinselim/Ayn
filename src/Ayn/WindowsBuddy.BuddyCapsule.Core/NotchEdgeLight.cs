@@ -413,6 +413,13 @@ public sealed class NotchEdgeLight : IDisposable
 		}
 		catch (Exception ex)
 		{
+			if (_surface is EdgeLightComposition && !_wpfSwapped && SwapToWpfSurface(ex))
+			{
+				// The compositor path failed after creation (e.g. CompositionPath marshalling).
+				// Retry once on the WPF surface instead of disabling the edge light for the session.
+				ScheduleNext(DateTime.UtcNow);
+				return;
+			}
 			_disabledByError = true;
 			TransactionLogger.Warn("[EdgeLight] disabled after error: " + ex.GetType().Name + ": " + ex.Message + " @ " + StackSummary(ex));
 			try
@@ -428,6 +435,48 @@ public sealed class NotchEdgeLight : IDisposable
 			_mode = EdgeLightMode.Off;
 			_shown = false;
 			_running = false;
+		}
+	}
+
+	private bool _wpfSwapped;
+
+	private bool SwapToWpfSurface(Exception cause)
+	{
+		try
+		{
+			_wpfSwapped = true;
+			TransactionLogger.Warn("[EdgeLight] compositor path failed (" + cause.GetType().Name + "); switching to WPF edge light");
+			try
+			{
+				_surface?.SetMode(EdgeLightMode.Off);
+			}
+			catch
+			{
+			}
+			try
+			{
+				_surface?.Dispose();
+			}
+			catch
+			{
+			}
+			if (_surface is EdgeLightComposition)
+			{
+				_surface = null;
+			}
+			EdgeLightWpf edgeLightWpf = new EdgeLightWpf();
+			_card.Children.Insert(Math.Max(0, _card.Children.IndexOf(_content)), edgeLightWpf);
+			_surface = edgeLightWpf;
+			_surface.SetLook(_look);
+			_mode = EdgeLightMode.Off;
+			_shown = false;
+			_running = false;
+			return true;
+		}
+		catch (Exception ex)
+		{
+			TransactionLogger.Warn("[EdgeLight] WPF fallback could not be created: " + ex.GetType().Name + ": " + ex.Message);
+			return false;
 		}
 	}
 

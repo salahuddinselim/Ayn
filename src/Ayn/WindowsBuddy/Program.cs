@@ -480,7 +480,7 @@ public class Program
 					QuitWatchdog.ExitNow(0, declined ? "agreement declined (tour)" : "Application.Run returned (tour)");
 					return 0;
 				}
-				if (args.Length == 0 || command == "capsule" || command == "buddy" || command == "settings" || command == "reset-notch" || command == "relaunch" || command == "pet-acceptance-qa" || command == "pet-contact-sheet")
+				if (args.Length == 0 || command == "capsule" || command == "buddy" || command == "settings" || command == "reset-notch" || command == "relaunch")
 				{
 					IsDesktopApplication = true;
 					if (command == "relaunch")
@@ -690,8 +690,6 @@ public class Program
 		case "install":
 		case "uninstall-autostart":
 			return !packaged;
-		case "pet-acceptance-qa":
-		case "pet-contact-sheet":
 		case "settings-qa":
 		case "onboarding-qa":
 		case "defaults-qa":

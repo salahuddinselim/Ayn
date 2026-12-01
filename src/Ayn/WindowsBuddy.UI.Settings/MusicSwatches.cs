@@ -19,11 +19,8 @@ internal sealed class MusicSwatches : SSwatchPalette
 			StartPoint = new Point(0.0, 0.0),
 			EndPoint = new Point(1.0, 1.0)
 		};
-		linearGradientBrush.GradientStops.Add(new GradientStop(SettingsTheme.Hex("#FF453A"), 0.0));
-		linearGradientBrush.GradientStops.Add(new GradientStop(SettingsTheme.Hex("#BF5AF2"), 0.5));
-		linearGradientBrush.GradientStops.Add(new GradientStop(SettingsTheme.Hex("#64D2FF"), 1.0));
-		Add("Adaptive", linearGradientBrush, "Adaptive: the album art's main color");
 		Add("White", Brushes.White, "White");
+		Add("Album Monochrome", new SolidColorBrush(SettingsTheme.Hex("#8A8A8A")), "Album Monochrome: the album's main color in grey");
 		KeyValuePair<string, Color>[] musicPresets = NotchConfig.MusicPresets;
 		for (int i = 0; i < musicPresets.Length; i++)
 		{

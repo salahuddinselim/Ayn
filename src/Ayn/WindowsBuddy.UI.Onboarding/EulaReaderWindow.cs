@@ -24,6 +24,29 @@ internal sealed class EulaReaderWindow : Window
 
 	internal ScrollViewer Scroll => _scroll;
 
+	/// <summary>Set when the reader is hosted inside another window. Replaces closing the reader's own window.</summary>
+	internal Action Dismissed;
+
+	private void Dismiss()
+	{
+		if (Dismissed != null)
+		{
+			Dismissed();
+		}
+		else
+		{
+			Close();
+		}
+	}
+
+	/// <summary>Takes the reader's visual tree out of its (never shown) window so it can live inside another window.</summary>
+	internal UIElement DetachBody()
+	{
+		UIElement body = (UIElement)base.Content;
+		base.Content = null;
+		return body;
+	}
+
 	public EulaReaderWindow()
 	{
 		base.Title = "Ayn End User License Agreement";
@@ -160,7 +183,7 @@ internal sealed class EulaReaderWindow : Window
 		};
 		close.Click += delegate
 		{
-			Close();
+			Dismiss();
 		};
 		Grid.SetRowSpan(close, 3);
 		grid.Children.Add(close);
@@ -184,7 +207,7 @@ internal sealed class EulaReaderWindow : Window
 		{
 			if (e.Key == Key.Escape)
 			{
-				Close();
+				Dismiss();
 				e.Handled = true;
 			}
 		};
@@ -271,6 +294,58 @@ internal sealed class EulaReaderWindow : Window
 		double top = owner.Top + (owner.ActualHeight - h) / 2.0;
 		window.Left = Math.Max(area.Left, Math.Min(left, area.Right - w));
 		window.Top = Math.Max(area.Top, Math.Min(top, area.Bottom - h));
+	}
+
+	/// <summary>
+	/// Shows the agreement inside <paramref name="owner"/>'s own window: the owner's content is covered by a
+	/// dimmed layer with the reader on top, so no second window appears. Close (or Escape) restores the owner.
+	/// </summary>
+	public static EulaReaderWindow ShowInline(Window owner)
+	{
+		if (owner == null || !(owner.Content is UIElement original))
+		{
+			ShowFor(owner);
+			return null;
+		}
+		try
+		{
+			var reader = new EulaReaderWindow();
+			UIElement body = reader.DetachBody();
+			if (body is FrameworkElement shell)
+			{
+				// Fit the reader inside the owner window instead of its fixed 680 x 640 size.
+				shell.LayoutTransform = null;
+				shell.Width = Math.Max(320.0, Math.Min(W, owner.ActualWidth - 24.0));
+				shell.Height = Math.Max(300.0, Math.Min(H, owner.ActualHeight - 24.0));
+				shell.HorizontalAlignment = HorizontalAlignment.Center;
+				shell.VerticalAlignment = VerticalAlignment.Center;
+			}
+			var host = new Grid();
+			var scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)) };
+			var layer = new Grid { Margin = new Thickness(12.0) };
+			layer.Children.Add(body);
+			owner.Content = null;
+			host.Children.Add(original);
+			host.Children.Add(scrim);
+			host.Children.Add(layer);
+			owner.Content = host;
+
+			reader.Dismissed = delegate
+			{
+				host.Children.Clear();
+				owner.Content = original;
+			};
+			reader.Scroll.Dispatcher.BeginInvoke(DispatcherPriority.Input, (Action)delegate
+			{
+				reader.Scroll.Focus();
+			});
+			return reader;
+		}
+		catch (Exception ex)
+		{
+			TransactionLogger.Warn("Agreement reader could not open inline: " + ex.Message);
+		}
+		return null;
 	}
 
 	public static void ShowFor(Window owner)

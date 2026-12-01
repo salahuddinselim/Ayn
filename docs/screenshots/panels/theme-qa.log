@@ -1,0 +1,13 @@
+THEME-QA: 2 tab(s) x 5 themes -> C:\Users\User\Desktop\Ayn\Ayn\docs\screenshots\panels
+  saved qr_PureBlack.png
+  saved qr_EmberDark.png
+  saved qr_Vivid.png
+  saved qr_Silver.png
+  saved qr_Glass.png
+  saved salat_PureBlack.png
+  saved salat_EmberDark.png
+  saved salat_Vivid.png
+  saved salat_Silver.png
+  saved salat_Glass.png
+  20 switches in 4415 ms, worst apply 32.0 ms, managed heap +118 KB, listeners 43 -> 43, hangs 0, frozen tokens 0
+THEME-QA PASSED

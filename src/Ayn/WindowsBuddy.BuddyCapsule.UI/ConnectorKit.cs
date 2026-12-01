@@ -1087,6 +1087,41 @@ public static class ConnectorKit
 		return textBox2;
 	}
 
+	/// <summary>
+	/// A masked password input that is visible on every theme: it has a filled rounded frame, a hairline
+	/// border, and a placeholder that shows while the box is empty.
+	/// </summary>
+	public static Border FramedPassword(PasswordBox box, string hint, double width)
+	{
+		box.ClearValue(FrameworkElement.WidthProperty);
+		box.Padding = new Thickness(10.0, 0.0, 8.0, 0.0);
+		TextBlock label = Text(hint, 12.0, ThemeTokens.Text3, AynType.Regular);
+		label.IsHitTestVisible = false;
+		label.TextWrapping = TextWrapping.NoWrap;
+		label.TextTrimming = TextTrimming.CharacterEllipsis;
+		label.VerticalAlignment = VerticalAlignment.Center;
+		label.Margin = new Thickness(10.0, 0.0, 8.0, 0.0);
+		Action sync = delegate
+		{
+			label.Visibility = string.IsNullOrEmpty(box.Password) ? Visibility.Visible : Visibility.Collapsed;
+		};
+		box.PasswordChanged += delegate { sync(); };
+		sync();
+		var inner = new Grid();
+		inner.Children.Add(box);
+		inner.Children.Add(label);
+		return new Border
+		{
+			Width = width,
+			Height = 34.0,
+			CornerRadius = new CornerRadius(8.0),
+			Background = FieldFill,
+			BorderBrush = ThemeTokens.Border,
+			BorderThickness = new Thickness(1.0),
+			Child = inner
+		};
+	}
+
 	public static PasswordBox CleanPasswordBox()
 	{
 		PasswordBox passwordBox = new PasswordBox();

@@ -215,6 +215,9 @@ public sealed class AynExtrasService : IDisposable
 
     public IReadOnlyList<AynPrayerTime> TodayPrayers() => GetPrayers(DateOnly.FromDateTime(DateTime.Today));
 
+    /// <summary>Tomorrow's prayer times, for the countdown after today's last prayer has passed.</summary>
+    public IReadOnlyList<AynPrayerTime> TomorrowPrayers() => GetPrayers(DateOnly.FromDateTime(DateTime.Today).AddDays(1));
+
     private IReadOnlyList<AynPrayerTime> GetPrayers(DateOnly date)
     {
         var key = SharedLocation.Latitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +

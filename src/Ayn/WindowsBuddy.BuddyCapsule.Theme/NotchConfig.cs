@@ -21,15 +21,11 @@ public class NotchConfig
 
 	private readonly string _filePath;
 
-	public static readonly KeyValuePair<string, Color>[] MusicPresets = new KeyValuePair<string, Color>[7]
+	public static readonly KeyValuePair<string, Color>[] MusicPresets = new KeyValuePair<string, Color>[3]
 	{
-		new KeyValuePair<string, Color>("Red", Color.FromRgb(byte.MaxValue, 69, 58)),
-		new KeyValuePair<string, Color>("Pink", Color.FromRgb(byte.MaxValue, 55, 95)),
-		new KeyValuePair<string, Color>("Purple", Color.FromRgb(191, 90, 242)),
-		new KeyValuePair<string, Color>("Blue", Color.FromRgb(10, 132, byte.MaxValue)),
-		new KeyValuePair<string, Color>("Teal", Color.FromRgb(100, 210, byte.MaxValue)),
-		new KeyValuePair<string, Color>("Green", Color.FromRgb(48, 209, 88)),
-		new KeyValuePair<string, Color>("Yellow", Color.FromRgb(byte.MaxValue, 214, 10))
+		new KeyValuePair<string, Color>("Silver", Color.FromRgb(192, 192, 192)),
+		new KeyValuePair<string, Color>("Graphite", Color.FromRgb(90, 90, 90)),
+		new KeyValuePair<string, Color>("Pure Black", Color.FromRgb(0, 0, 0))
 	};
 
 	private readonly object _saveLock = new object();

@@ -117,6 +117,30 @@ public sealed class BreaksTool : AynPersonalToolBase
         FontWeight = FontWeights.SemiBold
     };
 
+    /// <summary>A button template with 8 px rounded corners that follows the button's own colors.</summary>
+    private static System.Windows.Controls.ControlTemplate RoundedButtonTemplate()
+    {
+        var border = new System.Windows.FrameworkElementFactory(typeof(System.Windows.Controls.Border));
+        border.SetValue(System.Windows.Controls.Border.CornerRadiusProperty, new System.Windows.CornerRadius(8));
+        foreach (var property in new[] { System.Windows.Controls.Border.BackgroundProperty, System.Windows.Controls.Border.BorderBrushProperty, System.Windows.Controls.Border.BorderThicknessProperty })
+        {
+            var binding = new System.Windows.Data.Binding(property.Name)
+            {
+                RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent
+            };
+            border.SetBinding(property, binding);
+        }
+        var content = new System.Windows.FrameworkElementFactory(typeof(System.Windows.Controls.ContentPresenter));
+        content.SetValue(System.Windows.FrameworkElement.HorizontalAlignmentProperty, System.Windows.HorizontalAlignment.Center);
+        content.SetValue(System.Windows.FrameworkElement.VerticalAlignmentProperty, System.Windows.VerticalAlignment.Center);
+        content.SetBinding(System.Windows.Controls.ContentPresenter.ContentProperty, new System.Windows.Data.Binding("Content")
+        {
+            RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent
+        });
+        border.AppendChild(content);
+        return new System.Windows.Controls.ControlTemplate(typeof(Button)) { VisualTree = border };
+    }
+
     internal static Button ActionButton(string label, Action action)
     {
         var button = new Button
@@ -131,6 +155,7 @@ public sealed class BreaksTool : AynPersonalToolBase
             BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.Hand
         };
+        button.Template = RoundedButtonTemplate();
         button.Click += (_, _) => action();
         return button;
     }

@@ -361,7 +361,8 @@ internal static class SUI
 	public static TextBlock Note(string text)
 	{
 		TextBlock textBlock = SettingsTheme.Text(text, 13.5, SettingsTheme.TextSecondary, FontWeights.Normal);
-		textBlock.Margin = new Thickness(0.0, 8.0, 0.0, 0.0);
+		textBlock.TextWrapping = TextWrapping.Wrap;
+		textBlock.Margin = new Thickness(0.0, 8.0, 0.0, 6.0);
 		return textBlock;
 	}
 

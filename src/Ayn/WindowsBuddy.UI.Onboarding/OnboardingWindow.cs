@@ -38,7 +38,7 @@ internal sealed class OnboardingWindow : Window
 		public Action Hide;
 	}
 
-	private const int StepCount = 7;
+	private const int StepCount = 8;
 
 	private const double HeaderTop = 40.0;
 
@@ -264,6 +264,8 @@ internal sealed class OnboardingWindow : Window
 			CornerRadius = new CornerRadius(10.0)
 		};
 		((FrameworkElement)_primary.Child).HorizontalAlignment = HorizontalAlignment.Center;
+		// One focus ring in the app's own style, instead of the system rectangle drawn on top of the button.
+		_primary.FocusVisualStyle = SettingsTheme.FocusStyle(10.0);
 		_primary.Click += delegate
 		{
 			OnPrimary();
@@ -403,8 +405,9 @@ internal sealed class OnboardingWindow : Window
 		{
 			2 => LookPage(), 
 			3 => SetupPage(), 
-			4 => GmailConnectPage(), 
-			5 => CalendarConnectPage(), 
+			4 => AiModelPage(),
+			5 => GmailConnectPage(),
+			6 => CalendarConnectPage(),
 			1 => TryPage(), 
 			0 => WelcomePage(), 
 			_ => ReadyPage(), 
@@ -443,10 +446,10 @@ internal sealed class OnboardingWindow : Window
 			_stepHost.Children.Remove(uIElement);
 		}
 		_back.Visibility = ((step <= 0) ? Visibility.Collapsed : Visibility.Visible);
-		_skip.Visibility = (step == 0 || step == 4 || step == 5) ? Visibility.Visible : Visibility.Collapsed;
+		_skip.Visibility = (step == 0 || step == 4 || step == 5 || step == 6) ? Visibility.Visible : Visibility.Collapsed;
 		_primary.Text = step switch
 		{
-			6 => "Start using Ayn", 
+			7 => "Start using Ayn", 
 			0 => "Get started", 
 			_ => "Continue", 
 		};
@@ -1248,13 +1251,12 @@ internal sealed class OnboardingWindow : Window
 		StackPanel stackPanel = new StackPanel();
 		stackPanel.Width = 680.0;
 		StackPanel stackPanel2 = stackPanel;
-		ChoiceCards choiceCards = new ChoiceCards(new ChoiceCards.Option[4]
+		ChoiceCards choiceCards = new ChoiceCards(new ChoiceCards.Option[3]
 		{
 			new ChoiceCards.Option("PureBlack", "Pure Black", "", SettingsPages.ThemePreview("PureBlack")),
-			new ChoiceCards.Option("Vivid", "Vivid", "", SettingsPages.ThemePreview("Vivid")),
-			new ChoiceCards.Option("EmberDark", "Ember Dark", "", SettingsPages.ThemePreview("EmberDark")),
-			new ChoiceCards.Option("Silver", "Silver", "", SettingsPages.ThemePreview("Silver"))
-		}, cfg.AppTheme, "Theme", 4);
+			new ChoiceCards.Option("Silver", "Silver", "", SettingsPages.ThemePreview("Silver")),
+			new ChoiceCards.Option("Glass", "Glass", "", SettingsPages.ThemePreview("Glass"))
+		}, cfg.AppTheme, "Theme", 3);
 		choiceCards.Changed += delegate(string k)
 		{
 			cfg.AppTheme = k;
@@ -1306,9 +1308,11 @@ internal sealed class OnboardingWindow : Window
 			cfg.EdgeLightStyle = k;
 		};
 		styleRow = SUI.Row("Style", null, sSegmented);
+		// Tighter padding keeps the page inside the window with the 16 px gap above the group.
+		styleRow.Margin = new Thickness(0.0, 10.0, 0.0, 10.0);
 		SUI.SetRowEnabled(styleRow, cfg.EdgeLightEnabled);
 		Border border = SUI.Group(grid, styleRow);
-		border.Margin = new Thickness(0.0, -4.0, 0.0, 0.0);
+		border.Margin = new Thickness(0.0, 18.0, 0.0, 0.0);
 		stackPanel2.Children.Add(border);
 		Page page = new Page();
 		page.View = Frame("Pick a look", "It applies everywhere, right away", stackPanel2, sButton2);
@@ -1358,6 +1362,102 @@ internal sealed class OnboardingWindow : Window
 		};
 	}
 
+	/// <summary>Wraps a text box so an empty field shows what to type, and keeps the 1px hairline frame.</summary>
+	private static Grid WithHint(TextBox box, string hint, double width)
+	{
+		box.Width = double.NaN;
+		box.BorderBrush = SettingsTheme.Hairline;
+		TextBlock label = SettingsTheme.Text(hint, 13.0, SettingsTheme.TextLabel, FontWeights.Normal);
+		label.IsHitTestVisible = false;
+		label.VerticalAlignment = VerticalAlignment.Center;
+		label.Margin = new Thickness(12.0, 0.0, 12.0, 0.0);
+		Action sync = delegate
+		{
+			label.Visibility = string.IsNullOrEmpty(box.Text) ? Visibility.Visible : Visibility.Collapsed;
+		};
+		box.TextChanged += delegate { sync(); };
+		sync();
+		Grid host = new Grid { Width = width, Height = 34.0 };
+		host.Children.Add(box);
+		host.Children.Add(label);
+		return host;
+	}
+
+	/// <summary>Masked password field with a visible placeholder and a 1px hairline frame.</summary>
+	private static Border PasswordFrame(PasswordBox box, string hint, double width)
+	{
+		box.ClearValue(FrameworkElement.WidthProperty);
+		box.Padding = new Thickness(10.0, 0.0, 8.0, 0.0);
+		TextBlock label = SettingsTheme.Text(hint, 12.0, SettingsTheme.TextLabel, FontWeights.Normal);
+		label.IsHitTestVisible = false;
+		label.TextWrapping = TextWrapping.NoWrap;
+		label.TextTrimming = TextTrimming.CharacterEllipsis;
+		label.VerticalAlignment = VerticalAlignment.Center;
+		label.Margin = new Thickness(10.0, 0.0, 8.0, 0.0);
+		Action sync = delegate
+		{
+			label.Visibility = string.IsNullOrEmpty(box.Password) ? Visibility.Visible : Visibility.Collapsed;
+		};
+		box.PasswordChanged += delegate { sync(); };
+		sync();
+		Grid inner = new Grid();
+		inner.Children.Add(box);
+		inner.Children.Add(label);
+		return new Border
+		{
+			Width = width,
+			Height = 34.0,
+			CornerRadius = new CornerRadius(8.0),
+			Background = ThemeTokens.ControlFill,
+			BorderBrush = SettingsTheme.Hairline,
+			BorderThickness = new Thickness(1.0),
+			Child = inner
+		};
+	}
+
+	/// <summary>Optional, skippable: detect this PC's hardware and offer the local AI model that fits it.</summary>
+	private Page AiModelPage()
+	{
+		var hw = WindowsBuddy.Extras.AiModels.HardwareDetector.Detect();
+		var recommended = WindowsBuddy.Extras.AiModels.AiModelCatalog.Recommend(hw);
+		var stack = new StackPanel { Width = 680.0 };
+		string ram = (hw.TotalRamBytes / (1024.0 * 1024.0 * 1024.0)).ToString("0.#") + " GB";
+		stack.Children.Add(SUI.Group(
+			SUI.Row("This PC", "Graphics card and memory", SettingsTheme.Text((hw.GpuName ?? "No GPU detected") + " · " + ram + " RAM", 13.0, SettingsTheme.TextPrimary, FontWeights.Normal)),
+			SUI.Row("Recommended", "Sized to this PC, runs without Ollama", SettingsTheme.Text(recommended.Name, 13.0, SettingsTheme.TextPrimary, FontWeights.Normal))));
+		var status = SettingsTheme.Text("You can download it now or later in Settings > AI Models.", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		status.TextWrapping = TextWrapping.Wrap;
+		var download = new SButton("Download Now", SButtonKind.Primary);
+		var later = new SButton("Skip for Later");
+		download.Click += async delegate
+		{
+			download.IsEnabled = false;
+			later.IsEnabled = false;
+			status.Text = "Downloading…";
+			try
+			{
+				await WindowsBuddy.Extras.AiModels.ModelDownloader.DownloadAsync(recommended,
+					new Progress<double>(p => status.Text = "Downloading " + (int)(p * 100) + "%"), System.Threading.CancellationToken.None);
+				AynExtrasService.Instance.Config.AiModelId = recommended.Id;
+				AynExtrasService.Instance.Config.Save();
+				status.Text = "Downloaded. Ready to use.";
+			}
+			catch (Exception ex)
+			{
+				status.Text = "Download failed: " + ex.Message;
+				download.IsEnabled = true;
+				later.IsEnabled = true;
+			}
+		};
+		later.Click += delegate { Go(_step + 1); };
+		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0.0, 16.0, 0.0, 0.0) };
+		buttons.Children.Add(download);
+		buttons.Children.Add(later);
+		stack.Children.Add(buttons);
+		stack.Children.Add(status);
+		return new Page { View = Frame("Local AI model", "Optional — sized to this PC", stack) };
+	}
+
 	/// <summary>Optional, skippable: connect Gmail with an App Password (no OAuth).</summary>
 	private Page GmailConnectPage()
 	{
@@ -1365,7 +1465,7 @@ internal sealed class OnboardingWindow : Window
 		var stack = new StackPanel { Width = 680.0 };
 		var address = OnboardingField(vault.Data.GmailAddress, "you@gmail.com", 420.0);
 		var password = ConnectorKit.CleanPasswordBox();
-		password.Width = 420.0;
+		password.Width = 170.0;
 		password.Height = 34.0;
 		var status = SettingsTheme.Text(vault.Data.HasGmail ? "Connected on this PC." : "Optional — you can do this later in Settings.",
 			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
@@ -1393,12 +1493,22 @@ internal sealed class OnboardingWindow : Window
 				status.Foreground = SettingsTheme.Danger;
 			}
 		};
+		status.TextWrapping = TextWrapping.Wrap;
+		status.MaxWidth = 316.0;
+		status.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
+		var passwordLine = new StackPanel { Orientation = Orientation.Horizontal };
+		// The label must fit whole: no fixed width, and at least 130 px so "Test & Connect" is never cut.
+		connect.Width = double.NaN;
+		connect.MinWidth = 130.0;
+		connect.Margin = new Thickness(12.0, 0.0, 0.0, 0.0);
+		passwordLine.Children.Add(PasswordFrame(password, "16-character App Password", 170.0));
+		passwordLine.Children.Add(connect);
+		var passwordControls = new StackPanel();
+		passwordControls.Children.Add(passwordLine);
+		passwordControls.Children.Add(status);
 		stack.Children.Add(SUI.Group(
 			SUI.Row("Gmail address", "Your Google sign-in address", address),
-			SUI.Row("App Password", "16 characters, from myaccount.google.com/apppasswords", password),
-			SUI.Row("Connect", "Stored encrypted on this PC only", connect),
-			SUI.Row("Status", "", status)));
-		stack.Children.Add(SUI.Note("1. Turn on 2-Step Verification. 2. Create an App Password for Mail on Windows Computer. 3. Paste it above. Skip this step if you prefer to set it up later."));
+			SUI.Row("App Password", "2-Step Verification first, then create one for Mail. Stored encrypted on this PC only.", passwordControls)));
 		return new Page { View = Frame("Connect Gmail", "Optional — no Google sign-in or client ID needed", stack) };
 	}
 
@@ -1436,10 +1546,14 @@ internal sealed class OnboardingWindow : Window
 			}
 		};
 		stack.Children.Add(SUI.Group(
-			SUI.Row("Secret iCal address", "Google Calendar → Settings → Integrate calendar", ics),
+			SUI.Row("Secret iCal address", "Google Calendar → Settings → Integrate calendar", WithHint(ics, "https://calendar.google.com/…/basic.ics", 480.0)),
 			SUI.Row("Sync", "Encrypted with DPAPI on this PC", sync),
 			SUI.Row("Status", "", status)));
-		stack.Children.Add(SUI.Note("Open Google Calendar → Settings → your calendar → Integrate calendar → copy \"Secret address in iCal format\". No OAuth or client ID is needed. Skip if you want to do this later."));
+		var icsNote = SUI.Note("Open Google Calendar → Settings → your calendar → Integrate calendar → copy \"Secret address in iCal format\". No OAuth or client ID is needed. Skip if you want to do this later.");
+		icsNote.LineHeight = 18.0;
+		icsNote.TextWrapping = TextWrapping.Wrap;
+		icsNote.Margin = new Thickness(24.0, 12.0, 24.0, 16.0);
+		stack.Children.Add(icsNote);
 		return new Page { View = Frame("Connect Google Calendar", "Optional — a private iCal link is enough", stack) };
 	}
 

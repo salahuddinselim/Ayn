@@ -5,6 +5,12 @@ obj/
 publish/
 AynSetup/app/
 AynSetup/*.zip
+AynSetup/*.msi
+# Release binaries are distributed via GitHub Releases, not stored in git
+releases/
+# Raw QA evidence is not part of the source tree
+docs/qa-evidence/
+docs/ui-audit/
 reference/
 Ayn-Setup.zip
 *.tmp

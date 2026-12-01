@@ -569,6 +569,8 @@ public sealed class PillActivityArbiter
 		return Regex.Replace(s ?? "", "\\s+", " ").Trim();
 	}
 
+	private static DateTime _lastClipboardPublishUtc = DateTime.MinValue;
+
 	public void PublishClipboardCopied(string label = null)
 	{
 		NotchConfig instance = NotchConfig.Instance;
@@ -576,6 +578,13 @@ public sealed class PillActivityArbiter
 		{
 			return;
 		}
+		// Something may rewrite the clipboard again and again; show at most one "Copied" every 4 seconds
+		// so the notch does not keep opening by itself.
+		if (DateTime.UtcNow - _lastClipboardPublishUtc < TimeSpan.FromSeconds(4))
+		{
+			return;
+		}
+		_lastClipboardPublishUtc = DateTime.UtcNow;
 		string text;
 		if (instance != null && instance.MaskClipboardToast)
 		{

@@ -167,15 +167,16 @@ public static class OnboardingQa
 				onboardingWindow.Go(2);
 				Pump(500);
 				string text4 = PageText(onboardingWindow);
-				check(text4.Contains("Pick a look") && text4.Contains("Pure Black") && text4.Contains("Vivid") && text4.Contains("Ember Dark") && text4.Contains("Silver"), "Look: four theme cards");
+				check(text4.Contains("Pick a look") && text4.Contains("Pure Black") && text4.Contains("Silver") && text4.Contains("Glass") && !text4.Contains("Ember Dark") && !text4.Contains("Vivid"), "Look: three monochrome theme cards");
 				check(text4.Contains("Edge Light") && text4.Contains("Twin comets") && text4.Contains("Comet") && text4.Contains("Breathe"), "Look: Edge Light toggle and its three styles");
 				check(instance.EdgeLightEnabled && instance.EdgeLightStyle == "Twin comets", "Look: Edge Light on with Twin comets by default");
-				string[] array = new string[4] { "Vivid", "EmberDark", "Silver", "PureBlack" };
+				string[] array = new string[3] { "Glass", "Silver", "PureBlack" };
 				foreach (string text5 in array)
 				{
 					string text6 = text5 switch
 					{
 						"Silver" => "Silver", 
+						"Glass" => "Glass", 
 						"EmberDark" => "Ember Dark", 
 						"Vivid" => "Vivid", 
 						_ => "Pure Black", 
@@ -227,15 +228,28 @@ public static class OnboardingQa
 				}
 				onboardingWindow.Go(4);
 				Pump(500);
+				string aiText = PageText(onboardingWindow);
+				check(aiText.Contains("Local AI model") && aiText.Contains("Download Now") && aiText.Contains("Skip for Later"), "AI model step offers Download Now and Skip for Later (" + aiText.Replace("\n", " | ") + ")");
+				onboardingWindow.Go(7);
+
+				Pump(500);
 				string text8 = PageText(onboardingWindow);
 				check(text8.Contains("You're all set") && text8.Contains("Everything stays on this PC"), "Ready: title, three rows, ready page text (" + text8.Replace("\n", " | ") + ")");
 				check(FindButtonText(onboardingWindow) == "Start using Ayn", "Ready: primary button reads 'Start using Ayn'");
+				int windowsBefore = System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Count(w => w.IsVisible);
+				EulaReaderWindow inlineReader = EulaReaderWindow.ShowInline(onboardingWindow);
+				Pump(400);
+				bool insideOwner = inlineReader != null && FindAll<ScrollViewer>(onboardingWindow).Contains(inlineReader.Scroll);
+				check(inlineReader != null && insideOwner && System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Count(w => w.IsVisible) == windowsBefore, "Terms: the agreement opens inside the Ayn window (no second window visible) [reader=" + (inlineReader != null) + " inside=" + insideOwner + "]");
+				inlineReader?.Dismissed?.Invoke();
+				Pump(300);
+				check(onboardingWindow.IsVisible && !FindAll<ScrollViewer>(onboardingWindow).Contains(inlineReader?.Scroll), "Terms: closing the agreement returns to the same page");
 				array = ThemeTokens.Ids;
 				for (int j = 0; j < array.Length; j++)
 				{
 					string text10 = (instance.AppTheme = array[j]);
 					Pump(500);
-					for (int k = 0; k < 5; k++)
+					for (int k = 0; k < 8; k++)
 					{
 						onboardingWindow.Go(k);
 						Pump();
@@ -285,16 +299,34 @@ public static class OnboardingQa
 				check(onboardingWindow2.Step == 1, "Enter on step 1 continues to step 2");
 				Press(onboardingWindow2, Key.Right);
 				Pump(500);
-				check(onboardingWindow2.Step == 2, "Right arrow goes to step 3");
+				check(onboardingWindow2.Step == 2, "Right arrow goes to step 3 (got " + onboardingWindow2.Step + ")");
 				Press(onboardingWindow2, Key.Return);
 				Pump(500);
 				check(onboardingWindow2.Step == 3, "Enter goes to step 4 (set-up)");
 				Press(onboardingWindow2, Key.Right);
 				Pump(500);
-				check(onboardingWindow2.Step == 4, "Right arrow goes to the last step");
+				check(onboardingWindow2.Step == 4, "Right arrow goes to step 5 (AI model) (got " + onboardingWindow2.Step + ")");
+				Press(onboardingWindow2, Key.Right);
+				Pump(500);
+				check(onboardingWindow2.Step == 5, "Right arrow goes to step 6 (Connect Gmail) (got " + onboardingWindow2.Step + ")");
+				Press(onboardingWindow2, Key.Right);
+				Pump(500);
+				check(onboardingWindow2.Step == 6, "Right arrow goes to step 7 (Calendar) (got " + onboardingWindow2.Step + ")");
+				Press(onboardingWindow2, Key.Right);
+				Pump(500);
+				check(onboardingWindow2.Step == 7, "Right arrow goes to the last step (Ready)");
 				Press(onboardingWindow2, Key.Right);
 				Pump();
-				check(onboardingWindow2.Step == 4, "Right arrow on the last step stays put");
+				check(onboardingWindow2.Step == 7, "Right arrow on the last step stays put");
+				Press(onboardingWindow2, Key.Left);
+				Pump(500);
+				check(onboardingWindow2.Step == 6, "Left arrow goes back to step 7 (Calendar)");
+				Press(onboardingWindow2, Key.Left);
+				Pump(500);
+				check(onboardingWindow2.Step == 5, "Left arrow goes back to step 6 (Connect Gmail)");
+				Press(onboardingWindow2, Key.Left);
+				Pump(500);
+				check(onboardingWindow2.Step == 4, "Left arrow goes back to step 5 (AI model)");
 				Press(onboardingWindow2, Key.Left);
 				Pump(500);
 				check(onboardingWindow2.Step == 3, "Left arrow goes back to step 4 (set-up)");

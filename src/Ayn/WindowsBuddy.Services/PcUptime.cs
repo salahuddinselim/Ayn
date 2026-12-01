@@ -37,6 +37,11 @@ public static class PcUptime
             switch (e.Kind)
             {
                 case PowerEventKind.Boot:
+                    // A boot always begins a new session. If an earlier session never logged a shutdown
+                    // (forced power-off, crash), its end is unknown, so it is dropped rather than
+                    // stretched across the powered-off gap.
+                    start = e.Time;
+                    break;
                 case PowerEventKind.Wake:
                     start ??= e.Time;
                     break;
@@ -56,7 +61,8 @@ public static class PcUptime
         var dayStart = day.ToDateTime(TimeOnly.MinValue);
         var dayEnd = dayStart.AddDays(1);
         var clipped = new List<(DateTime Start, DateTime End)>();
-        DateTime? realFirst = null;
+        DateTime? startedToday = null;   // first real start that happened on this day
+        DateTime? earliestClipped = null; // used only when the day began inside an earlier session
         foreach (var (s, e) in ScreenOnIntervals(events, now))
         {
             var cs = s < dayStart ? dayStart : s;
@@ -64,10 +70,13 @@ public static class PcUptime
             if (ce > cs)
             {
                 clipped.Add((cs, ce));
-                // The real start (may be yesterday) so the card can say when the PC came on.
-                if (realFirst == null || s < realFirst) realFirst = s;
+                if (earliestClipped == null || cs < earliestClipped) earliestClipped = cs;
+                if (s >= dayStart && (startedToday == null || s < startedToday)) startedToday = s;
             }
         }
+        // "Started" means when the PC came on today (e.g. 5 PM), not when a session that began
+        // yesterday and ran past midnight was started.
+        DateTime? realFirst = startedToday ?? earliestClipped;
         if (clipped.Count == 0) return new DayScreenTime(day, null, null, TimeSpan.Zero);
         var total = TimeSpan.Zero;
         foreach (var (s, e) in clipped) total += e - s;

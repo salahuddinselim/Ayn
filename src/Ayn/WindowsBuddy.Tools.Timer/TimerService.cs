@@ -267,7 +267,7 @@ public class TimerService
 		CountTotalSeconds = 900;
 		CountRemainingSeconds = CountTotalSeconds;
 		StopwatchLaps = new List<TimeSpan>();
-		HydrationEnabled = true;
+		HydrationEnabled = false; // water reminders are off until the user turns them on
 		HydrationIntervalMinutes = 45;
 		HydrationRemainingSeconds = HydrationIntervalMinutes * 60;
 		HydrationGlassesConsumed = 0;
@@ -1359,6 +1359,7 @@ public class TimerService
 			timerServiceState.StopwatchElapsedTicks = num;
 			timerServiceState.StopwatchLaps = list;
 			timerServiceState.HydrationEnabled = HydrationEnabled;
+			timerServiceState.ReminderPolicyVersion = 1;
 			timerServiceState.HydrationIntervalMinutes = HydrationIntervalMinutes;
 			timerServiceState.HydrationRemainingSeconds = HydrationRemainingSeconds;
 			timerServiceState.HydrationGlassesConsumed = HydrationGlassesConsumed;
@@ -1479,7 +1480,8 @@ public class TimerService
 			PomoRemainingSeconds = ((timerServiceState.PomoRemainingSeconds > 0) ? Math.Min(timerServiceState.PomoRemainingSeconds, PomoPhaseTotalSeconds) : PomoPhaseTotalSeconds);
 			CountTotalSeconds = ((timerServiceState.CountTotalSeconds > 0) ? timerServiceState.CountTotalSeconds : 900);
 			CountRemainingSeconds = ((timerServiceState.CountRemainingSeconds > 0) ? timerServiceState.CountRemainingSeconds : CountTotalSeconds);
-			HydrationEnabled = timerServiceState.HydrationEnabled;
+			// Water reminders used to default on. Only trust the saved switch once it has been written by this policy version.
+			HydrationEnabled = timerServiceState.ReminderPolicyVersion >= 1 && timerServiceState.HydrationEnabled;
 			HydrationIntervalMinutes = ((timerServiceState.HydrationIntervalMinutes > 0) ? timerServiceState.HydrationIntervalMinutes : 45);
 			HydrationRemainingSeconds = ((timerServiceState.HydrationRemainingSeconds > 0) ? timerServiceState.HydrationRemainingSeconds : (HydrationIntervalMinutes * 60));
 			HydrationDailyTarget = ((timerServiceState.HydrationDailyTarget > 0) ? timerServiceState.HydrationDailyTarget : 8);

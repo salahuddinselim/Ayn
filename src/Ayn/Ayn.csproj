@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace></RootNamespace>
     <AssemblyName>Ayn</AssemblyName>
-    <ApplicationIcon>ayn-logo.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\AynAppIcon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>

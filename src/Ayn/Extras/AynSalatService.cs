@@ -10,8 +10,8 @@ public sealed class AynSalatService
     /// <summary>Calculation methods shown in the settings dropdown: stored key and display label.</summary>
     public static readonly (string Key, string Label)[] MethodOptions =
     {
-        ("KarachiHanafi", "Karachi · Hanafi"),
-        ("Karachi", "Karachi · Shafi'i"),
+        ("KarachiHanafi", "Karachi (Hanafi)"),
+        ("Karachi", "Karachi (Shafi'i)"),
         ("MWL", "Muslim World League"),
         ("ISNA", "ISNA (North America)"),
         ("Umm al-Qura", "Umm al-Qura"),
@@ -29,6 +29,14 @@ public sealed class AynSalatService
         ["Umm al-Qura"] = (18.5, -1),
         ["MWL"] = (18, 17)
     };
+
+    /// <summary>"Fajr tomorrow in 7h 15m", counted from <paramref name="now"/> to tomorrow's Fajr.</summary>
+    public static string FajrTomorrowText(DateTime now, DateTime tomorrowFajr)
+    {
+        TimeSpan left = tomorrowFajr - now;
+        if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+        return "Fajr tomorrow in " + (int)left.TotalHours + "h " + left.Minutes + "m";
+    }
 
     public static string MethodLabel(string key) =>
         Array.Find(MethodOptions, o => string.Equals(o.Key, key, StringComparison.OrdinalIgnoreCase)).Label ?? MethodOptions[0].Label;

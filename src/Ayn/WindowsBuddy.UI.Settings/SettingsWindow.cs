@@ -830,6 +830,13 @@ internal sealed class SettingsWindow : Window
 			Padding = new Thickness(12.0),
 			Margin = new Thickness(16.0, 0.0, 16.0, 0.0)
 		};
+		// A hairline separates the scrolling list from the footer so the last nav item never looks tucked under it.
+		stackPanel4.Children.Add(new Border
+		{
+			Height = 1.0,
+			Background = SettingsTheme.Hairline,
+			Margin = new Thickness(16.0, 0.0, 16.0, 12.0)
+		});
 		stackPanel4.Children.Add(_trialCard);
 		stackPanel4.Children.Add(BuildFooterLinks());
 		Grid.SetRow(stackPanel4, 3);

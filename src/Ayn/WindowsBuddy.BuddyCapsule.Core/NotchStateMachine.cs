@@ -872,7 +872,7 @@ public sealed class NotchStateMachine
 		}
 		if (ImmediateRecovery != null && ImmediateRecovery() && _enabled && _presence != NotchPresence.None)
 		{
-			Reset("pet watchdog: " + text);
+			Reset("notch watchdog: " + text);
 			return;
 		}
 		if (_inconsistentSinceMs < 0)

@@ -18,6 +18,8 @@ public sealed class AynExtrasConfig
     public string DinnerTime { get; set; } = "19:30";
 
     public bool SalatEnabled { get; set; } = true;
+    /// <summary>0 = saved before the reminder policy; 1 = break, prayer and water reminders are off by default.</summary>
+    public int ReminderPolicyVersion { get; set; }
     public string SalatMethod { get; set; } = AynSalatService.DefaultMethod;
     public double Latitude { get; set; } = 23.8103;
     public double Longitude { get; set; } = 90.4125;
@@ -65,6 +67,14 @@ public sealed class AynExtrasConfig
             {
                 var loaded = JsonSerializer.Deserialize<AynExtrasConfig>(File.ReadAllText(ConfigPath), Options) ?? new();
                 loaded.Sanitize();
+                if (loaded.ReminderPolicyVersion < 1)
+                {
+                    // Stop the work-break and prayer notifications that were on by default.
+                    loaded.BreakEnabled = false;
+                    loaded.SalatEnabled = false;
+                    loaded.ReminderPolicyVersion = 1;
+                    loaded.Save();
+                }
                 return loaded;
             }
         }

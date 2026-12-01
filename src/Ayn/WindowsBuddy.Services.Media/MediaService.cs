@@ -79,6 +79,8 @@ public sealed class MediaService : IDisposable
 
 	private object _sessionManager;
 
+	private bool? _playingCandidate;
+	private DateTime? _playingCandidateSince;
 	private object _currentSession;
 
 	private string _currentAppId;
@@ -390,13 +392,11 @@ public sealed class MediaService : IDisposable
 
 	private bool TryInitialize()
 	{
-		Type type = Type.GetType("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media, ContentType=WindowsRuntime");
-		if (type == null)
-		{
-			return false;
-		}
-		Assembly assembly = Assembly.Load("System.Runtime.WindowsRuntime, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089");
-		Type type2 = assembly.GetType("System.WindowsRuntimeSystemExtensions");
+		// Type.GetType with ContentType=WindowsRuntime is .NET Framework only and returns null on .NET 8.
+		// The Windows SDK projection is compiled into this app, so take the type directly.
+		Type type = typeof(Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager);
+
+		Type type2 = typeof(System.WindowsRuntimeSystemExtensions);
 		MethodInfo[] methods = type2.GetMethods(BindingFlags.Static | BindingFlags.Public);
 		foreach (MethodInfo methodInfo in methods)
 		{
@@ -406,7 +406,7 @@ public sealed class MediaService : IDisposable
 				break;
 			}
 		}
-		Type type3 = assembly.GetType("System.IO.WindowsRuntimeStreamExtensions");
+		Type type3 = typeof(System.IO.WindowsRuntimeStreamExtensions);
 		if (type3 != null)
 		{
 			MethodInfo[] methods2 = type3.GetMethods(BindingFlags.Static | BindingFlags.Public);
@@ -426,9 +426,11 @@ public sealed class MediaService : IDisposable
 		object obj = AwaitAsync(type, method.Invoke(null, null), 3000);
 		if (obj == null)
 		{
+			TransactionLogger.Warn("Media: Windows media session manager did not respond; media detection is off.");
 			return false;
 		}
 		_sessionManager = obj;
+		TransactionLogger.Info("Media: Windows media session manager ready.");
 		_sessionChangedDelegate = MakeDelegate(obj, "CurrentSessionChanged", "OnCurrentSessionChanged");
 		_currentSessionChangedToken = Subscribe(obj, "CurrentSessionChanged", _sessionChangedDelegate);
 		_sessionsChangedDelegate = MakeDelegate(obj, "SessionsChanged", "OnSessionsChanged");
@@ -509,7 +511,7 @@ public sealed class MediaService : IDisposable
 				return;
 			}
 			_noMediaSinceUtc = null;
-			IsPlaying = num == 4;
+			IsPlaying = PlaybackSettle.Apply(IsPlaying, num == 4, ref _playingCandidate, ref _playingCandidateSince, DateTime.UtcNow);
 			_present = true;
 			ReadCapabilities();
 			if (IsPlaying)
@@ -611,6 +613,8 @@ public sealed class MediaService : IDisposable
 		HashSet<object> hashSet = new HashSet<object>();
 		object obj2 = null;
 		int num = 0;
+		object previous = _currentSession;
+		int? previousStatus = null;
 		DateTime dateTime = DateTime.MinValue;
 		if (enumerable == null)
 		{
@@ -626,6 +630,10 @@ public sealed class MediaService : IDisposable
 			try
 			{
 				int num2 = ReadPlaybackStatus(item);
+				if (object.ReferenceEquals(item, previous))
+				{
+					previousStatus = num2;
+				}
 				DateTime value;
 				bool flag = _lastActive.TryGetValue(item, out value);
 				if (!flag)
@@ -664,6 +672,12 @@ public sealed class MediaService : IDisposable
 			catch
 			{
 			}
+		}
+		// Stay on the session the notch is already showing while it is still playing or paused. Only a session
+		// that is actually playing takes over, so a paused tab or an unnamed session cannot cause flicker.
+		if (previousStatus is 4 or 5 && (obj2 == null || (!object.ReferenceEquals(obj2, previous) && num != 4)))
+		{
+			obj2 = previous;
 		}
 		foreach (object item2 in new List<object>(_sessionIds.Keys))
 		{
@@ -975,10 +989,26 @@ public sealed class MediaService : IDisposable
 		}
 	}
 
+	/// <summary>The session Windows currently considers active, resolved fresh on every call.</summary>
+	private object CurrentSessionObject()
+	{
+		if (_sessionManager == null)
+		{
+			return null;
+		}
+		return _sessionManager.GetType().GetMethod("GetCurrentSession")?.Invoke(_sessionManager, null);
+	}
+
 	private void Command(string method, MediaViewState state, long? seekTicks = null)
 	{
 		if (state == null || !state.Present)
 		{
+			// Nothing is reporting media, so the notch buttons still work through the hardware media key.
+			if (!seekTicks.HasValue && MediaKeyRouting.VirtualKeyFor(method) != null)
+			{
+				bool sent = MediaKeys.Send(method);
+				TransactionLogger.Info("Media command: no session action=" + method + " result=" + (sent ? "media-key" : "not-sent"));
+			}
 			return;
 		}
 		if (Interlocked.Increment(ref _commandCount) > 8)
@@ -1003,10 +1033,26 @@ public sealed class MediaService : IDisposable
 					}
 				}
 			}
+			if (!seekTicks.HasValue)
+			{
+				// Next, previous and play/pause always go to the session Windows reports as current right now.
+				object current = CurrentSessionObject();
+				if (current != null)
+				{
+					obj = current;
+				}
+			}
 			string text = "Media command: session=" + state.SessionId + " source=" + DiagnosticSource(state.Source) + " action=" + method;
+			if (obj == null && !seekTicks.HasValue && _sessionManager != null)
+			{
+				// The session the UI was showing has gone. Target whatever session is current now.
+				obj = CurrentSessionObject();
+				text = text + " retargeted=current";
+			}
 			if (obj == null)
 			{
-				TransactionLogger.Info(text + " result=stale-session");
+				bool keySent = !seekTicks.HasValue && MediaKeys.Send(method);
+				TransactionLogger.Info(text + " result=" + (keySent ? "stale-session media-key" : "stale-session"));
 				RaiseChanged();
 				MarkDirty(Dirty.All);
 			}
@@ -1016,7 +1062,8 @@ public sealed class MediaService : IDisposable
 				ReadCapabilities(obj, flag, out var toggle, out var playPause, out var next, out var previous, out var seek);
 				if ((method == "toggle" && !playPause) || (method == "TrySkipNextAsync" && !next) || (method == "TrySkipPreviousAsync" && !previous) || (seekTicks.HasValue && !seek))
 				{
-					TransactionLogger.Info(text + " result=unsupported");
+					bool unsupportedKeySent = !seekTicks.HasValue && MediaKeyRouting.ShouldFallBack(method, sessionFound: true, supported: false, accepted: false, isSeek: false) && MediaKeys.Send(method);
+					TransactionLogger.Info(text + " result=" + (unsupportedKeySent ? "unsupported media-key" : "unsupported"));
 					RaiseChanged();
 					MarkDirty(Dirty.Playback);
 				}
@@ -1057,7 +1104,9 @@ public sealed class MediaService : IDisposable
 								text = text + " positionTicks=" + seekTicks.Value;
 							}
 							object obj2 = AwaitAsync(typeof(bool), method2.Invoke(obj, seekTicks.HasValue ? new object[1] { seekTicks.Value } : null), 1500);
-							TransactionLogger.Info(text + " api=" + text2 + " result=" + ((obj2 == null) ? "timeout-or-failure" : obj2.ToString()));
+							bool accepted = obj2 is bool acceptedFlag && acceptedFlag;
+							bool apiKeySent = !seekTicks.HasValue && MediaKeyRouting.ShouldFallBack(method, sessionFound: true, supported: true, accepted: accepted, isSeek: false) && MediaKeys.Send(method);
+							TransactionLogger.Info(text + " api=" + text2 + " result=" + ((obj2 == null) ? "timeout-or-failure" : obj2.ToString()) + (apiKeySent ? " media-key-fallback" : ""));
 							return;
 						}
 						catch (Exception ex2)

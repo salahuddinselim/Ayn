@@ -50,6 +50,8 @@ public class TimerServiceState
 
 	public List<string> StopwatchLaps { get; set; }
 
+	public int ReminderPolicyVersion { get; set; }
+
 	public bool HydrationEnabled { get; set; }
 
 	public int HydrationIntervalMinutes { get; set; }

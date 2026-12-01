@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -55,7 +56,7 @@ internal sealed class ClockCardsView : IDisposable
 			Width = 728.0,
 			HorizontalAlignment = HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Stretch,
-			Margin = new Thickness(0, 0, 0, 56),
+			Margin = new Thickness(0, 0, 0, 10),
 			Tag = "NoOuterScroll"
 		};
 		root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -297,7 +298,9 @@ internal sealed class ClockCardsView : IDisposable
 		}
 		if (next == null)
 		{
-			Set(_prayer, "No more prayers today");
+			AynPrayerTime fajrTomorrow = AynExtrasService.Instance.TomorrowPrayers()
+				.FirstOrDefault(p => string.Equals(p.Name, "Fajr", StringComparison.OrdinalIgnoreCase));
+			Set(_prayer, fajrTomorrow == null ? "No more prayers today" : AynSalatService.FajrTomorrowText(now, fajrTomorrow.Time));
 			return;
 		}
 		int minutes = Math.Max(1, (int)Math.Ceiling((next.Time - now).TotalMinutes));

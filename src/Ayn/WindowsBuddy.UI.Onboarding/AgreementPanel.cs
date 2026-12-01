@@ -38,9 +38,10 @@ internal static class AgreementPanel
 
 	internal static Action<string> OpenUrl = AppLinks.Open;
 
+	// The agreement opens inside the same Ayn window, not in a second window.
 	internal static Action<Window> OpenEula = delegate(Window owner)
 	{
-		EulaReaderWindow.ShowFor(owner);
+		EulaReaderWindow.ShowInline(owner);
 	};
 
 	internal static Func<Rect> WorkArea = () => SystemParameters.WorkArea;
