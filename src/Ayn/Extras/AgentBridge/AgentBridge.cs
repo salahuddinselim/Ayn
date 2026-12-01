@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using WindowsBuddy.Core;
 using WindowsBuddy.Services;
 
 namespace WindowsBuddy.Extras.AgentBridge;
@@ -22,7 +23,19 @@ public sealed record AgentNotice(string Agent, string Message);
 /// </summary>
 public sealed class AgentBridgeServer
 {
-    public const int Port = 48912;
+    public const int DefaultPort = 48912;
+    private static int _port = DefaultPort;
+
+    /// <summary>
+    /// Active loopback port. Production uses <see cref="DefaultPort"/>; tests can point both the
+    /// listener and the hook client at a free ephemeral port so a running Ayn never collides.
+    /// </summary>
+    public static int Port
+    {
+        get => System.Threading.Volatile.Read(ref _port);
+        set => System.Threading.Volatile.Write(ref _port, value > 0 ? value : DefaultPort);
+    }
+
     public static readonly TimeSpan DecisionWait = TimeSpan.FromSeconds(20);
 
     public static readonly AgentBridgeServer Instance = new();
@@ -64,7 +77,16 @@ public sealed class AgentBridgeServer
         var token = EnsureToken();
         _listener = new HttpListener();
         _listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-        _listener.Start();
+        try
+        {
+            _listener.Start();
+        }
+        catch (Exception ex)
+        {
+            _listener = null;
+            TransactionLogger.Warn("Agent bridge could not listen on port " + Port + ": " + ex.Message);
+            return;
+        }
         _ = AcceptLoop(token);
     }
 

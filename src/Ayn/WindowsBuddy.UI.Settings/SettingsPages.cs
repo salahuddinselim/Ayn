@@ -2228,6 +2228,15 @@ internal static class SettingsPages
 		case "calendar":
 			CalendarSection(stackPanel2, ctx);
 			break;
+		case "gcal":
+		case "mail":
+		{
+			var open = new SButton(id == "gcal" ? "Open Google Calendar settings" : "Open Mail settings", SButtonKind.Secondary);
+			open.Click += delegate { ctx.Navigate(id == "gcal" ? "calendar" : "mail"); };
+			stackPanel2.Children.Add(SUI.Group(SUI.Row("Connection",
+				id == "gcal" ? "Private iCal address, encrypted on this PC" : "Gmail address and App Password, encrypted on this PC", open)));
+			break;
+		}
 		case "weather":
 			WeatherSection(stackPanel2, ctx);
 			break;
@@ -3363,6 +3372,7 @@ internal static class SettingsPages
 			SUI.Row("Disconnect", "Deletes the stored password", disconnect),
 			SUI.Row("Status", "", pill.Pill)));
 		page.Children.Add(SUI.SectionLabel("Inbox preview"));
+		page.Children.Add(SUI.Group(SUI.Row("AI briefing", "Summarize unread mail with the local assistant", summarize)));
 		page.Children.Add(SUI.Group(latest));
 		if (vault.Data.HasGmail) _ = LoadMailAsync(latest, pill.Text);
 		return page;

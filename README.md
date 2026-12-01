@@ -27,14 +27,14 @@ and `#A3A3A3` secondary text; the Glass theme is a neutral greyscale material.
 - Full-PC screen time from boot to shutdown (opt-in, Privacy page): reads Windows System event log entries 6005, 6006, 6008, 1074 and Kernel-Power 42/1.
 - Permission store (`%LOCALAPPDATA%\Ayn\permissions.json`): every background collector is off until the user turns it on.
 - Agent bridge (opt-in, AI Coding page): adds Ayn's hooks to `~/.claude/settings.json` with a backup, removes only its own hooks when switched off, and can restore the backup. Permission requests show as a notch toast; Claude always shows its own prompt.
-- Google Calendar and Gmail: browser sign-in (OAuth, PKCE, read-only), with a private iCal link as the no-sign-in option.
+- Google Calendar and Gmail: App Password (IMAP/SMTP) and a private iCal link. No browser sign-in, Google Cloud project or consent screen is required; the legacy OAuth helper is optional and not used by these connections.
 
 ### Zero-OAuth Gmail and Google Calendar (this build)
 
 No Google Cloud Console project, OAuth client ID or consent screen is needed for either connection.
 
 - **Gmail** (`GmailImapService`): IMAP `imap.gmail.com:993` and optional SMTP `smtp.gmail.com:465`, using a 16-character Google App Password. Reads the newest 25 INBOX headers, prioritises unread mail, and caches them in `%LOCALAPPDATA%\Ayn\mail-cache.json`. Polls every 5 minutes, with **Sync Now** for an instant refresh. Any DNS/socket/auth failure keeps the cached list on screen.
-- **Google Calendar** (`GoogleIcsCalendarService`): fetches the private "Secret address in iCal format" URL with a 15-second timeout, parses RFC 5545 with **Ical.Net**, expands recurring events across today and the next 7 days, and caches them in `calendar-cache.json`. A 10-minute pre-meeting alert shows an edge-light pulse and a notch banner.
+- **Google Calendar** (`GoogleIcsCalendarService`): fetches the private "Secret address in iCal format" URL with a 15-second timeout, parses RFC 5545 with **Ical.Net**, expands recurring events across today and the next 7 days, and caches them in `calendar-cache.json`. A 10-minute pre-meeting alert shows a monochrome edge-light pulse and a notch banner with **Join / Details** (opens the Meet link, or the calendar tab) and **Dismiss** actions.
 - **Credentials** (`CredentialVaultService`): the Gmail address, App Password and secret iCal URL live only in `%LOCALAPPDATA%\Ayn\vault.dat`, encrypted with Windows DPAPI (`CurrentUser`). They are never written to `settings.json`, logs or UI debug output.
 - **Permissions**: both background pollers run only while **Settings → Privacy → Mail and calendar connections** is on (off by default).
 - **Where to configure**: Settings → Mail, Settings → Google Calendar, or the optional, skippable steps in first-run onboarding. Both tools are in the notch dock and the launcher.
@@ -42,19 +42,14 @@ No Google Cloud Console project, OAuth client ID or consent screen is needed for
 
 Setup: enable 2-Step Verification, create an App Password at <https://myaccount.google.com/apppasswords>, and copy the secret iCal address from Google Calendar → Settings → your calendar → Integrate calendar.
 
-**Not done yet**
-- Onboarding wizard on first launch.
-- Hardware-based local model downloader (LLamaSharp or Ollama) and model switcher.
-- Voice input: push-to-talk hotkey, microphone capture, Whisper speech-to-text, and voice assistant with mail, calendar and to-do tools.
-- Allow / Deny approval card for agent permission requests (Claude currently gets "ask" and shows its own prompt).
-- Seven-day screen-time chart; heartbeat file and lock/unlock tracking for screen time.
-- Mail and Calendar icons in the notch dock, 10-minute meeting alerts, and the unread badge.
-- Weather DNS retry and wttr.in fallback; one shared location for Weather and Salat.
-- AI Coding log scanner for Claude, Codex and OpenCode token totals.
+**Known limitations**
+- Onboarding (including the optional Mail/Calendar steps), local model downloader and switcher, Alt+V voice input with grounded mail/calendar tools, the Allow/Deny approval card, the seven-day screen-time chart, the Mail/Calendar dock tools, and the weather fallback are all present in this build.
+- The UI is constructed entirely in C#; this repository has no `.xaml` files. Settings pages are built in `WindowsBuddy.UI.Settings/SettingsPages.cs` and capsule tools in `WindowsBuddy.BuddyCapsule.Core/CapsuleWindow.cs`.
+- The WiX installer generates a new ProductCode on each build; a stable major-upgrade identity is still outstanding. The MSI is also larger than GitHub's 100 MB attachment limit.
 
 **Tests**
-- `src/Ayn.Tests`: DPAPI vault round-trip, RFC 5545 recurrence, 10-minute reminders, offline cache preservation and grounded tool routing.
-- `tests/Ayn.Routine.Tests` (9) and `tests/Ayn.Agent.Tests` (53). All projects are in `Ayn.sln`; `dotnet test Ayn.sln -c Release` runs 125 tests.
+- `src/Ayn.Tests` (65): DPAPI vault round-trip, RFC 5545 recurrence and Meet link extraction, 10-minute reminders, offline cache preservation, grounded tool routing, and loopback agent-bridge tests on a free ephemeral port (no conflict with a running Ayn).
+- `tests/Ayn.Routine.Tests` (9) and `tests/Ayn.Agent.Tests` (53). All projects are in `Ayn.sln`; `dotnet test Ayn.sln` runs 127 tests with 0 failures.
 
 ## Feature matrix
 

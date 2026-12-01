@@ -1,5 +1,7 @@
 using System;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using WindowsBuddy.Extras.AgentBridge;
@@ -9,11 +11,21 @@ namespace Ayn.Tests;
 
 /// <summary>
 /// The approval round trip over the loopback bridge: a card answer goes back to the hook, and silence means "ask".
-/// Needs the Ayn bridge port (48912) to be free, so close the installed Ayn before running these.
+/// Uses a free ephemeral loopback port so the tests are independent of a running Ayn instance.
 /// </summary>
 [Collection("AgentBridge")]
-public class AgentBridgeDecisionTests
+public class AgentBridgeDecisionTests : IDisposable
 {
+    public AgentBridgeDecisionTests()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        AgentBridgeServer.Port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+    }
+
+    public void Dispose() => AgentBridgeServer.Port = AgentBridgeServer.DefaultPort;
+
     private static async Task<string> PostPermissionAsync()
     {
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };

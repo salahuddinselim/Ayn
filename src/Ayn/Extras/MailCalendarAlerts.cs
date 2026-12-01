@@ -142,12 +142,13 @@ public sealed class MailCalendarAlerts
             }
             foreach (var e in due)
             {
-                // The notch banner is the visible half of the 10-minute pre-meeting alert;
-                // the edge-light pulse is driven by the current theme's accent animation.
+                // Monochrome edge-light pulse plus a notch banner with Dismiss / Join · Details.
+                // The pulse colour follows the theme's text ink, never an accent hue.
                 CapsuleWindow.Instance?.PulseEdgeLight(
-                    WindowsBuddy.BuddyCapsule.Theme.ThemeTokens.Accent.Color);
-                Show("Starting soon", e.Title + " at " + e.Start.ToString("h:mm tt") +
-                    (string.IsNullOrWhiteSpace(e.Location) ? "" : " · " + e.Location));
+                    WindowsBuddy.BuddyCapsule.Theme.ThemeTokens.Text.Color);
+                CapsuleWindow.ShowMeetingReminder("Starting soon",
+                    e.Title + " at " + e.Start.ToString("h:mm tt") +
+                    (string.IsNullOrWhiteSpace(e.Location) ? "" : " · " + e.Location), e.Url);
             }
         }
         catch (Exception ex)

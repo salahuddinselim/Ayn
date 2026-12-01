@@ -1795,6 +1795,57 @@ public class CapsuleWindow : Window, INotchSurface
 		}
 	}
 
+	/// <summary>
+	/// Pre-meeting banner with real actions: "Join / Details" opens the Meet link (or the calendar
+	/// tab) and "Dismiss" acknowledges the reminder. Monochrome by design — no accent colour.
+	/// </summary>
+	public static void ShowMeetingReminder(string title, string message, string joinUrl = null)
+	{
+		CapsuleWindow inst = Instance;
+		if (inst == null) return;
+		inst.Dispatcher.BeginInvoke((Action)delegate
+		{
+			inst.ShowMeetingReminderCard(title, message, joinUrl);
+		});
+	}
+
+	private void ShowMeetingReminderCard(string title, string message, string joinUrl)
+	{
+		Action dismiss = delegate { PillActivityArbiter.Instance.DismissCurrentTransient(); };
+		Action join = delegate
+		{
+			if (!string.IsNullOrWhiteSpace(joinUrl) &&
+				Uri.TryCreate(joinUrl, UriKind.Absolute, out var uri) &&
+				(uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+			{
+				try { Process.Start(new ProcessStartInfo(uri.ToString()) { UseShellExecute = true }); }
+				catch { }
+			}
+			else
+			{
+				ToolRouter.Instance.RouteTo("gcal");
+				RequestExpand("Calendar reminder details");
+			}
+		};
+		var actions = new List<MessageAction>
+		{
+			new MessageAction("Join / Details", primary: true, join),
+			new MessageAction("Dismiss", primary: false, dismiss)
+		};
+		var act = new NotchActivity
+		{
+			Type = ActivityType.CalendarAlert,
+			Priority = ActivityPriority.P2_TransientImportant,
+			Mode = ActivityMode.Temporary,
+			Duration = TimeSpan.FromSeconds(30),
+			Title = string.IsNullOrWhiteSpace(title) ? "Starting soon" : title,
+			Subtitle = message ?? "",
+			Payload = actions
+		};
+		PulseEdgeLight(ThemeTokens.Text.Color);
+		DynamicActivityService.Instance.PublishActivity(act);
+	}
+
 	public void SetTemporaryEdgeLightColor(System.Windows.Media.Color color)
 	{
 		if (_edgeLight != null)
@@ -8505,6 +8556,8 @@ public class CapsuleWindow : Window, INotchSurface
 				return BuildMoment(act);
 			}
 			return MessageRenderer.CreateRealCapsuleVisual(act.Title, settings);
+		case ActivityType.CalendarAlert when act.Payload is IList<MessageAction> meetingActions:
+			return BuildMessageCard(act, "calendar", LiveMessageVisuals.Grey, act.Title ?? "Starting soon", act.Subtitle, meetingActions, null);
 		case ActivityType.CalendarAlert:
 			if (((act.Payload as string) ?? "").StartsWith("r|", StringComparison.Ordinal))
 			{

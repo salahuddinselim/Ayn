@@ -17,8 +17,9 @@ using WindowsBuddy.Services;
 namespace WindowsBuddy.Extras;
 
 /// <summary>One expanded recurrence of a VEVENT, in the user's local time.</summary>
+/// <param name="Url">Meet/details link from the VEVENT (or its description), used by the "Join / Details" action.</param>
 public sealed record CalendarOccurrence(
-    string Title, DateTime Start, DateTime? End, bool AllDay, string Location);
+    string Title, DateTime Start, DateTime? End, bool AllDay, string Location, string Url = "");
 
 /// <summary>Persisted shape of calendar-cache.json.</summary>
 public sealed record CalendarSnapshot(
@@ -185,9 +186,26 @@ public sealed class GoogleIcsCalendarService
             var source = occurrence.Source as Ical.Net.CalendarComponents.CalendarEvent;
             result.Add(new CalendarOccurrence(
                 string.IsNullOrWhiteSpace(source?.Summary) ? "(no title)" : source.Summary,
-                start, end, source?.IsAllDay ?? false, source?.Location ?? ""));
+                start, end, source?.IsAllDay ?? false, source?.Location ?? "", MeetingUrl(source)));
         }
         return result.OrderBy(e => e.Start).ToList();
+    }
+
+    /// <summary>
+    /// Google puts the Meet link in the event description rather than the URL field. Prefer an
+    /// explicit URL, then pick the first Google Meet/Calendar link out of the description.
+    /// </summary>
+    private static string MeetingUrl(Ical.Net.CalendarComponents.CalendarEvent source)
+    {
+        var explicitUrl = source?.Url?.ToString();
+        if (!string.IsNullOrWhiteSpace(explicitUrl)) return explicitUrl.Trim();
+
+        var description = source?.Description;
+        if (string.IsNullOrWhiteSpace(description)) return "";
+        var match = System.Text.RegularExpressions.Regex.Match(description,
+            @"https?://(?:meet\.google\.com|calendar\.google\.com|www\.google\.com/calendar)[^\s<>]+",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return match.Success ? match.Value.TrimEnd('.', ',', ')', ']', '>') : "";
     }
 
     private static DateTime ToLocal(CalDateTime value)

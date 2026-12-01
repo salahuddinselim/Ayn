@@ -93,6 +93,38 @@ public sealed class ZeroOAuthIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Ics_ExtractsMeetLinkForJoinAction()
+    {
+        const string ics = """
+            BEGIN:VCALENDAR
+            VERSION:2.0
+            PRODID:-//Ayn Tests//EN
+            BEGIN:VEVENT
+            UID:meet-1
+            DTSTART:20261202T100000Z
+            DTEND:20261202T110000Z
+            SUMMARY:Design review
+            DESCRIPTION:Join at https://meet.google.com/abc-defg-hij now.
+            END:VEVENT
+            END:VCALENDAR
+            """;
+        var from = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Local);
+        var events = GoogleIcsCalendarService.Parse(ics, from, from.AddDays(7));
+        Assert.Single(events);
+        Assert.Equal("https://meet.google.com/abc-defg-hij", events[0].Url);
+    }
+
+    [Fact]
+    public void CalendarCache_WithoutUrl_StillDeserializes()
+    {
+        const string json = """{"Events":[{"Title":"Standup","Start":"2026-12-01T10:00:00","End":null,"AllDay":false,"Location":"Room A"}],"FetchedAt":"2026-12-01T09:00:00+00:00","FromCache":true,"Error":""}""";
+        var snapshot = JsonSerializer.Deserialize<CalendarSnapshot>(json);
+        Assert.NotNull(snapshot);
+        Assert.Single(snapshot.Events);
+        Assert.Equal("", snapshot.Events[0].Url);
+    }
+
+    [Fact]
     public void Reminder_FiresOnlyOnceWithinTenMinutes()
     {
         var now = new DateTime(2026, 12, 1, 9, 0, 0);
