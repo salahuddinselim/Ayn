@@ -157,7 +157,7 @@ Location (latitude/longitude, city search via Open-Meteo geocoding, time zone) i
 3. First launch opens the **setup wizard**. Finish it, or press **Skip** and set everything up later in **Settings**.
 4. **Uninstall** from Windows Settings → Apps, or `msiexec /x <ProductCode> /qn`. User data in `%LOCALAPPDATA%\Ayn` is not removed automatically.
 
-> The installer is about **150 MB** and is a **GitHub Release asset**; the repository does **not** store the binary. Local `releases/` output and `AynSetup/app/` payload are git-ignored. See `2.1.1.md` and `docs/FINAL-REPORT-2.1.1.md` for install/uninstall verification notes.
+> The installer is about **158 MiB (~166 MB)** and is a **GitHub Release asset**; the repository does **not** store the binary. Local `releases/` output and `AynSetup/app/` payload are git-ignored. See `2.1.1.md` and `docs/FINAL-REPORT-2.1.1.md` for install/uninstall verification notes.
 
 A portable `Ayn.exe install` CLI verb also installs to `%LocalAppData%\Ayn` (`Program.cs`).
 
@@ -438,7 +438,7 @@ wix build src\Ayn.Installer\Product.wxs src\Ayn.Installer\Files.wxs -arch x64 -o
 - **Mail/calendar:** Gmail App Password + secret iCal; no OAuth needed for shipping paths; no live-Gmail guarantees; caches offline; `mail-cache.json` / `calendar-cache.json`; SMTP optional; `docs/2.1.1` live round-trip not exercised on dev PC in report; see `2.1.1.md`.
 - **Doc Converter:** requires LibreOffice; no Office COM; outputs listed; `docs` tool.
 - **Salat:** simplified sun model; verify against local mosque; high-latitude edge cases fallback; no external prayer library; methods listed; not a substitute for religious ruling.
-- **Docs:** docs are dated snapshots; `docs/archive-ollama-era/` + `2.1.1.md` historical; code is source of truth; known issues listed in release notes (edge light, QA headless, dead `ConnectorKit.OpenUrl`, autostart copy, not tested resize/scaling/multi-monitor/restart/upgrade in sprint3 doc, historical agent-bridge port 48912 in removed code, historical MSI packaging notes; current `MajorUpgrade` + stable `UpgradeCode`; `releases/` not pushed; MSI ~150MB on Releases not git; `docs/QA-REPORT-2026-11-30.md` (referenced historically) is `docs/archive-ollama-era/QA-REPORT-2026-11-30.md` in current tree).
+- **Docs:** docs are dated snapshots; `docs/archive-ollama-era/` + `2.1.1.md` historical; code is source of truth; known issues listed in release notes (edge light, QA headless, dead `ConnectorKit.OpenUrl`, autostart copy, not tested resize/scaling/multi-monitor/restart/upgrade in sprint3 doc, historical agent-bridge port 48912 in removed code, historical MSI packaging notes; current `MajorUpgrade` + stable `UpgradeCode`; `releases/` not pushed; MSI ~166MB on Releases not git; `docs/QA-REPORT-2026-11-30.md` (referenced historically) is `docs/archive-ollama-era/QA-REPORT-2026-11-30.md` in current tree).
 - **Platform:** Windows-only; x64; .NET 8; WPF; `AllowUnsafeBlocks`; SMTC; `System.Speech`; Windows DPAPI; `System.Management`; LibreOffice external; `AYN_DATA_DIR` test override.
 - **No SMS, no accounts, no telemetry, no cloud AI.**
 
@@ -448,7 +448,7 @@ wix build src\Ayn.Installer\Product.wxs src\Ayn.Installer\Files.wxs -arch x64 -o
 
 - **Version:** `2.1.1.0` (`Ayn.csproj`, `AssemblyVersion`, `FileVersion`, `Product.wxs` `Version="2.1.1.0"`, MSI `Ayn-Setup-v2.1.1.msi`, **GitHub release `v2.1.1`**, tag on `main`; `origin/main`).
 - **Downloads:** `https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v2.1.1.msi`, `https://github.com/salahuddinselim/Ayn/releases/download/v2.1.1/Ayn-Setup-v2.1.1.msi`, `https://github.com/salahuddinselim/Ayn/releases`, `https://github.com/salahuddinselim/Ayn/releases/latest`.
-- **MSI ~150 MB** GitHub Release asset; not in git; `releases/` local git-ignored; repo keeps source + docs + LICENSE + (tracked release notes). `docs/RELEASE-NOTES-2.1.1-sprint3.md`, `docs/FINAL-REPORT-2.1.1.md`, `2.1.1.md`.
+- **MSI ~158 MiB (~166 MB)** GitHub Release asset; not in git; `releases/` local git-ignored; repo keeps source + docs + LICENSE + (tracked release notes). `docs/RELEASE-NOTES-2.1.1-sprint3.md`, `docs/FINAL-REPORT-2.1.1.md`, `2.1.1.md`.
 - **Stable `UpgradeCode`**; `MajorUpgrade`; per-user; see `src/Ayn.Installer/Product.wxs`.
 - **`docs/archive-ollama-era/`** + `docs/archive-ollama-era/*` archived; **Ollama removed**; `src/Ayn.Agent/OllamaLlm` removed; `Ayn.Agent` = llama.cpp; no `Ollama` dependency. **AgentBridge removed**; `docs/archive-ollama-era/`. 
 
