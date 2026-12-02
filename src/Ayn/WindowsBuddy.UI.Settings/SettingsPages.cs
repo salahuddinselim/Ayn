@@ -26,6 +26,7 @@ using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Extras;
+using Ayn.Agent.Inference;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
 using WindowsBuddy.Tools;
@@ -232,7 +233,7 @@ internal static class SettingsPages
 		return key switch
 		{
 			"notch" => NotchPage(ctx), 
-			"appearance" => AppearancePage(ctx), 
+			"appearance" => AppearancePage(ctx),
 			"modules" => ModulesPage(ctx), 
 			"live" => LiveActivitiesPage(ctx), 
 			"privacy" => PrivacyPage(ctx), 
@@ -444,9 +445,14 @@ internal static class SettingsPages
 			});
 		}, "setting-wind-speed-005", () => Safe("wind unit", () => (!weather.WindInMph) ? "kmh" : "mph", "kmh"));
 		Grid grid6 = SUI.ValueRow("Language", "More languages are on the way", "English", null, "setting-language-006");
-		stackPanel.Children.Add(SUI.Group(grid, grid2, grid3, grid4, grid5, grid6));
+		string voiceShortcut = WindowsBuddy.Extras.AiModels.VoiceController.ActiveShortcut;
+		Grid voiceRow = SUI.Row("Voice shortcut", "Asks a question by voice. Ctrl+Shift+Space is used if Alt+V is taken",
+			SettingsTheme.Text(voiceShortcut ?? "Not available (another app uses both). Use the notch mic button.", 13.0, SettingsTheme.TextPrimary, FontWeights.Normal));
+		stackPanel.Children.Add(SUI.Group(grid, grid2, voiceRow, grid3, grid4, grid5, grid6));
 		stackPanel.Children.Add(startupNote);
 		stackPanel.Children.Add(hotkeyNote);
+		stackPanel.Children.Add(SUI.SectionLabel("Electricity"));
+		stackPanel.Children.Add(ElectricitySettings.Build());
 		return stackPanel;
 	}
 
@@ -589,10 +595,13 @@ internal static class SettingsPages
 		}, 180.0, "setting-size-009", () => Math.Round(cfg.SizeScale * 100.0)), SUI.SegmentedRow("Resting layout", "Time and battery in corners or center", new string[2] { "Corners", "Center" }, new string[2] { "Corners", "Center" }, cfg.RestingLayout, delegate(string k)
 		{
 			cfg.RestingLayout = k;
-		}, "setting-resting-layout-010", () => cfg.RestingLayout), SUI.SegmentedRow("Opens on", "Hover to open at once, or click to open on purpose", new string[2] { "Hover", "Click" }, new string[2] { "hover", "click" }, reg.OpenOn, delegate(string k)
+		}, "setting-resting-layout-010", () => cfg.RestingLayout), SUI.SegmentedRow("Open trigger", "Hover to open with the pointer, click to open on purpose, or both", new string[3] { "Hover", "Click", "Both" }, new string[3] { "hover", "click", "both" }, WindowsBuddy.Tools.NotchOpenTriggerRules.Normalize(reg.OpenOn), delegate(string k)
 		{
 			reg.OpenOn = k;
-		}, "setting-opens-on-011", () => reg.OpenOn), SUI.DropdownRow("Display", "Which monitor the notch lives on", displayItems, display, delegate(string k)
+		}, "setting-opens-on-011", () => reg.OpenOn), SUI.ToggleRow("Notification sounds", "Soft chimes for Salat, breaks, water, mail and calendar", reg.NotificationSounds, delegate(bool v)
+		{
+			reg.NotificationSounds = v;
+		}, null, "setting-notification-sounds-011", () => reg.NotificationSounds), SUI.DropdownRow("Display", "Which monitor the notch lives on", displayItems, display, delegate(string k)
 		{
 			reg.PinnedDisplay = k;
 		}, 220.0, "setting-display-012", () => (!displayItems.Any((KeyValuePair<string, string> kv) => kv.Key == (reg.PinnedDisplay ?? "primary"))) ? "primary" : (reg.PinnedDisplay ?? "primary")), SUI.ToggleRow("Show notch", "Hide it without quitting; the tray icon brings it back", reg.CapsuleEnabled, delegate(bool v)
@@ -1037,9 +1046,11 @@ internal static class SettingsPages
 		StackPanel stackPanel = Page("appearance");
 		NotchConfig cfg = NotchConfig.Instance;
 		stackPanel.Children.Add(SUI.SectionLabel("Theme"));
-		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[3]
+		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[5]
 		{
 			new ChoiceCards.Option("PureBlack", "Pure Black", "Monochrome on true black", ThemePreview("PureBlack")),
+			new ChoiceCards.Option("EmberDark", "Ember Dark", "Warm dark with an ember accent", ThemePreview("EmberDark")),
+			new ChoiceCards.Option("Vivid", "Vivid", "Saturated accents on dark", ThemePreview("Vivid")),
 			new ChoiceCards.Option("Silver", "Silver", "Light panel; the notch stays black", ThemePreview("Silver")),
 			new ChoiceCards.Option("Glass", "Glass", "Warm frosted glass with soft depth", ThemePreview("Glass"))
 		}, cfg.AppTheme, "Theme", 3);
@@ -1307,9 +1318,13 @@ internal static class SettingsPages
 		stackPanel.Children.Add(stackPanel3);
 		stackPanel.Children.Add(SUI.Note("Tip: drag the handle, or focus a row and press Alt+Up / Alt+Down. Changes show in the dock right away."));
 		stackPanel.Children.Add(SUI.SectionLabel("Home widgets"));
+		TextBlock homeFullNote = SUI.Note("");
+		homeFullNote.Visibility = Visibility.Collapsed;
+		stackPanel.Children.Add(homeFullNote);
 		Border widgets = SUI.Group();
 		stackPanel.Children.Add(widgets);
-		Action refreshWidgets = delegate
+		Action refreshWidgets = null;
+		refreshWidgets = delegate
 		{
 			StackPanel stackPanel4 = SUI.GroupStack(widgets);
 			stackPanel4.Children.Clear();
@@ -1319,6 +1334,15 @@ internal static class SettingsPages
 				string id = text;
 				SUI.AddToGroup(stackPanel4, SUI.ToggleRow(HomeWidgetCard.Name(id), (NotchEditing.HasRoom || NotchEditing.WidgetVisible(id)) ? "Show on Home" : "Remove a widget to make room", NotchEditing.WidgetVisible(id), delegate(bool v)
 				{
+					if (v && !NotchEditing.WidgetVisible(id) && !NotchEditing.HasRoom)
+					{
+						// Home has six slots and all are in use. Say so, and put the switch back, so it does not look broken.
+						homeFullNote.Text = "Home is full. Remove a widget from Home first, then turn this one on.";
+						homeFullNote.Visibility = Visibility.Visible;
+						refreshWidgets();
+						return;
+					}
+					homeFullNote.Visibility = Visibility.Collapsed;
 					NotchEditing.SetWidgetVisible(id, v);
 				}, null, "setting-home-widget-" + id, () => NotchEditing.WidgetVisible(id)));
 			}
@@ -1445,10 +1469,6 @@ internal static class SettingsPages
 			WindowsBuddy.Services.PermissionStore.Update(p => p.SystemScreenTime = v);
 			if (v) { WindowsBuddy.Services.PcUptimeService.Instance.Start(); WindowsBuddy.Services.PcUptimeService.Instance.Refresh(); } else { WindowsBuddy.Services.PcUptimeService.Instance.Stop(); }
 		}, null, "setting-privacy-pc-screen-time", () => WindowsBuddy.Services.PermissionStore.Current.SystemScreenTime)));
-		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Agent prompts in Ayn", "Claude Code permission requests are shown in Ayn. Off by default. Same switch as AI Coding.", WindowsBuddy.Services.PermissionStore.Current.AgentBridge, delegate(bool v)
-		{
-			if (v) { WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.Enable(); } else { WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.Disable(); }
-		}, null, "setting-privacy-agent-bridge", () => WindowsBuddy.Services.PermissionStore.Current.AgentBridge)));
 		stackPanel.Children.Add(SUI.Group(SUI.ToggleRow("Mail and calendar connections", "Allow the Gmail IMAP sync and private iCal sync to run in the background. Both connections are optional and stay off by default. Your App Password and calendar address are encrypted with DPAPI on this PC.", WindowsBuddy.Services.PermissionStore.Current.PersonalIntegrations, delegate(bool v)
 		{
 			WindowsBuddy.Services.PermissionStore.Update(p => p.PersonalIntegrations = v);
@@ -2825,8 +2845,6 @@ internal static class SettingsPages
 	{
 		AICodingService ai = AICodingService.Instance;
 		NotchConfig cfg = NotchConfig.Instance;
-		page.Children.Add(SUI.SectionLabel("Agent bridge"));
-		page.Children.Add(AgentBridgeSettings.Build());
 		page.Children.Add(SUI.SectionLabel("Monthly budget"));
 		Border border = SUI.Group();
 		AICodingToolType[] array = new AICodingToolType[4]
@@ -2902,6 +2920,21 @@ internal static class SettingsPages
 	{
 		// Each section gets its own header: the Salat page must not show the Breaks & Meals title.
 		StackPanel page = Page(section == "salat" ? "salat" : section == "breaks" ? "breaks" : "extras");
+		if (section == "breaks")
+		{
+			// Break timer and hydration progress, the same views as the notch.
+			var breaks = new WindowsBuddy.Tools.Personal.BreaksTool();
+			page.Children.Add(breaks.CreateView());
+			breaks.OnActivated();
+				page.Children.Add(HydrationSettingsPanel.Build());
+		}
+		if (section == "salat")
+		{
+			// Prayer completion, date selector and streak summary, bound to salat-log.json.
+			var salat = new WindowsBuddy.Tools.Personal.SalatTool();
+			page.Children.Add(salat.CreateView());
+			salat.OnActivated();
+		}
 		AynExtrasService extras = AynExtrasService.Instance;
 		AynExtrasConfig cfg = extras.Config;
 
@@ -2948,8 +2981,8 @@ internal static class SettingsPages
 				cfg.MealEnabled = v;
 				cfg.Save();
 			}, null, "setting-extras-meals", () => cfg.MealEnabled),
-			SUI.Row("Lunch", "24-hour time", MakeBox(cfg.LunchTime, delegate(string v) { cfg.LunchTime = v; cfg.Save(); }, 90)),
-			SUI.Row("Dinner", "24-hour time", MakeBox(cfg.DinnerTime, delegate(string v) { cfg.DinnerTime = v; cfg.Save(); }, 90))
+			SUI.Row("Lunch", "24-hour time, for example 12:30", MealTimeEditor(cfg.LunchTime, delegate(string v) { cfg.LunchTime = v; cfg.Save(); })),
+			SUI.Row("Dinner", "24-hour time, for example 19:30", MealTimeEditor(cfg.DinnerTime, delegate(string v) { cfg.DinnerTime = v; cfg.Save(); }))
 		));
 
 		}
@@ -3154,6 +3187,7 @@ internal static class SettingsPages
 			SUI.Row("Disconnect", "Forgets the address on this PC", disconnect),
 			SUI.Row("Status", "", pill.Pill)));
 		page.Children.Add(SUI.Group(SUI.Row("No calendar of your own?", "Google's public Bangladesh holiday calendar", holidays)));
+		page.Children.Add(ComposioExpander());
 		page.Children.Add(SUI.SectionLabel("Today"));
 		page.Children.Add(SUI.Group(today));
 		page.Children.Add(SUI.SectionLabel("Next 7 days"));
@@ -3215,20 +3249,62 @@ internal static class SettingsPages
 		var chosen = WindowsBuddy.Extras.AiModels.AiModelCatalog.All.FirstOrDefault(m => m.Id == cfg.AiModelId) ?? recommended;
 
 		var hardwareText = SettingsTheme.Text(
-			FormatRam(hw.TotalRamBytes) + " RAM · " + (hw.GpuName ?? "no GPU detected") + " · Ollama is optional, not needed",
+			FormatRam(hw.TotalRamBytes) + " RAM · " + (hw.GpuName ?? "no GPU detected") + "",
 			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		var recommendText = SettingsTheme.Text("Recommended: " + recommended.Name, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		page.Children.Add(SUI.SectionLabel("This PC"));
 		page.Children.Add(SUI.Group(SUI.Row("Hardware", "Used to recommend a model that fits", hardwareText), SUI.Row("Suggestion", "Light models run on the CPU", recommendText)));
 
+		page.Children.Add(SUI.SectionLabel("Speech to text"));
+		page.Children.Add(SpeechModelCard());
+
+		page.Children.Add(SUI.SectionLabel("Graphics"));
+		page.Children.Add(GraphicsSettings.Build());
 		page.Children.Add(SUI.SectionLabel("Models"));
+		var importStatus = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var importButton = new SButton("Import .gguf file…");
+		importButton.Click += async delegate
+		{
+			var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "GGUF model (*.gguf)|*.gguf", Title = "Choose a .gguf model" };
+			if (dialog.ShowDialog() != true) return;
+			importStatus.Text = "Importing…";
+			try
+			{
+				var known = WindowsBuddy.Extras.AiModels.AiModelCatalog.All.Select(x => x.ToSpec());
+				var result = await Ayn.Agent.Models.ModelImporter.ImportAsync(dialog.FileName, WindowsBuddy.Extras.AiModels.AiModelCatalog.ModelsFolder, known, System.Threading.CancellationToken.None);
+				importStatus.Text = "Imported " + System.IO.Path.GetFileName(result.Path) + ". "
+                    + (result.KnownModelId != null ? "It matches the catalogue checksum." : "Its checksum is not in the catalogue, so it is used as is.")
+                    + " Choose it in the list to use it.";
+			}
+			catch (Exception ex)
+			{
+				importStatus.Text = "Import failed: " + ex.Message;
+			}
+		};
+		page.Children.Add(SUI.Group(SUI.Row("Import a model", "Copy a .gguf file you already have into Ayn's models folder", SUI.ButtonBar(importButton)), SUI.Row("Import status", "", importStatus)));
+
 		var list = new StackPanel();
 		foreach (var model in WindowsBuddy.Extras.AiModels.AiModelCatalog.All)
 		{
 			var m = model;
+			var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
 			var status = SettingsTheme.Text(StatusText(m, chosen), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 			var progress = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-			var action = new SButton(WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? (chosen.Id == m.Id ? "In use" : "Use this model") : "Download (" + (m.ApproxBytes / 1048576) + " MB)");
+			var action = new SButton(WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? (chosen.Id == m.Id ? "In use" : "Use this model") : "Download (" + (m.ExpectedBytes / 1048576) + " MB)");
+			var pause = new SButton("Pause");
+			var verify = new SButton("Verify");
+			var delete = new SButton("Delete");
+
+			Action refresh = delegate
+			{
+				bool have = WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m);
+				bool busy = WindowsBuddy.Extras.AiModels.ModelDownloads.IsRunning(m);
+				action.IsEnabled = !busy && (!have || chosen.Id != m.Id);
+				pause.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+				verify.IsEnabled = have && !busy;
+				delete.IsEnabled = have && !busy;
+			};
+
 			action.Click += async delegate
 			{
 				if (WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m))
@@ -3238,33 +3314,83 @@ internal static class SettingsPages
 					status.Text = "Selected. It loads the next time Ayn chats.";
 					return;
 				}
-				action.IsEnabled = false;
-				var report = new Progress<double>(p => progress.Text = "Downloading " + (int)(p * 100) + "%");
+				var consent = ModelConsent.Ask(System.Windows.Window.GetWindow(action), m);
+				if (consent == null) return;
+				progress.Text = "Downloading…";
 				try
 				{
-					await WindowsBuddy.Extras.AiModels.ModelDownloader.DownloadAsync(m, report, System.Threading.CancellationToken.None);
-					progress.Text = "Downloaded.";
-					status.Text = "Downloaded to this PC. Choose it to use it.";
+					await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(m, consent);
+					if (WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m))
+					{
+						progress.Text = "Downloaded and checked.";
+						status.Text = "Downloaded to this PC. Choose it to use it.";
+					}
 				}
 				catch (Exception ex)
 				{
-					progress.Text = "Download failed: " + ex.Message;
+					progress.Text = DownloadDiagnostics.Describe(ex);
 				}
-				finally
-				{
-					action.IsEnabled = true;
-				}
+				refresh();
 			};
-			var delete = new SButton("Delete");
-			delete.Click += delegate
+			pause.Click += delegate
+			{
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Pause(m);
+				progress.Text = "Pausing… the partial file is kept and resumes next time.";
+			};
+			verify.Click += async delegate
+			{
+				progress.Text = "Checking the file…";
+				var installer = new Ayn.Agent.Models.ModelInstaller(WindowsBuddy.Extras.AiModels.AiModelCatalog.ModelsFolder);
+				bool ok = await installer.VerifyInstalledAsync(m.ToSpec(), System.Threading.CancellationToken.None);
+				progress.Text = ok ? "Checksum matches." : "Checksum does not match. The file was moved to quarantine. Download it again.";
+				refresh();
+			};
+			delete.Click += async delegate
 			{
 				if (!WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m)) return;
+				var loaded = WindowsBuddy.Extras.AiModels.AppInference.Runtime.LoadedModelPath;
+				if (loaded != null && string.Equals(loaded, WindowsBuddy.Extras.AiModels.AiModelCatalog.PathFor(m), StringComparison.OrdinalIgnoreCase))
+				{
+					// Free the memory first, so the file is not in use when it is deleted.
+					await WindowsBuddy.Extras.AiModels.AppInference.Runtime.UnloadAsync();
+				}
 				WindowsBuddy.Extras.AiModels.AiModelCatalog.Delete(m);
 				if (cfg.AiModelId == m.Id) { cfg.AiModelId = ""; cfg.Save(); }
 				status.Text = "Deleted from this PC.";
 				progress.Text = "";
+				refresh();
 			};
-			list.Children.Add(SUI.Group(SUI.Row(m.Name, m.Note, SUI.ButtonBar(action, delete)), SUI.Row("Status", "", status), SUI.Row("Progress", "", progress)));
+
+			Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onProgress = (model2, p) =>
+			{
+				if (model2.Id != m.Id) return;
+				dispatcher.BeginInvoke(new Action(() => { progress.Text = "Downloading " + (int)(p * 100) + "%"; refresh(); }));
+			};
+			Action<WindowsBuddy.Extras.AiModels.LocalModel> onPaused = model2 =>
+			{
+				if (model2.Id != m.Id) return;
+				dispatcher.BeginInvoke(new Action(() => { progress.Text = "Paused. Press Download to resume."; refresh(); }));
+			};
+			Action<WindowsBuddy.Extras.AiModels.LocalModel, Exception> onFailed = (model2, ex) =>
+			{
+				if (model2.Id != m.Id) return;
+				dispatcher.BeginInvoke(new Action(() => { progress.Text = DownloadDiagnostics.Describe(ex); refresh(); }));
+			};
+			WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onProgress;
+			WindowsBuddy.Extras.AiModels.ModelDownloads.Paused += onPaused;
+			WindowsBuddy.Extras.AiModels.ModelDownloads.Failed += onFailed;
+			list.Unloaded += delegate
+			{
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onProgress;
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Paused -= onPaused;
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Failed -= onFailed;
+			};
+
+			list.Children.Add(SUI.Group(
+				SUI.Row(m.Name, m.Tier + " · " + m.Note, SUI.ButtonBar(action, pause, verify, delete)),
+				SUI.Row("Status", "", status),
+				SUI.Row("Progress", "", progress)));
+			refresh();
 		}
 		page.Children.Add(list);
 		page.Children.Add(SUI.SectionLabel("Voice"));
@@ -3292,6 +3418,195 @@ internal static class SettingsPages
 		return page;
 	}
 
+	/// <summary>Whisper speech model: status, download with live progress, and delete. Shares downloads with the notch and onboarding.</summary>
+	private static StackPanel SpeechModelCard()
+	{
+		var m = WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperTiny;
+		var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+		var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var progress = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var download = new SButton("Download (" + (m.ExpectedBytes / 1048576) + " MB)");
+		var delete = new SButton("Delete");
+
+		Action refresh = delegate
+		{
+			bool have = WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m);
+			bool busy = WindowsBuddy.Extras.AiModels.ModelDownloads.IsRunning(m);
+			status.Text = busy ? "Downloading" : (have ? "Ready" : "Not downloaded");
+			download.IsEnabled = !have && !busy;
+			delete.IsEnabled = have && !busy;
+		};
+
+		download.Click += async delegate
+		{
+			download.IsEnabled = false;
+			try
+			{
+				var consent = ModelConsent.Ask(System.Windows.Window.GetWindow(download), m);
+				if (consent == null) { download.IsEnabled = true; return; }
+				await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(m, consent);
+				progress.Text = "Downloaded.";
+			}
+			catch (Exception ex)
+			{
+				progress.Text = DownloadDiagnostics.Describe(ex) + " (details in voice.log)";
+			}
+			refresh();
+		};
+		delete.Click += delegate
+		{
+			if (!WindowsBuddy.Extras.AiModels.AiModelCatalog.Delete(m)) return;
+			progress.Text = "Deleted from this PC.";
+			refresh();
+		};
+
+		Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onProgress = delegate(WindowsBuddy.Extras.AiModels.LocalModel model, double p)
+		{
+			if (model.Id != m.Id) return;
+			ui.BeginInvoke(new Action(delegate
+			{
+				progress.Text = "Downloading " + (int)(p * 100) + "%";
+				refresh();
+			}));
+		};
+		WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onProgress;
+
+		var card = new StackPanel();
+		card.Children.Add(SUI.Group(
+			SUI.Row(m.Name, m.Note, SUI.ButtonBar(download, delete)),
+			SUI.Row("Status", "", status),
+			SUI.Row("Progress", "", progress)));
+		card.Unloaded += delegate { WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onProgress; };
+		refresh();
+		return card;
+	}
+
+	/// <summary>
+	/// A meal time (HH:mm, 24-hour) with an explicit Save button. Nothing is saved until the button is pressed, and
+	/// an invalid time is refused with a message.
+	/// </summary>
+	private static StackPanel MealTimeEditor(string current, Action<string> save)
+	{
+		var box = new System.Windows.Controls.TextBox
+		{
+			Width = 90.0,
+			Height = 28.0,
+			Text = current ?? "",
+			Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
+			Foreground = Brushes.White,
+			BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+			BorderThickness = new Thickness(1),
+			Padding = new Thickness(6, 4, 6, 4),
+		};
+		var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var saveButton = new SButton("Save", SButtonKind.Primary);
+		saveButton.Click += delegate
+		{
+			if (!TimeOnly.TryParseExact(box.Text.Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
+			{
+				status.Text = "Use 24-hour time, for example 12:30.";
+				status.Foreground = SettingsTheme.Danger;
+				return;
+			}
+			var formatted = time.ToString("HH:mm", CultureInfo.InvariantCulture);
+			save(formatted);
+			box.Text = formatted;
+			status.Text = "Saved.";
+			status.Foreground = SettingsTheme.TextSecondary;
+		};
+		var row = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+		row.Children.Add(box);
+		row.Children.Add(saveButton);
+		var host = new StackPanel();
+		host.Children.Add(row);
+		host.Children.Add(status);
+		return host;
+	}
+
+	/// <summary>
+	/// Collapsed "1-Click Pro Mode (Optional)" section. Holds the optional Composio key in the encrypted vault.
+	/// Quick Mode (App Password, iCal) stays the default and is not affected by this section.
+	/// </summary>
+	private static StackPanel ComposioExpander()
+	{
+		var vault = CredentialVaultService.ForUser;
+		var body = new StackPanel { Visibility = Visibility.Collapsed };
+		var status = SettingsTheme.Text(WindowsBuddy.Extras.CredentialVaultService.ComposioStatus(vault.Data), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+		var key = ConnectorKit.CleanPasswordBox();
+		// The PasswordBox template ignores its own fill and border, so it sits inside a bordered frame with the same
+		// surface as the Latitude and Longitude boxes. The hint shows until something is typed.
+		key.Height = 28;
+		key.Background = Brushes.Transparent;
+		key.Foreground = Brushes.White;
+		key.BorderThickness = new Thickness(0);
+		key.Padding = new Thickness(6, 4, 6, 4);
+		var keyHint = new TextBlock
+		{
+			Text = "Paste your ck_… key",
+			Foreground = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)),
+			IsHitTestVisible = false,
+			VerticalAlignment = VerticalAlignment.Center,
+			Margin = new Thickness(10, 0, 0, 0),
+		};
+		key.PasswordChanged += delegate { keyHint.Visibility = string.IsNullOrEmpty(key.Password) ? Visibility.Visible : Visibility.Collapsed; };
+		var keyGrid = new Grid();
+		keyGrid.Children.Add(key);
+		keyGrid.Children.Add(keyHint);
+		var keyFrame = new Border
+		{
+			Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
+			BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+			BorderThickness = new Thickness(1),
+			CornerRadius = new CornerRadius(8),
+			MinWidth = 220,
+			Width = 300,
+			Height = 32,
+			Child = keyGrid,
+		};
+		var save = new SButton("Save", SButtonKind.Primary);
+		var clear = new SButton("Clear", SButtonKind.Danger);
+		save.Click += delegate
+		{
+			try
+			{
+				vault.SetComposioKey(key.Password);
+				key.Password = "";
+				status.Text = WindowsBuddy.Extras.CredentialVaultService.ComposioStatus(vault.Data);
+			}
+			catch (Exception ex)
+			{
+				status.Text = ex.Message;
+				status.Foreground = SettingsTheme.Danger;
+			}
+		};
+		clear.Click += delegate
+		{
+			vault.ClearComposioKey();
+			key.Password = "";
+			status.Text = WindowsBuddy.Extras.CredentialVaultService.ComposioStatus(vault.Data);
+		};
+		body.Children.Add(SUI.Note("Optional. Only for 1-Click Pro Mode through Composio. Quick Mode above does not need a key. The key is encrypted on this PC."
+			+ "\n\nHow to get a Composio key:\n1. Sign in at composio.dev (create a free account if you do not have one).\n"
+			+ "2. Open the dashboard and find the API keys page (look for \"API Keys\" in the settings or developer area).\n"
+			+ "3. Create a new key, copy it, and paste it into the box below. Keys start with \"ck_\"."));
+		body.Children.Add(SUI.Group(
+			SUI.Row("Composio API key", "Masked after saving", keyFrame),
+			SUI.Row("Status", "", status),
+			SUI.Row("Actions", "", SUI.ButtonBar(save, clear))));
+
+		var toggle = new SButton("1-Click Pro Mode (Optional)  ▸");
+		toggle.Click += delegate
+		{
+			bool open = body.Visibility != Visibility.Visible;
+			body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+		};
+		var host = new StackPanel();
+		host.Children.Add(SUI.SectionLabel("Pro mode"));
+		host.Children.Add(SUI.Group(SUI.Row("1-Click Pro Mode (Optional)", "Quick Mode stays the default", toggle)));
+		host.Children.Add(body);
+		return host;
+	}
+
 	private static string StatusText(WindowsBuddy.Extras.AiModels.LocalModel m, WindowsBuddy.Extras.AiModels.LocalModel chosen)
 	{
 		if (m.Id == chosen.Id) return WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? "Downloaded · in use" : "Chosen · not downloaded yet";
@@ -3304,6 +3619,10 @@ internal static class SettingsPages
 	{
 		var vault = CredentialVaultService.ForUser;
 		var page = Page("mail");
+		// Unread count, latest messages, notes and agenda, and the Extract Email Agenda button. Same view as the notch.
+		var mailPanel = new WindowsBuddy.Tools.Personal.MailTool();
+		page.Children.Add(mailPanel.CreateView());
+		mailPanel.OnActivated();
 		var address = ConnectField(vault.Data.GmailAddress, 280);
 		var password = ConnectorKit.CleanPasswordBox();
 		password.Width = 280;
@@ -3373,6 +3692,7 @@ internal static class SettingsPages
 		page.Children.Add(SUI.SectionLabel("Inbox preview"));
 		page.Children.Add(SUI.Group(SUI.Row("AI briefing", "Summarize unread mail with the local assistant", summarize)));
 		page.Children.Add(SUI.Group(latest));
+		page.Children.Add(ComposioExpander());
 		if (vault.Data.HasGmail) _ = LoadMailAsync(latest, pill.Text);
 		return page;
 	}

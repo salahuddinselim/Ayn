@@ -357,6 +357,17 @@ public class BuddyToolLauncher : Border
 			where t.Id != "settings" && t.Id != "notch_customization" && (!widgets || NotchEditing.Widgets.Contains(t.Id))
 			where Keywords(t.Id).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
 			select t).ToList();
+		if (widgets)
+		{
+			// Home widgets with no dock tab of their own (Now Playing, Water, ...) are listed too, so they can be placed.
+			foreach (string widgetId in NotchEditing.Widgets)
+			{
+				if (ToolRegistry.Instance.GetTool(widgetId) == null && Keywords(widgetId).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+				{
+					list.Add(new WindowsBuddy.Tools.WidgetOnlyTool(widgetId));
+				}
+			}
+		}
 		bool[] array = new bool[2] { true, false };
 		foreach (bool present in array)
 		{

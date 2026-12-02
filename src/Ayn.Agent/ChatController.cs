@@ -1,3 +1,4 @@
+using Ayn.Agent.Inference;
 using System.Text;
 
 namespace Ayn.Agent;
@@ -276,11 +277,8 @@ public sealed class ChatController : IAsyncDisposable
 
     private static string Describe(Exception ex, bool generating)
     {
-        if (!generating)
-            return "The AI agent could not start: " + ex.Message;
-        if (ex is HttpRequestException)
-            return "The local AI runtime (Ollama) is not reachable on localhost:11434. Install and start Ollama, then press Retry.";
-        return "The reply failed (" + ex.GetType().Name + "). Press Retry to try again.";
+        if (!generating) return "The AI agent could not start: " + ex.Message;
+        return InferenceDiagnostics.Describe(ex);
     }
 
     private void ThrowIfBusy()

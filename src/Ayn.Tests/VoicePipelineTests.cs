@@ -34,9 +34,7 @@ public class VoicePipelineTests
         await transcriber.LoadAsync();
         var heard = await transcriber.TranscribeAsync(pcm);
 
-        using var chat = new LocalChat();
-        await chat.LoadAsync(chatModel);
-        var reply = await chat.AskAsync(heard, maxTokens: 120);
+        var reply = await WindowsBuddy.Extras.AiModels.AppInference.AskAsync("You are a helpful assistant.", heard, 120, default);
 
         File.AppendAllText(Path.Combine(Path.GetTempPath(), "ayn-llm-results.txt"),
             $"== voice pipeline\nheard: {heard}\nreply: {reply}\n\n");

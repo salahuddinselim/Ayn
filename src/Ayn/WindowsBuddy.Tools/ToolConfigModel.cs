@@ -6,6 +6,9 @@ public class ToolConfigModel
 {
 	public bool CapsuleEnabled { get; set; }
 
+	/// <summary>Chimes for Salat, breaks, water, mail and calendar. Off silences them.</summary>
+	public bool NotificationSounds { get; set; } = true;
+
 	public string PrimaryCollapsedToolId { get; set; }
 
 	public string HoverSensitivity { get; set; }
@@ -35,7 +38,7 @@ public class ToolConfigModel
 		Position = "center";
 		PinnedDisplay = "primary";
 		StartWithWindows = false;
-		OpenOn = "hover";
+		OpenOn = NotchOpenTriggerRules.DefaultStored;
 		HoverDelayMs = -1;
 		Tools = new List<ToolItemConfig>();
 	}

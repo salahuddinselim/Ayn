@@ -266,7 +266,7 @@ public sealed class AssistantTool : IBuddyTool
     private string StatusText(ChatState state) => state switch
     {
         ChatState.Empty => "Create a new chat to begin.",
-        ChatState.Ready => "Ready.",
+        ChatState.Ready => "Ready." + (WindowsBuddy.Extras.AiModels.AppInference.Runtime.FallbackReason is { } fallback ? " " + fallback : ""),
         ChatState.Initializing => "Starting the AI agent. Your message is saved and will be sent.",
         ChatState.Generating => "Writing the reply…",
         ChatState.Cancelled => "Stopped. The partial reply was kept.",

@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using WindowsBuddy.BuddyCapsule.Activity;
 using WindowsBuddy.BuddyCapsule.Behavior;
 using WindowsBuddy.BuddyCapsule.Theme;
+using WindowsBuddy.Extras;
 using WindowsBuddy.Services;
 
 namespace WindowsBuddy.Tools.Calendar;
@@ -159,6 +160,14 @@ public sealed class CalendarService
 		_path = Path.Combine(_dir, "calendar.json");
 		PersistenceHelper.RegisterExitFlush("calendar", Flush);
 		Load();
+		GoogleIcsCalendarService.Instance.Synced += delegate
+		{
+			Post(delegate
+			{
+				_version++;
+				Raise();
+			});
+		};
 		CalendarFeeds.Instance.Changed += delegate
 		{
 			Post(delegate
@@ -1263,6 +1272,23 @@ public sealed class CalendarService
 					Color = subscription.Color
 				});
 			}
+		}
+		// Google Calendar (private iCal feed). Read from its cache, so this never touches the network.
+		foreach (CalendarOccurrence g in GoogleIcsCalendarService.Instance.Events(from, to))
+		{
+			into.Add(new CalOccurrence
+			{
+				Kind = OccKind.Subscribed,
+				SourceId = "google-ics",
+				SourceName = "Google Calendar",
+				Id = g.Title + "|" + g.Start.Ticks,
+				Title = g.Title,
+				Location = g.Location,
+				Start = g.Start,
+				End = g.End ?? (g.AllDay ? g.Start.AddDays(1.0) : g.Start.AddHours(1.0)),
+				AllDay = g.AllDay,
+				Color = CalColor.Blue
+			});
 		}
 	}
 

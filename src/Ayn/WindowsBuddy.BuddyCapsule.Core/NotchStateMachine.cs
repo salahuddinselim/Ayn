@@ -98,6 +98,9 @@ public sealed class NotchStateMachine
 
 	public bool OpensOnClick { get; private set; }
 
+	/// <summary>When false, a click on the resting pill does not open the notch (Hover mode).</summary>
+	public bool ClickOpens { get; private set; } = true;
+
 	public int WatchdogResets { get; private set; }
 
 	public Func<bool> ImmediateRecovery { get; set; }
@@ -195,6 +198,20 @@ public sealed class NotchStateMachine
 		OpensOnClick = opensOnClick;
 		_phaseSinceMs = _sched.NowMs;
 		ScheduleWatchdog();
+	}
+
+	/// <summary>Applies the Hover / Click / Both setting. Hover is the pointer dwell; Click gates clicks on the pill.</summary>
+	public void ConfigureTrigger(WindowsBuddy.Tools.NotchOpenTrigger trigger, int hoverDelayMs)
+	{
+		ClickOpens = WindowsBuddy.Tools.NotchOpenTriggerRules.ClickOpens(trigger);
+		Configure(hoverDelayMs, !WindowsBuddy.Tools.NotchOpenTriggerRules.HoverOpens(trigger));
+	}
+
+	/// <summary>A click on the resting pill. Ignored when the trigger is Hover-only.</summary>
+	public void RequestClickExpand(string source)
+	{
+		if (!ClickOpens) return;
+		Click(source);
 	}
 
 	public void Configure(int hoverDelayMs, bool opensOnClick)

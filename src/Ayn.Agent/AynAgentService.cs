@@ -1,10 +1,11 @@
+using Ayn.Agent.Inference;
 using System.Text;
 
 namespace Ayn.Agent;
 
 public sealed record AgentConfig
 {
-    public string Model { get; set; } = OllamaLlm.CpuModels[0];
+    public string Model { get; set; } = "";
     public int MaxToolRounds { get; set; } = 4;
     public bool PlanMode { get; set; }
     public string? Goal { get; set; }
@@ -12,12 +13,12 @@ public sealed record AgentConfig
 
 public sealed class AynAgentService
 {
-    private readonly IAynLlm _llm;
+    private readonly IInferenceProvider _llm;
     private readonly AynToolRegistry _tools;
     private readonly AynSessionStore _sessions;
     private readonly AgentConfig _config;
 
-    public AynAgentService(IAynLlm llm, AynToolRegistry tools, AynSessionStore sessions, AgentConfig? config = null)
+    public AynAgentService(IInferenceProvider llm, AynToolRegistry tools, AynSessionStore sessions, AgentConfig? config = null)
     {
         _llm = llm;
         _tools = tools;
@@ -64,7 +65,7 @@ public sealed class AynAgentService
             for (var round = 0; round <= _config.MaxToolRounds; round++)
             {
                 var chunkText = new StringBuilder();
-                await foreach (var chunk in _llm.StreamAsync(messages, _config.Model, ct).ConfigureAwait(false))
+                await foreach (var chunk in _llm.StreamChatAsync(messages, new InferenceOptions(), ct).ConfigureAwait(false))
                 {
                     ct.ThrowIfCancellationRequested();
                     chunkText.Append(chunk);

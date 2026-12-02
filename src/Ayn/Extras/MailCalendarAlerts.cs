@@ -102,7 +102,7 @@ public sealed class MailCalendarAlerts
             {
                 var newest = snapshot.Latest.FirstOrDefault();
                 var text = newest == null ? "You have new mail." : newest.Subject + " · from " + newest.From;
-                Show("Mail · " + snapshot.Unread + " unread", text);
+                ShowMailPill("Mail · " + snapshot.Unread + " unread", text);
             }
         }
         catch (Exception ex)
@@ -155,6 +155,17 @@ public sealed class MailCalendarAlerts
         {
             TransactionLogger.Warn("Calendar check failed: " + ex.Message);
         }
+    }
+
+    /// <summary>New mail goes to the resting notch pill. Tapping it opens the Mail tab. A toast is the fallback only.</summary>
+    private static void ShowMailPill(string title, string message)
+    {
+        var type = WindowsBuddy.BuddyCapsule.Activity.ActivityType.MailAlert;
+        WindowsBuddy.BuddyCapsule.Activity.ReminderDelivery.Deliver(type, delegate
+        {
+            WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.PublishNudge(
+                "mail", type, title, message, AynNudgeRouting.GlyphFor(type), AynNudgeRouting.ToolFor(type), TimeSpan.FromSeconds(8));
+        }, title, message, null, alwaysToast: false);
     }
 
     private static void Show(string title, string message)

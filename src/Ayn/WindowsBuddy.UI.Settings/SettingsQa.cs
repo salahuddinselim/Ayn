@@ -285,7 +285,7 @@ public static class SettingsQa
 				sTextBox2.Text = "hover";
 				Pump();
 				CaptureContent(current, Path.Combine(outDir, "55_search_hover.png"));
-				check(SettingsSearch.Find("hover").Any((SettingsSearch.Hit h) => h.Title == "Opens on"), "search finds Opens on");
+				check(SettingsSearch.Find("hover").Any((SettingsSearch.Hit h) => h.Title == "Open trigger"), "search finds Open trigger");
 				check(!SettingsSearch.Find("animation speed").Any((SettingsSearch.Hit h) => h.Title == "Animation speed") && !SettingsSearch.Find("hover").Any((SettingsSearch.Hit h) => h.Title == "Open on hover"), "removed Animation speed / Open on hover settings are not searchable");
 				check(SettingsSearch.Find("celsius").Any((SettingsSearch.Hit h) => h.Page == "general"), "search finds Temperature by keyword");
 				check(SettingsSearch.Find("update").Any((SettingsSearch.Hit h) => h.Page == "updates"), "search finds Updates on Updates & Updates");

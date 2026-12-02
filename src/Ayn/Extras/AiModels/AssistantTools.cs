@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using WindowsBuddy.Tools.Personal;
+using WindowsBuddy.Tools.ScreenTime;
 using WindowsBuddy.Tools.Weather;
 
 namespace WindowsBuddy.Extras.AiModels;
@@ -18,6 +20,10 @@ public enum AssistantIntent
     AddTask,
     SummarizeInbox,
     MorningBriefing,
+    NextSalat,
+    Weather,
+    ScreenTime,
+    EmailAgenda,
 }
 
 /// <summary>
@@ -31,6 +37,10 @@ public static class AssistantRouter
     private static readonly string[] TaskWords = { "task", "todo", "to-do", "to do", "টাস্ক", "কাজ" };
     private static readonly string[] BriefingWords = { "briefing", "morning", "daily", "overview", "ব্রিফিং", "সকাল", "আজকের" };
     private static readonly string[] SummarizeWords = { "summarize", "summary", "brief me", "সারাংশ" };
+    private static readonly string[] AgendaWords = { "agenda", "notes", "action items", "to do from" };
+    private static readonly string[] SalatWords = { "salat", "salah", "prayer", "namaz", "সালাত", "নামাজ" };
+    private static readonly string[] WeatherWords = { "weather", "temperature", "আবহাওয়া" };
+    private static readonly string[] ScreenTimeWords = { "screen time", "screentime", "স্ক্রিন টাইম" };
     private static readonly string[] AddTaskPrefixes = { "add task ", "add todo ", "add to-do ", "new task " };
 
     public static AssistantIntent Route(string text)
@@ -41,9 +51,14 @@ public static class AssistantRouter
         if (AddTaskPrefixes.Any(p => lower.StartsWith(p, StringComparison.Ordinal))) return AssistantIntent.AddTask;
         if (SummarizeWords.Any(w => lower.Contains(w)) && MailWords.Any(w => lower.Contains(w)))
             return AssistantIntent.SummarizeInbox;
+        if (AgendaWords.Any(w => lower.Contains(w)) && MailWords.Any(w => lower.Contains(w)))
+            return AssistantIntent.EmailAgenda;
         if (MailWords.Any(w => lower.Contains(w))) return AssistantIntent.UnreadMail;
         if (CalendarWords.Any(w => lower.Contains(w))) return AssistantIntent.TodayEvents;
         if (TaskWords.Any(w => lower.Contains(w))) return AssistantIntent.OpenTasks;
+        if (SalatWords.Any(w => lower.Contains(w))) return AssistantIntent.NextSalat;
+        if (WeatherWords.Any(w => lower.Contains(w))) return AssistantIntent.Weather;
+        if (ScreenTimeWords.Any(w => lower.Contains(w))) return AssistantIntent.ScreenTime;
         return AssistantIntent.Chat;
     }
 
@@ -79,6 +94,14 @@ public static class AssistantTools
                 return AddTask(AssistantRouter.TaskTitle(text));
             case AssistantIntent.MorningBriefing:
                 return await MorningBriefingAsync(ct);
+            case AssistantIntent.EmailAgenda:
+                return await EmailAgendaAsync(ct);
+            case AssistantIntent.NextSalat:
+                return NextSalat(AynExtrasService.Instance.TodayPrayers(), DateTime.Now);
+            case AssistantIntent.Weather:
+                return WeatherSummary(WeatherService.Existing?.Current);
+            case AssistantIntent.ScreenTime:
+                return ScreenTimeSummary();
             default:
                 throw new InvalidOperationException("Chat is answered by the model, not by a tool.");
         }
@@ -118,13 +141,54 @@ public static class AssistantTools
         return string.Join("\n", lines);
     }
 
+    /// <summary>Days ahead that the calendar question covers. Events such as 5 Dec must not be missed.</summary>
+    public const int CalendarHorizonDays = 14;
+
+    /// <summary>Today and the next <see cref="CalendarHorizonDays"/> days. Non-today events carry their date.</summary>
     public static async Task<string> TodayEventsAsync(CancellationToken ct = default)
     {
         if (!GoogleIcsCalendarService.Instance.IsConfigured)
             return "Add your private calendar address in Settings → Google Calendar.";
         var snapshot = await GoogleIcsCalendarService.Instance.SyncAsync(false, ct);
-        var events = GoogleIcsCalendarService.Instance.Today(DateTime.Now);
-        return FormatEvents("Today", events, snapshot.FromCache);
+        var now = DateTime.Now;
+        var events = GoogleIcsCalendarService.Instance.Upcoming(CalendarHorizonDays, now);
+        return CalendarHorizonSummary(events, now, CalendarHorizonDays, snapshot.FromCache);
+    }
+
+    /// <summary>
+    /// The spoken calendar answer: today first, then later days with their date. Pure, so the 14-day
+    /// horizon is unit-tested without the feed.
+    /// </summary>
+    public static string CalendarHorizonSummary(IReadOnlyList<CalendarOccurrence> events, DateTime now, int days, bool cached)
+    {
+        var today = now.Date;
+        var list = (events ?? Array.Empty<CalendarOccurrence>())
+            .Where(e => e.Start.Date >= today && e.Start.Date < today.AddDays(Math.Max(1, days)))
+            .OrderBy(e => e.Start)
+            .ToList();
+        if (list.Count == 0)
+            return "Nothing scheduled in the next " + days + " days." + (cached ? " (cached)" : "");
+
+        var todayItems = list.Where(e => e.Start.Date == today).ToList();
+        var later = list.Where(e => e.Start.Date != today).ToList();
+        var parts = new List<string>();
+        if (todayItems.Count > 0) parts.Add("Today: " + string.Join("; ", todayItems.Select(Describe)));
+        else parts.Add("Today: nothing scheduled");
+        if (later.Count > 0) parts.Add("Coming up: " + string.Join("; ", later.Select(e => e.Start.ToString("ddd d MMM", CultureInfo.InvariantCulture) + " " + Describe(e))));
+        return string.Join(". ", parts) + (cached ? " (cached)" : "");
+    }
+
+    private static string Describe(CalendarOccurrence e) =>
+        (e.AllDay ? "all day" : e.Start.ToString("h:mm tt", CultureInfo.InvariantCulture)) + " " + e.Title
+        + (string.IsNullOrWhiteSpace(e.Location) ? "" : " at " + e.Location);
+
+    /// <summary>Recent unread mail, the latest subjects and senders, and the agenda items found in them.</summary>
+    public static async Task<string> EmailAgendaAsync(CancellationToken ct = default)
+    {
+        if (!GmailImapService.Instance.IsConfigured)
+            return "Gmail is not connected. Add your address and App Password in Settings → Mail.";
+        var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
+        return MailOverview.Summarize(snapshot);
     }
 
     public static async Task<string> UpcomingEventsAsync(int days = 7, CancellationToken ct = default)
@@ -177,6 +241,28 @@ public static class AssistantTools
         if (string.IsNullOrWhiteSpace(subject)) return false;
         string[] words = { "action", "reply", "urgent", "deadline", "approve", "review", "invite", "rsvp", "follow up", "due" };
         return words.Any(w => subject.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
+    /// <summary>The next prayer after <paramref name="now"/>, or a plain "none left today" line.</summary>
+    public static string NextSalat(IEnumerable<AynPrayerTime> prayers, DateTime now)
+    {
+        var next = prayers.Where(p => p.Time > now).OrderBy(p => p.Time).FirstOrDefault();
+        return next is null
+            ? "No prayer left today."
+            : "Next Salat: " + next.Name + " at " + next.Time.ToString("h:mm tt");
+    }
+
+    public static string WeatherSummary(WindowsBuddy.Tools.Weather.WeatherData weather)
+    {
+        if (weather == null || !weather.IsConfigured || weather.IsOffline)
+            return "Weather is not available right now.";
+        return "Weather: " + Math.Round(weather.Temperature) + "°C, " + weather.Condition + " in " + weather.City + ".";
+    }
+
+    public static string ScreenTimeSummary()
+    {
+        var total = ScreenTimeService.Instance.TodayTotalFormatted;
+        return string.IsNullOrWhiteSpace(total) ? "No screen time recorded today." : "Screen time today: " + total + ".";
     }
 
     public static string OpenTasks()

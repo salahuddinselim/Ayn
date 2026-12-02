@@ -539,6 +539,7 @@ public class SystemTool : IBuddyTool
 		Place(grid2, BuildNetworkCard(), 0, 2);
 		Place(grid2, BuildPerformanceCard(), 2, 0);
 		Place(grid2, BuildVolumeCard(), 2, 2);
+		// Power use is its own card under the grid. It takes space only while the PC is on AC power (see UpdatePowerUsage).
 		_root = grid2;
 		RefreshAll();
 		return grid2;
@@ -620,8 +621,24 @@ public class SystemTool : IBuddyTool
 
 	private FrameworkElement BuildBatteryCard()
 	{
-		BuddyThemeCard card;
-		Grid grid = NewCard(out card);
+		// One Power cell, split in two: the left half is the power status (AC power or battery), the right half is the
+		// electricity usage. The left half keeps all the status content that ApplyBattery updates.
+		var card = new BuddyThemeCard
+		{
+			Cursor = Cursors.Arrow,
+			Focusable = false
+		};
+		KeyboardNavigation.SetIsTabStop(card, isTabStop: false);
+		var split = new Grid { Height = 88.0, ClipToBounds = false };
+		split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+		split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+		card.Child = split;
+		Grid grid = new Grid { Height = 88.0, ClipToBounds = false };
+		Grid.SetColumn(grid, 0);
+		split.Children.Add(grid);
+		var usage = BuildUsageHalf();
+		Grid.SetColumn(usage, 1);
+		split.Children.Add(usage);
 		grid.Children.Add(Header("battery_10", "Battery", out _batIcon, out _batLabel));
 		_batHealth = BuddyTheme.SecondaryText(string.Empty);
 		_batHealth.HorizontalAlignment = HorizontalAlignment.Right;
@@ -671,12 +688,87 @@ public class SystemTool : IBuddyTool
 		return card;
 	}
 
+	private TextBlock _todayValue;
+	private TextBlock _monthValue;
+	private TextBlock _costValue;
+	private DateTime _lastPowerTick = DateTime.MinValue;
+	private TimeSpan _pendingPower;
+
+	/// <summary>
+	/// The right half of the Power cell: electricity used today, this month, and the cost on the month total. The
+	/// unit price and average load are set in Settings, because the cell is too small for the inputs.
+	/// </summary>
+	private FrameworkElement BuildUsageHalf()
+	{
+		var panel = new StackPanel { Margin = new Thickness(14.0, 10.0, 12.0, 8.0), VerticalAlignment = VerticalAlignment.Center };
+		panel.Children.Add(BuddyTheme.SecondaryText("Electricity usage"));
+		_todayValue = UsageRow(panel, "Today");
+		_monthValue = UsageRow(panel, "This month");
+		_costValue = UsageRow(panel, "Cost");
+		return new Border
+		{
+			BorderThickness = new Thickness(1.0, 0.0, 0.0, 0.0),
+			BorderBrush = BuddyTheme.Track,
+			Child = panel,
+		};
+	}
+
+	/// <summary>One label and value line in the usage half. Returns the value so it can be updated.</summary>
+	private static TextBlock UsageRow(StackPanel panel, string label)
+	{
+		var row = new Grid { Margin = new Thickness(0.0, 3.0, 0.0, 0.0) };
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+		row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+		var name = BuddyTheme.SecondaryText(label);
+		Grid.SetColumn(name, 0);
+		row.Children.Add(name);
+		var value = BuddyTheme.SecondaryText("--");
+		value.FontWeight = FontWeights.SemiBold;
+		Grid.SetColumn(value, 1);
+		row.Children.Add(value);
+		panel.Children.Add(row);
+		return value;
+	}
+
+	/// <summary>
+	/// Adds the time since the last refresh to the AC total when on AC power. Time is saved in one-minute batches, so the
+	/// file is not rewritten every second. A gap longer than five minutes (sleep, lock) is not counted.
+	/// </summary>
+	private void UpdatePowerUsage(bool onAc)
+	{
+		var now = DateTime.Now;
+		if (_lastPowerTick != DateTime.MinValue)
+		{
+			var span = now - _lastPowerTick;
+			if (span > TimeSpan.Zero && span <= TimeSpan.FromMinutes(5) && onAc) _pendingPower += span;
+		}
+		_lastPowerTick = now;
+		if (_pendingPower >= TimeSpan.FromMinutes(1))
+		{
+			PowerUsageStore.Instance.AddAcTime(_pendingPower, onAcPower: true);
+			_pendingPower = TimeSpan.Zero;
+		}
+		UpdatePowerReadout();
+	}
+
+	private void UpdatePowerReadout()
+	{
+		if (_todayValue == null || _monthValue == null || _costValue == null) return;
+		var report = PowerUsageStore.Instance.Report(DateTime.Now);
+		_todayValue.Text = Kwh(report.TodayKwh);
+		_monthValue.Text = Kwh(report.MonthKwh);
+		_costValue.Text = report.HasPrice ? "Tk " + report.Cost.ToString("0.00", CultureInfo.InvariantCulture) : "Set in Settings";
+	}
+
+	private static string Kwh(double kwh) => kwh.ToString("0.000", CultureInfo.InvariantCulture) + " kWh";
+
 	private void ApplyBattery(SystemTelemetryData d)
 	{
 		if (_root == null || d == null)
 		{
 			return;
 		}
+		UpdatePowerUsage(!d.HasBattery || d.IsACConnected);
 		if (!d.HasBattery)
 		{
 			SetIcon(_batIcon, ref _batIconName, "plug_connected");

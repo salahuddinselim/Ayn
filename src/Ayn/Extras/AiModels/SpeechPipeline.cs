@@ -14,7 +14,9 @@ public static class SpeechCatalog
     public static readonly LocalModel WhisperTiny = new(
         "whisper-tiny", "Whisper tiny (speech to text)", "ggml-tiny.bin",
         "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
-        78_000_000L,
+        77_691_713L,
+        "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
+        "CPU, any",
         "Multilingual speech recognition, Bengali and English. About 74 MB.");
 }
 

@@ -5,7 +5,7 @@ using Xunit;
 namespace Ayn.Agent.Tests;
 
 /// <summary>Scripted model: emits chunks, and can fail or hang after the first chunk.</summary>
-public sealed class ScriptedLlm : IAynLlm
+public sealed class ScriptedLlm : Ayn.Agent.Inference.IInferenceProvider
 {
     public enum Mode { Normal, FailAfterFirstChunk, HangAfterFirstChunk }
 
@@ -20,7 +20,7 @@ public sealed class ScriptedLlm : IAynLlm
         _chunks = chunks.Length > 0 ? chunks : new[] { "ok" };
     }
 
-    public async IAsyncEnumerable<string> StreamAsync(IReadOnlyList<AynMessage> messages, string model,
+    public async IAsyncEnumerable<string> StreamChatAsync(IReadOnlyList<AynMessage> messages, Ayn.Agent.Inference.InferenceOptions options,
         [EnumeratorCancellation] CancellationToken ct)
     {
         int call = Interlocked.Increment(ref _calls);

@@ -78,6 +78,9 @@ public sealed class GoogleIcsCalendarService
     /// <summary>Replaceable in tests so cache/offline behaviour needs no network.</summary>
     public Func<CancellationToken, Task<CalendarSnapshot>> LiveFetcher { get; set; }
 
+    /// <summary>Raised after a successful live fetch has been cached. The Calendar tool uses it to redraw.</summary>
+    public event Action Synced;
+
     public bool IsConfigured => _vault.Data.HasCalendar;
 
     public CalendarSnapshot Cached
@@ -126,6 +129,8 @@ public sealed class GoogleIcsCalendarService
                 var live = await (LiveFetcher ?? FetchLiveAsync)(ct);
                 _snapshot = live;
                 SaveCache(live);
+                try { Synced?.Invoke(); }
+                catch (Exception ex) { TransactionLogger.Warn("Calendar sync listener failed: " + ex.Message); }
                 return live;
             }
             catch (Exception ex)
@@ -143,6 +148,8 @@ public sealed class GoogleIcsCalendarService
     /// <summary>Events in a local-time window, taken from the cache (never a network call).</summary>
     public IReadOnlyList<CalendarOccurrence> Events(DateTime fromLocal, DateTime toLocal)
     {
+        // A disconnected calendar must not keep showing its old cache.
+        if (!IsConfigured) return Array.Empty<CalendarOccurrence>();
         var events = Cached.Events ?? Array.Empty<CalendarOccurrence>();
         return events.Where(e => e.Start < toLocal && (e.End ?? e.Start.AddHours(1)) > fromLocal)
             .OrderBy(e => e.Start).ToList();

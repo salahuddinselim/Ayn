@@ -482,7 +482,7 @@ public class TimerService
 					}, "Drink some water", glasses ?? "Click to log a glass", delegate
 					{
 						AddHydrationGlass();
-					}, alwaysToast: true);
+					});
 					SaveState();
 				}
 			}
@@ -1145,6 +1145,8 @@ public class TimerService
 		{
 			HydrationGlassesConsumed++;
 		}
+		// The persisted millilitre total is the same count the Water tracker shows.
+		HydrationService.Instance.Add(HydrationService.GlassMl);
 		SaveState();
 		EventHandler hydrationChanged = this.HydrationChanged;
 		if (hydrationChanged != null)
@@ -1165,6 +1167,8 @@ public class TimerService
 		{
 			HydrationGlassesConsumed--;
 		}
+		// The same persisted total the Water card and the Settings panel read. Removing here must lower it too.
+		HydrationService.Instance.Remove(HydrationService.GlassMl);
 		SaveState();
 		EventHandler hydrationChanged = this.HydrationChanged;
 		if (hydrationChanged != null)

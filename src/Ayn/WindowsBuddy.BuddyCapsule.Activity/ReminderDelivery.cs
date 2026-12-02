@@ -67,6 +67,10 @@ public static class ReminderDelivery
 		bool flag2 = NotchConfig.Instance.Reminders == "NotchAndWindows";
 		bool flag3 = !flag || flag2 || alwaysToast;
 		LastDecision = ((!flag) ? ("windows (" + reason + ")") : (flag2 ? "notch+windows" : "notch"));
+		if (flag && AlertChimes.ChimeFor(type) is AlertChime chime)
+		{
+			AlertChimes.Play(chime);
+		}
 		if (!flag3)
 		{
 			return;

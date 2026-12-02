@@ -19,8 +19,12 @@ public sealed class CredentialVault
     public string AppPassword { get; set; } = "";
     public string CalendarIcsUrl { get; set; } = "";
 
+    /// <summary>Optional 1-Click Pro Mode key (Composio). Quick Mode works without it.</summary>
+    public string ComposioApiKey { get; set; } = "";
+
     public bool HasGmail => !string.IsNullOrWhiteSpace(GmailAddress) && AppPassword.Length > 0;
     public bool HasCalendar => !string.IsNullOrWhiteSpace(CalendarIcsUrl);
+    public bool HasComposio => !string.IsNullOrWhiteSpace(ComposioApiKey);
 }
 
 /// <summary>
@@ -79,12 +83,13 @@ public sealed class CredentialVaultService
 
     public void SetGmail(string address, string appPassword)
     {
-        Data.GmailAddress = (address ?? "").Trim();
-        var password = (appPassword ?? "").Trim().Replace(" ", "");
+        var normalizedAddress = GmailRules.NormalizeAddress(address);
+        var password = GmailRules.NormalizeAppPassword(appPassword);
+        // A Google App Password is 16 letters. Spaces from the "abcd efgh ijkl mnop" layout are already removed.
+        if (!GmailRules.IsWellFormedAppPassword(password))
+            throw new ArgumentException("A Google App Password is 16 letters long. Paste it as shown, spaces are fine.", nameof(appPassword));
+        Data.GmailAddress = normalizedAddress;
         Data.AppPassword = password;
-        // A 16-character Google App Password is shown as four groups of four in the UI.
-        if (password.Length != 16)
-            throw new ArgumentException("A Google App Password is 16 characters long.", nameof(appPassword));
         Save();
     }
 
@@ -110,6 +115,37 @@ public sealed class CredentialVaultService
     {
         Data.CalendarIcsUrl = "";
         Save();
+    }
+
+    /// <summary>Stores the optional Composio key inside the encrypted vault. Blank clears it.</summary>
+    public void SetComposioKey(string apiKey)
+    {
+        var key = (apiKey ?? "").Trim();
+        if (key.Length > 0 && key.Length < 8)
+            throw new ArgumentException("That key looks too short to be a Composio API key.", nameof(apiKey));
+        Data.ComposioApiKey = key;
+        Save();
+    }
+
+    public void ClearComposioKey()
+    {
+        Data.ComposioApiKey = "";
+        Save();
+    }
+
+    /// <summary>The Settings status line for the optional Composio key. Quick Mode needs nothing from this.</summary>
+    public static string ComposioStatus(CredentialVault vault)
+    {
+        if (vault == null || !vault.HasComposio) return "Not set. Quick Mode works without it.";
+        return "Saved · " + MaskKey(vault.ComposioApiKey);
+    }
+
+    /// <summary>Shows only the last four characters, for the Settings status line.</summary>
+    public static string MaskKey(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return "";
+        var k = key.Trim();
+        return k.Length <= 4 ? "••••" : "••••" + k.Substring(k.Length - 4);
     }
 
     /// <summary>Never render the token itself; Settings uses this for the status line.</summary>

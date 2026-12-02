@@ -59,14 +59,8 @@ public class Program
 		catch
 		{
 		}
-		// Hook entry point: Claude calls "Ayn.exe agent-hook ...". Must return before any UI or single-instance work.
-		if (args.Length > 0 && args[0] == "agent-hook")
-		{
-			return WindowsBuddy.Extras.AgentBridge.AgentHookClient.Run(args);
-		}
 		try
 		{
-			WindowsBuddy.Extras.AgentBridge.AgentBridgeManager.StartIfConsented();
 			WindowsBuddy.Services.PcUptimeService.Instance.Start();
 			WindowsBuddy.Services.PcPresence.Start();
 			WindowsBuddy.Extras.MailCalendarAlerts.Instance.Start();

@@ -57,6 +57,9 @@ public sealed class NotchSettings
 
 	public bool OpensOnClick => Reg.OpensOnClick;
 
+	/// <summary>Hover, Click or Both (default Both).</summary>
+	public WindowsBuddy.Tools.NotchOpenTrigger OpenTrigger => WindowsBuddy.Tools.NotchOpenTriggerRules.Parse(Reg.OpenOn);
+
 	public string OpenOn
 	{
 		get

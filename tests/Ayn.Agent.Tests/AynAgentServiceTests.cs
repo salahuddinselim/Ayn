@@ -5,12 +5,12 @@ using Xunit;
 
 namespace Ayn.Agent.Tests;
 
-public sealed class FakeLlm : IAynLlm
+public sealed class FakeLlm : Ayn.Agent.Inference.IInferenceProvider
 {
     private readonly Queue<string> _responses;
     public FakeLlm(params string[] responses) => _responses = new Queue<string>(responses);
 
-    public async IAsyncEnumerable<string> StreamAsync(IReadOnlyList<AynMessage> messages, string model,
+    public async IAsyncEnumerable<string> StreamChatAsync(IReadOnlyList<AynMessage> messages, Ayn.Agent.Inference.InferenceOptions options,
         [EnumeratorCancellation] CancellationToken ct)
     {
         var response = _responses.Count > 0 ? _responses.Dequeue() : "done";

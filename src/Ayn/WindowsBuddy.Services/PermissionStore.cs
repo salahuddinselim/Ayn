@@ -19,8 +19,6 @@ public sealed class PermissionFlags
     /// <summary>Mail and calendar connections. Off by default.</summary>
     public bool PersonalIntegrations { get; set; }
 
-    /// <summary>Claude Code / OpenCode permission prompts shown in Ayn. Off by default.</summary>
-    public bool AgentBridge { get; set; }
 }
 
 public static class PermissionStore

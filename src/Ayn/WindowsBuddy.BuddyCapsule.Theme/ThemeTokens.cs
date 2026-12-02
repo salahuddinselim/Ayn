@@ -238,7 +238,7 @@ public static class ThemeTokens
 
 	static ThemeTokens()
 	{
-		Ids = new string[5] { "PureBlack", "EmberDark", "Vivid", "Silver", "Glass" };
+		Ids = (string[])ThemeIdRules.Listed.Clone();
 		Transition = new Duration(TimeSpan.FromMilliseconds(150.0));
 		NotchBlack = Color.FromRgb(0, 0, 0);
 		Bg = B();

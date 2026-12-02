@@ -173,9 +173,9 @@ public sealed class HomeWidgetCard : WidgetCard
 		transport = new StackPanel
 		{
 			Orientation = Orientation.Horizontal,
-			HorizontalAlignment = HorizontalAlignment.Right,
+			HorizontalAlignment = HorizontalAlignment.Left,
 			VerticalAlignment = VerticalAlignment.Bottom,
-			Visibility = Visibility.Collapsed
+			Visibility = Visibility.Visible
 		};
 		if (id == "music")
 		{
@@ -239,14 +239,15 @@ public sealed class HomeWidgetCard : WidgetCard
 
 	private Button Transport(string name, string icon, Action run)
 	{
-		FrameworkElement frameworkElement = FluentIcons.Create((icon == "previous") ? "next" : icon, 12.0, ThemeTokens.Text, filled: false);
+		FrameworkElement frameworkElement = FluentIcons.Create((icon == "previous") ? "next" : icon, 14.0, ThemeTokens.Text, filled: false);
 		if (icon == "previous")
 		{
 			frameworkElement.RenderTransformOrigin = new Point(0.5, 0.5);
 			frameworkElement.RenderTransform = new ScaleTransform(-1.0, 1.0);
 		}
 		BuddyButton buddyButton = new BuddyButton("", BuddyButtonVariant.Secondary, 24.0);
-		buddyButton.Width = 28.0;
+		buddyButton.Width = 34.0;
+		buddyButton.Height = 30.0;
 		buddyButton.Padding = new Thickness(0.0);
 		buddyButton.Margin = new Thickness(4.0, 0.0, 0.0, 0.0);
 		buddyButton.Content = frameworkElement;
@@ -377,10 +378,12 @@ public sealed class HomeWidgetCard : WidgetCard
 			if (add)
 			{
 				TimerService.Instance.HydrationChanged += changed;
+				HydrationService.Instance.Changed += changed;
 			}
 			else
 			{
 				TimerService.Instance.HydrationChanged -= changed;
+				HydrationService.Instance.Changed -= changed;
 			}
 			break;
 		case "stopwatch":
@@ -466,6 +469,49 @@ public sealed class HomeWidgetCard : WidgetCard
 		}
 	}
 
+	/// <summary>
+	/// Water card controls, anchored to the bottom row so they stay inside the card: a progress bar and a -250 ml
+	/// button. +250 ml is the card's action button. The daily target and +500 ml are in Settings, which has room.
+	/// Each button changes <see cref="HydrationService"/>, which raises Changed and redraws this card.
+	/// </summary>
+	private void AddHydrationControls()
+	{
+		var hyd = HydrationService.Instance;
+		var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+
+		var bar = new Grid { Width = 120.0, Height = 4.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 8.0, 0.0) };
+		bar.Children.Add(new Border { Background = ThemeTokens.Selection, CornerRadius = new CornerRadius(2.0) });
+		bar.Children.Add(new Border
+		{
+			Background = ThemeTokens.Text,
+			CornerRadius = new CornerRadius(2.0),
+			HorizontalAlignment = HorizontalAlignment.Left,
+			Width = Math.Max(0.0, 120.0 * hyd.Progress),
+		});
+		row.Children.Add(bar);
+		row.Children.Add(HydrationButton("-250", () => hyd.Remove(HydrationService.GlassMl)));
+		accessories.Children.Add(row);
+	}
+
+	private static Button HydrationButton(string label, Action action)
+	{
+		var button = new Button
+		{
+			Content = label,
+			Padding = new Thickness(8.0, 2.0, 8.0, 2.0),
+			Margin = new Thickness(0.0, 0.0, 6.0, 0.0),
+			Background = ThemeTokens.Selection,
+			Foreground = ThemeTokens.Text,
+			BorderThickness = new Thickness(0.0),
+			Cursor = Cursors.Hand,
+			Focusable = false,
+		};
+		button.Click += delegate { action(); };
+		// Stop the click here, so the card's own click handler does not also act on it.
+		button.MouseLeftButtonUp += delegate(object s, System.Windows.Input.MouseButtonEventArgs e) { e.Handled = true; };
+		return button;
+	}
+
 	public void Refresh()
 	{
 		accessories.Children.Clear();
@@ -515,14 +561,16 @@ public sealed class HomeWidgetCard : WidgetCard
 			{
 				MediaViewState view = MediaService.Instance.View;
 				Set(view.Present ? view.Title : "Nothing playing", view.Present ? view.Artist : "Play music in any app", null, empty: true);
-				transport.Visibility = ((!view.Present) ? Visibility.Collapsed : Visibility.Visible);
+				transport.Visibility = Visibility.Visible;
+				// The buttons are always shown. They are enabled only when Windows reports a media session to control.
+				transport.IsEnabled = true;
 				if (view.Present)
 				{
 					hero.Opacity = 1.0;
 					hero.Margin = new Thickness(48.0, 24.0, 0.0, 0.0);
 					secondary.Margin = new Thickness(48.0, 45.0, 0.0, 0.0);
 					Button button = (Button)transport.Children[1];
-					button.Content = FluentIcons.Create(view.Playing ? "pause" : "play", 12.0, ThemeTokens.Text, filled: false);
+					button.Content = FluentIcons.Create(view.Playing ? "pause" : "play", 14.0, ThemeTokens.Text, filled: false);
 					Border border = new Border();
 					border.Width = 40.0;
 					border.Height = 40.0;
@@ -539,7 +587,16 @@ public sealed class HomeWidgetCard : WidgetCard
 				break;
 			}
 			case "water":
-				Set(TimerService.Instance.HydrationGlassesConsumed + " / " + TimerService.Instance.HydrationDailyTarget, "Glasses today", "+1");
+				// The millilitre total from HydrationService is the one the notch pill and the buttons below change.
+				Set(HydrationService.Instance.TodayMl.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " / "
+					+ HydrationService.Instance.TargetMl.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + " ml",
+					"Water today", "+250");
+				// "+250" does not fit the 28 px action square, so the water card's action button is widened.
+				action.Width = 46.0;
+				// Put the hydration controls below the value and label, so the three lines never overlap.
+				accessories.VerticalAlignment = VerticalAlignment.Bottom;
+				accessories.Margin = new Thickness(0.0);
+				AddHydrationControls();
 				break;
 			case "stopwatch":
 			{

@@ -1,22 +1,26 @@
 using System;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.Extras;
+using WindowsBuddy.Extras.AiModels;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Tools;
 
 namespace WindowsBuddy.Tools.Personal;
 
 /// <summary>
-/// Mail dock tool: unread count on the notch icon, and the latest messages (sender and subject) when opened.
-/// Read-only Gmail through the Google sign-in in Settings. Nothing is stored except the last summary in memory.
+/// Mail dock tool: unread count on the notch icon, the sync time, the latest messages, and the notes and agenda
+/// found in them. Read-only Gmail through the App Password in Settings. Nothing is stored except the last summary in memory.
 /// </summary>
 public sealed class MailTool : AynPersonalToolBase
 {
     private StackPanel _list;
     private TextBlock _status;
+    private TextBlock _agenda;
+    private Button _extract;
 
     public override string Id => "mail";
     public override string DisplayName => "Mail";
@@ -48,12 +52,42 @@ public sealed class MailTool : AynPersonalToolBase
         {
             FontSize = 12,
             Foreground = ThemeTokens.Text2,
-            Margin = new Thickness(0, 4, 0, 12),
+            Margin = new Thickness(0, 4, 0, 10),
             TextWrapping = TextWrapping.Wrap,
         };
         root.Children.Add(_status);
         _list = new StackPanel();
         root.Children.Add(_list);
+
+        root.Children.Add(new TextBlock
+        {
+            Text = "Notes & agenda",
+            FontSize = 12,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = ThemeTokens.Text2,
+            Margin = new Thickness(0, 10, 0, 4),
+        });
+        _agenda = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = ThemeTokens.Text,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        root.Children.Add(_agenda);
+
+        _extract = new Button
+        {
+            Content = "Extract Email Agenda",
+            Padding = new Thickness(10, 4, 10, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Background = ThemeTokens.Selection,
+            Foreground = ThemeTokens.Text,
+            BorderThickness = new Thickness(0),
+            Cursor = System.Windows.Input.Cursors.Hand,
+        };
+        _extract.Click += async delegate { await ExtractAgendaAsync(); };
+        root.Children.Add(_extract);
         return root;
     }
 
@@ -64,8 +98,11 @@ public sealed class MailTool : AynPersonalToolBase
         {
             _status.Text = "Gmail is not connected. Add your address and App Password in Settings → Mail.";
             _list.Children.Clear();
+            _agenda.Text = "";
+            _extract.IsEnabled = false;
             return;
         }
+        _extract.IsEnabled = true;
         Render(GmailImapService.Instance.Cached);
         _ = LoadAsync();
     }
@@ -74,18 +111,53 @@ public sealed class MailTool : AynPersonalToolBase
     {
         if (_list == null) return;
         _list.Children.Clear();
-        _status.Text = (snapshot.FromCache ? "Offline · cached · " : "") +
-            (snapshot.Unread == 0 ? "No unread mail." : snapshot.Unread + " unread");
+        var synced = snapshot.FetchedAt == DateTimeOffset.MinValue
+            ? "Not synced yet"
+            : "Synced " + snapshot.FetchedAt.ToLocalTime().ToString("h:mm tt", CultureInfo.InvariantCulture);
+        _status.Text = (snapshot.FromCache ? "Offline · cached · " : "")
+            + (snapshot.Unread == 0 ? "No unread mail" : snapshot.Unread + " unread") + " · " + synced;
+
         foreach (var m in snapshot.Latest)
         {
-            _list.Children.Add(new TextBlock
+            var row = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+            row.Children.Add(new TextBlock
             {
-                Text = (m.IsUnread ? "● " : "") + m.Subject + "  ·  " + m.From,
+                Text = (m.IsUnread ? "● " : "") + m.Subject,
                 FontSize = 13,
+                FontWeight = m.IsUnread ? FontWeights.SemiBold : FontWeights.Normal,
                 Foreground = ThemeTokens.Text,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 0, 0, 8),
             });
+            row.Children.Add(new TextBlock
+            {
+                Text = m.From + (string.IsNullOrWhiteSpace(m.Snippet) ? "" : "  ·  " + m.Snippet),
+                FontSize = 11,
+                Foreground = ThemeTokens.Text2,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            _list.Children.Add(row);
+        }
+
+        var items = MailOverview.ExtractAgenda(snapshot.Latest);
+        _agenda.Text = items.Count == 0 ? "No notes or agenda items in the latest mail." : "• " + string.Join("\n• ", items);
+    }
+
+    /// <summary>Runs the same agenda summary the voice assistant uses, and shows it in the panel.</summary>
+    private async System.Threading.Tasks.Task ExtractAgendaAsync()
+    {
+        _extract.IsEnabled = false;
+        _agenda.Text = "Reading your latest mail…";
+        try
+        {
+            _agenda.Text = await AssistantTools.EmailAgendaAsync();
+        }
+        catch (Exception ex)
+        {
+            _agenda.Text = "Could not read mail: " + ex.Message;
+        }
+        finally
+        {
+            _extract.IsEnabled = GmailImapService.Instance.IsConfigured;
         }
     }
 

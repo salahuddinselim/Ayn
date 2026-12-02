@@ -85,7 +85,7 @@ public sealed class AynUiTests : IDisposable
     }
 
     [Fact]
-    public void Appearance_offers_exactly_three_monochrome_themes()
+    public void Appearance_offers_all_five_themes()
     {
         LaunchSettings();
         var settings = WaitSettings("Appearance");
@@ -95,10 +95,10 @@ public sealed class AynUiTests : IDisposable
         System.Threading.Thread.Sleep(900);
 
         Assert.True(HasName(settings, "Pure Black"), "Pure Black theme card is missing");
+        Assert.True(HasName(settings, "Ember Dark"), "Ember Dark theme card is missing");
+        Assert.True(HasName(settings, "Vivid"), "Vivid theme card is missing");
         Assert.True(HasName(settings, "Silver"), "Silver theme card is missing");
         Assert.True(HasName(settings, "Glass"), "Glass theme card is missing");
-        Assert.False(HasName(settings, "Ember Dark"), "Ember Dark is still offered");
-        Assert.False(HasName(settings, "Vivid"), "Vivid is still offered");
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public sealed class AynUiTests : IDisposable
         Activate(ByName(settings, "Salat Times").First());
         System.Threading.Thread.Sleep(900);
 
-        Assert.True(HasName(settings, "Prayer times and notifications"), "Salat Times page description is missing");
+        Assert.True(HasName(settings, "Prayer times, calculation method, and location"), "Salat Times page description is missing");
         Assert.False(HasName(settings, "Rest nudges and meal reminders"), "Salat page shows the Breaks & Meals description");
     }
 

@@ -52,7 +52,7 @@ public class ToolRegistry
 
 	private bool _startWithWindows;
 
-	private string _openOn = "hover";
+	private string _openOn = NotchOpenTriggerRules.DefaultStored;
 
 	private int _hoverDelayMs = -1;
 
@@ -165,7 +165,7 @@ public class ToolRegistry
 		}
 		set
 		{
-			string text = (string.Equals(value, "click", StringComparison.OrdinalIgnoreCase) ? "click" : "hover");
+			string text = NotchOpenTriggerRules.Normalize(value);
 			if (_openOn != text)
 			{
 				_openOn = text;
@@ -175,7 +175,30 @@ public class ToolRegistry
 		}
 	}
 
-	public bool OpensOnClick => _openOn == "click";
+	/// <summary>The saved open trigger, as the enum the notch uses.</summary>
+	public NotchOpenTrigger OpenTrigger => NotchOpenTriggerRules.Parse(_openOn);
+
+	/// <summary>True when hover is NOT an opener (click-only). Drives the dwell logic in the state machine.</summary>
+	public bool OpensOnClick => !NotchOpenTriggerRules.HoverOpens(OpenTrigger);
+
+	private bool _notificationSounds = true;
+
+	/// <summary>Whether notification chimes play. Persisted with the other notch settings.</summary>
+	public bool NotificationSounds
+	{
+		get
+		{
+			return _notificationSounds;
+		}
+		set
+		{
+			if (_notificationSounds != value)
+			{
+				_notificationSounds = value;
+				SaveUserConfiguration();
+			}
+		}
+	}
 
 	public int HoverDelayMs
 	{
@@ -410,7 +433,8 @@ public class ToolRegistry
 				_pinnedDisplay = toolConfigModel.PinnedDisplay;
 			}
 			_startWithWindows = toolConfigModel.StartWithWindows;
-			_openOn = ((toolConfigModel.OpenOn == "click") ? "click" : "hover");
+			_openOn = NotchOpenTriggerRules.Normalize(toolConfigModel.OpenOn);
+			_notificationSounds = toolConfigModel.NotificationSounds;
 			_hoverDelayMs = 0;
 			if (toolConfigModel.HoverDelayMs != 0 || (toolConfigModel.HoverSensitivity ?? "normal") != "normal")
 			{
@@ -695,6 +719,7 @@ public class ToolRegistry
 			toolConfigModel.PinnedDisplay = _pinnedDisplay;
 			toolConfigModel.StartWithWindows = _startWithWindows;
 			toolConfigModel.OpenOn = _openOn;
+			toolConfigModel.NotificationSounds = _notificationSounds;
 			toolConfigModel.HoverDelayMs = _hoverDelayMs;
 			toolConfigModel.DockVersion = 2;
 			toolConfigModel.Tools = _tools.Select((IBuddyTool t) => new ToolItemConfig

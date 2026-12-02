@@ -19,14 +19,12 @@ internal sealed class MusicSwatches : SSwatchPalette
 			StartPoint = new Point(0.0, 0.0),
 			EndPoint = new Point(1.0, 1.0)
 		};
+		// Strict monochrome stops only. The rainbow presets are no longer offered.
 		Add("White", Brushes.White, "White");
+		Add("Silver", new SolidColorBrush(SettingsTheme.Hex("#C0C0C0")), "Silver");
+		Add("Graphite", new SolidColorBrush(SettingsTheme.Hex("#3A3A3A")), "Graphite");
+		Add("Pure Black", new SolidColorBrush(SettingsTheme.Hex("#000000")), "Pure Black");
 		Add("Album Monochrome", new SolidColorBrush(SettingsTheme.Hex("#8A8A8A")), "Album Monochrome: the album's main color in grey");
-		KeyValuePair<string, Color>[] musicPresets = NotchConfig.MusicPresets;
-		for (int i = 0; i < musicPresets.Length; i++)
-		{
-			KeyValuePair<string, Color> keyValuePair = musicPresets[i];
-			Add(keyValuePair.Key, new SolidColorBrush(keyValuePair.Value), keyValuePair.Key);
-		}
 		CustomButton.Click += delegate
 		{
 			OpenPicker(CustomButton);

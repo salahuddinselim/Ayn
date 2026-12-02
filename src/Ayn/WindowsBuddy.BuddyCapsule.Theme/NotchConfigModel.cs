@@ -280,7 +280,7 @@ public class NotchConfigModel
 		ShadowStrength = Choice("ShadowStrength", ShadowStrength, notchConfigModel.ShadowStrength, "None", "Subtle", "Medium", "Deep");
 		CornerRadiusMode = Choice("CornerRadiusMode", CornerRadiusMode, notchConfigModel.CornerRadiusMode, "Auto", "Custom");
 		ThemeAccent = Choice("ThemeAccent", ThemeAccent, notchConfigModel.ThemeAccent, "Auto", "Dark", "Light", "Blue", "Purple", "Green", "Orange", "Pink");
-		AppTheme = Choice("AppTheme", AppTheme, notchConfigModel.AppTheme, "PureBlack", "EmberDark", "Vivid", "Silver");
+		AppTheme = Choice("AppTheme", AppTheme, ThemeIdRules.Normalize(notchConfigModel.AppTheme), ThemeIdRules.PureBlack, ThemeIdRules.EmberDark, ThemeIdRules.Vivid, ThemeIdRules.Silver, ThemeIdRules.Glass);
 		EdgeLightColor = Choice("EdgeLightColor", EdgeLightColor, notchConfigModel.EdgeLightColor, "White", "Gold", "Ivory", "Emerald", "Indigo", "Rose", "Bronze", "Sapphire", "Sage", "Plum", "Copper", "Slate", "Blush", "Custom", "Arctic White", "Champagne Gold", "Amber", "Teal", "Azure", "Violet", "Coral", "Ice Blue", "Adaptive", "Wallpaper", "Auto");
 		EdgeLightStyle = Choice("EdgeLightStyle", EdgeLightStyle, notchConfigModel.EdgeLightStyle, "Comet", "Twin comets", "Breathe", "Soft Sweep", "Sharp Sweep", "Dual Sweep", "Dotted Trail", "Pulse", "Breathing", "Continuous Flow");
 		EdgeLightSpeed = Choice("EdgeLightSpeed", EdgeLightSpeed, notchConfigModel.EdgeLightSpeed, "Slow", "Normal", "Fast", "Very Slow", "Very Fast");

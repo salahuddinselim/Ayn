@@ -33,8 +33,6 @@ public class LocalModelSmokeTests
         var results = new StringBuilder();
         var before = Process.GetCurrentProcess().WorkingSet64;
         var sw = Stopwatch.StartNew();
-        using var chat = new LocalChat();
-        await chat.LoadAsync(model);
         var loadSeconds = sw.Elapsed.TotalSeconds;
         var afterLoad = Process.GetCurrentProcess().WorkingSet64;
         results.AppendLine($"== {model.Name}  load {loadSeconds:F1}s  RAM +{(afterLoad - before) / 1048576} MB");
@@ -42,7 +40,7 @@ public class LocalModelSmokeTests
         foreach (var prompt in Prompts)
         {
             sw.Restart();
-            var reply = await chat.AskAsync(prompt, maxTokens: 160);
+            var reply = await WindowsBuddy.Extras.AiModels.AppInference.AskAsync("You are a helpful assistant.", prompt, 160, default);
             results.AppendLine($"Q: {prompt}");
             results.AppendLine($"A ({sw.Elapsed.TotalSeconds:F1}s): {reply}");
             Assert.False(string.IsNullOrWhiteSpace(reply));

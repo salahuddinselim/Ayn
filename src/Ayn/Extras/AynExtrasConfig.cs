@@ -39,14 +39,14 @@ public sealed class AynExtrasConfig
     public string GoogleRefreshToken { get; set; } = "";
     public bool GoogleConnected { get; set; }
 
-    // Agent bridge: off by default. When on, Ayn's hooks are in Claude's settings and the local bridge runs.
-    public bool AgentBridgeConsent { get; set; }
 
     // Optional: a private iCal address (no sign-in). Stored on this PC only.
     public string CalendarIcsUrl { get; set; } = "";
 
     // Local AI model chosen by the user (see AiModelCatalog). Empty means: use the recommendation.
     public string AiModelId { get; set; } = "";
+    /// <summary>GPU choice for the local model: auto, cpu, cuda or vulkan. Auto picks the best installed backend.</summary>
+    public string InferenceBackend { get; set; } = "auto";
 
     public double SettingsTransparency { get; set; }
     public double NotchTransparency { get; set; }

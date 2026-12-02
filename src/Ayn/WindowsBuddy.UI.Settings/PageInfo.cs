@@ -30,7 +30,7 @@ internal sealed class PageInfo
 		new PageInfo(1, "live", "Live Activities", "Which events may expand the notch", "bell_f", "#FF453A", null, "events alerts"),
 		new PageInfo(1, "privacy", "Privacy", "What Ayn keeps on this PC", "hand_f", "#32ADE6", null, "privacy data clear export"),
 		new PageInfo(1, "breaks", "Breaks & Meals", "Rest nudges and meal reminders", "bell_f", "#FF9F0A", null, "break rest meal lunch dinner"),
-		new PageInfo(1, "salat", "Salat Times", "Prayer times and notifications", "notch_f", "#30D158", null, "salat prayer namaz time"),
+		new PageInfo(1, "salat", "Salat Times", "Prayer times, calculation method, and location", "notch_f", "#30D158", null, "salat prayer namaz time"),
 		new PageInfo(1, "calendar", "Google Calendar", "Today's events from your calendar link", "grid_f", "#FF375F", null, "calendar google events meeting holiday ics ical"),
 		new PageInfo(1, "mail", "Mail", "Unread count and latest messages", "info_f", "#0A84FF", null, "mail email gmail inbox unread imap"),
 		new PageInfo(1, "aimodels", "AI Models", "Local model for Bengali and English chat, runs on this PC", "info_f", "#5E5CE6", null, "ai model llm local bengali bangla download qwen gemma"),

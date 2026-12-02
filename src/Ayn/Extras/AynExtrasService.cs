@@ -19,10 +19,8 @@ public sealed class AynExtrasService : IDisposable
     private readonly AynSalatService _salat = new();
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
-    private TimeSpan _activeWork;
+    private readonly BreakScheduler _breaks = new(TimeSpan.FromMinutes(25));
     private int _tickCount;
-    private TimeSpan _activeBreak;
-    private bool _onBreak;
     private readonly HashSet<string> _firedToday = [];
     private DateOnly _firedDate = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly _prayerDate;
@@ -33,9 +31,15 @@ public sealed class AynExtrasService : IDisposable
 
     public AynExtrasConfig Config { get; private set; } = AynExtrasConfig.Load();
 
-    public TimeSpan ActiveWork => _activeWork;
-    public TimeSpan ActiveBreak => _activeBreak;
-    public bool OnBreak => _onBreak;
+    public TimeSpan ActiveWork => _breaks.Work;
+    public TimeSpan ActiveBreak => _breaks.BreakElapsed;
+    public bool OnBreak => _breaks.OnBreak;
+
+    /// <summary>The live "MM:SS" readout for a running break, or "" when none is running.</summary>
+    public string BreakCountdown => _breaks.Countdown;
+
+    /// <summary>The break scheduler, for the Stretch &amp; Break card's controls.</summary>
+    public BreakScheduler Breaks => _breaks;
 
     private AynExtrasService()
     {
@@ -54,34 +58,25 @@ public sealed class AynExtrasService : IDisposable
         bool idle = IsIdle();
         if (++_tickCount % 4 == 0)
         {
-            TransactionLogger.Info($"[Break] idle={idle} workSec={_activeWork.TotalSeconds:0} onBreak={_onBreak} enabled={Config.BreakEnabled} limit={Config.WorkMinutes}m");
+            TransactionLogger.Info($"[Break] idle={idle} workSec={_breaks.Work.TotalSeconds:0} onBreak={_breaks.OnBreak} enabled={Config.BreakEnabled} limit={Config.WorkMinutes}m");
         }
 
-        if (Config.BreakEnabled && !idle)
+        if (Config.BreakEnabled)
         {
-            if (_onBreak)
+            // The scheduler owns the work and break cycle. A reminder fires once per session and expires on its own.
+            _breaks.WorkLength = TimeSpan.FromMinutes(Math.Max(1, Config.WorkMinutes));
+            var breakEvent = _breaks.Tick(TimeSpan.FromSeconds(15), idle, DateTime.Now);
+            if (breakEvent == BreakEvent.BreakDue)
             {
-                _activeBreak += TimeSpan.FromSeconds(15);
-                if (_activeBreak >= TimeSpan.FromMinutes(Config.BreakMinutes))
-                {
-                    _onBreak = false;
-                    _activeBreak = TimeSpan.Zero;
-                    _activeWork = TimeSpan.Zero;
-                    AynNudgeService.Instance.Show("break-over", "Break over", "Welcome back - ready to focus again?", AynNudgePriority.Break);
-                }
+                AynNudgeService.Instance.Show("break", "Walk break",
+                    $"You have been at the screen for {Config.WorkMinutes} minute{(Config.WorkMinutes == 1 ? "" : "s")}. Take a {Config.BreakMinutes}-minute break when you are ready.",
+                    AynNudgePriority.Break);
             }
-            else
+            else if (breakEvent == BreakEvent.BreakComplete)
             {
-                _activeWork += TimeSpan.FromSeconds(15);
-                if (_activeWork >= TimeSpan.FromMinutes(Math.Max(1, Config.WorkMinutes)))
-                {
-                    _onBreak = true;
-                    _activeBreak = TimeSpan.Zero;
-                    AynNudgeService.Instance.Show("break", "Walk break",
-                        $"You have been at the screen for {Config.WorkMinutes} minute{(Config.WorkMinutes == 1 ? "" : "s")}. Stand up and walk for {Config.BreakMinutes} minute{(Config.BreakMinutes == 1 ? "" : "s")}.",
-                        AynNudgePriority.Break);
-                }
+                AynNudgeService.Instance.Show("break-over", "Break complete", "Welcome back - ready to focus again?", AynNudgePriority.Break);
             }
+            _breaks.ExpireReminder(DateTime.Now);
         }
 
         if (Config.MealEnabled)
@@ -113,18 +108,68 @@ public sealed class AynExtrasService : IDisposable
             NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Warning));
     }
 
+    /// <summary>Starts a break of the configured length. The countdown runs until it ends.</summary>
     public void StartBreak()
     {
-        _onBreak = true;
-        _activeBreak = TimeSpan.Zero;
+        _breaks.StartBreak(Config.BreakMinutes);
+        EnsureBreakPillTimer();
     }
 
-    public void SkipBreak()
+    /// <summary>Starts a break of any length from 1 to 120 minutes.</summary>
+    public void StartBreak(int minutes)
     {
-        _onBreak = false;
-        _activeBreak = TimeSpan.Zero;
-        _activeWork = TimeSpan.Zero;
+        _breaks.StartBreak(minutes);
+        EnsureBreakPillTimer();
     }
+
+    private System.Windows.Threading.DispatcherTimer _breakPill;
+    private bool _breakPillShown;
+
+    /// <summary>
+    /// Starts the one-second timer that keeps the resting pill's "Break MM:SS" readout live. It is created on the UI
+    /// thread and runs only while a break is active or paused.
+    /// </summary>
+    private void EnsureBreakPillTimer()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher == null) return;
+        dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_breakPill == null)
+            {
+                _breakPill = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                _breakPill.Tick += delegate { RenderBreakPill(); };
+            }
+            if (!_breakPill.IsEnabled) _breakPill.Start();
+            RenderBreakPill();
+        }));
+    }
+
+    /// <summary>On the UI thread: shows "Break MM:SS" or "Paused MM:SS" in the pill, or clears it once the break is over.</summary>
+    private void RenderBreakPill()
+    {
+        if (_breaks.OnBreak)
+        {
+            var label = (_breaks.Paused ? "Paused " : "Break ") + _breaks.Countdown;
+            WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.PublishNudge(
+                "break-countdown", WindowsBuddy.BuddyCapsule.Activity.ActivityType.BreakReminder, label,
+                "Stretch and walk around", AynNudgeRouting.GlyphFor(WindowsBuddy.BuddyCapsule.Activity.ActivityType.BreakReminder),
+                null, TimeSpan.FromSeconds(3));
+            _breakPillShown = true;
+            return;
+        }
+        if (!_breakPillShown) return;
+        _breakPillShown = false;
+        _breakPill?.Stop();
+        var current = WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.CurrentSnapshot;
+        if (current?.Id != null && current.Id.StartsWith("nudge_break-countdown_", StringComparison.Ordinal))
+        {
+            WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.DismissCurrentTransient();
+        }
+    }
+
+    /// <summary>Ends the running break early. The next work session starts now.</summary>
+    public void SkipBreak() => _breaks.Skip();
 
     private static bool IsIdle()
     {
@@ -214,6 +259,9 @@ public sealed class AynExtrasService : IDisposable
     }
 
     public IReadOnlyList<AynPrayerTime> TodayPrayers() => GetPrayers(DateOnly.FromDateTime(DateTime.Today));
+
+    /// <summary>The five prayer times for any date, used by the Salat tracker's date selector.</summary>
+    public IReadOnlyList<AynPrayerTime> PrayersOn(DateTime date) => GetPrayers(DateOnly.FromDateTime(date));
 
     /// <summary>Tomorrow's prayer times, for the countdown after today's last prayer has passed.</summary>
     public IReadOnlyList<AynPrayerTime> TomorrowPrayers() => GetPrayers(DateOnly.FromDateTime(DateTime.Today).AddDays(1));

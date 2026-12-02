@@ -39,7 +39,7 @@ public sealed class GmailImapService
     private const string ImapHost = "imap.gmail.com";
     private const int ImapPort = 993;
     private const string SmtpHost = "smtp.gmail.com";
-    private const int SmtpPort = 465;
+    private const int SmtpPort = GmailRules.SmtpPort;
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -137,7 +137,9 @@ public sealed class GmailImapService
         }
         catch (Exception ex)
         {
-            return new MailConnectionTest(false, "Could not connect: " + SafeMessage(ex));
+            var friendly = GmailRules.FriendlyError(ex);
+            TransactionLogger.Warn("Gmail connection test failed: " + SafeMessage(ex));
+            return new MailConnectionTest(false, friendly);
         }
     }
 
@@ -147,7 +149,7 @@ public sealed class GmailImapService
         var vault = _vault.Data;
         if (!vault.HasGmail) throw new InvalidOperationException("Gmail is not connected.");
         using var smtp = new SmtpClient();
-        await smtp.ConnectAsync(SmtpHost, SmtpPort, SecureSocketOptions.SslOnConnect, ct);
+        await smtp.ConnectAsync(SmtpHost, SmtpPort, SecureSocketOptions.StartTls, ct);
         await smtp.AuthenticateAsync(vault.GmailAddress, vault.AppPassword, ct);
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress(vault.GmailAddress, vault.GmailAddress));

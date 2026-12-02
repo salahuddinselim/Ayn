@@ -615,6 +615,16 @@ public sealed class PillActivityArbiter
 		PublishTransient(snapshot, TimeSpan.FromSeconds(ReminderDelivery.ReminderSeconds));
 	}
 
+	/// <summary>
+	/// A short alert shown in the resting notch pill (Salat, break, mail, calendar). Tapping the pill opens
+	/// <paramref name="navigateToToolId"/> when it is set. It never expands the full widget by itself.
+	/// </summary>
+	public void PublishNudge(string key, ActivityType type, string title, string detail, string glyph, string navigateToToolId, TimeSpan duration)
+	{
+		PillActivitySnapshot snapshot = new PillActivitySnapshot("nudge_" + (key ?? "x") + "_" + DateTime.UtcNow.Ticks, "nudge", ActivityTier.Tier1_Transient, type, title ?? "", detail ?? "", title ?? "", (double sz, Brush br) => NotchGlyphs.Create(glyph, sz, br), null, null, null, DateTime.UtcNow, null, 0L, CollapsedActivityProfile.Reminder, isPlaying: false, null, null, null, navigateToToolId, null);
+		PublishTransient(snapshot, duration);
+	}
+
 	public void PublishTimerComplete(string title = "Timer done", string detail = null)
 	{
 		lock (_syncLock)

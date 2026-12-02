@@ -3,10 +3,10 @@
            UpgradeCode="8C7A1E42-6D93-4F1B-9A87-2E5C4B1D0F63"
            Scope="perUser">
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Ayn is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Ayn is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
-    <Icon Id="AynAppIcon.ico" SourceFile="C:\Users\User\Desktop\Ayn\Ayn\src\Ayn\Assets\AynAppIcon.ico" />
+    <Icon Id="AynAppIcon.ico" SourceFile="src\Ayn\Assets\AynAppIcon.ico" />
     <!-- Installed Apps shows the Ayn logo instead of the generic Windows Installer icon. -->
     <Property Id="ARPPRODUCTICON" Value="AynAppIcon.ico" />
 
@@ -29,6 +29,7 @@
     <!-- Installed Apps reads the icon from the uninstall entry; point it at Ayn.exe, which carries the Ayn icon. -->
     <Component Id="ArpIcon" Guid="*" Directory="APPFOLDER">
       <RegistryValue Root="HKMU" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\[ProductCode]" Name="DisplayIcon" Type="string" Value="[APPFOLDER]Ayn.exe,0" KeyPath="yes" />
+      <RegistryValue Root="HKMU" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\[ProductCode]" Name="InstallLocation" Type="string" Value="[APPFOLDER]" />
     </Component>
 
     <Component Id="StartMenuShortcut" Guid="*">

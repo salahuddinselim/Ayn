@@ -191,7 +191,7 @@ public sealed class ChatControllerTests : IDisposable
 
         Assert.False(await ctl.SendAsync("question"));
         Assert.Equal(ChatState.Failed, ctl.State);
-        Assert.Contains("not reachable", ctl.LastError);
+        Assert.Contains("Retry", ctl.LastError);
 
         agent.FailWith = null;
         agent.Chunks = new[] { "full answer" };

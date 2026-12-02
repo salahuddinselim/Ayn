@@ -41,7 +41,7 @@ public sealed class AynAgentHost : IDisposable
         Directory.CreateDirectory(_dataDir);
         _sessions = new AynSessionStore(Path.Combine(_dataDir, "sessions.db"));
         RegisterTools();
-        _agent = new AynAgentService(new OllamaLlm(), _tools, _sessions);
+        _agent = new AynAgentService(WindowsBuddy.Extras.AiModels.AppInference.Provider, _tools, _sessions);
     }
 
     // The agent is created on the first AI request, never during application startup.

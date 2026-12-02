@@ -1827,23 +1827,19 @@ public class CapsuleWindow : Window, INotchSurface
 				RequestExpand("Calendar reminder details");
 			}
 		};
-		var actions = new List<MessageAction>
+		// Calendar reminders use the resting pill like every other alert. The pill never expands the widget
+		// on arrival; tapping it opens the Calendar tab (AynNudgeRouting.ToolFor -> "calendar" -> DockTab_Calendar).
+		// The join link is kept for the toast fallback, the only place a detached toast can appear.
+		string shownTitle = string.IsNullOrWhiteSpace(title) ? "Starting soon" : title;
+		string shownMessage = message ?? "";
+		var type = ActivityType.CalendarAlert;
+		WindowsBuddy.BuddyCapsule.Activity.ReminderDelivery.Deliver(type, delegate
 		{
-			new MessageAction("Join / Details", primary: true, join),
-			new MessageAction("Dismiss", primary: false, dismiss)
-		};
-		var act = new NotchActivity
-		{
-			Type = ActivityType.CalendarAlert,
-			Priority = ActivityPriority.P2_TransientImportant,
-			Mode = ActivityMode.Temporary,
-			Duration = TimeSpan.FromSeconds(30),
-			Title = string.IsNullOrWhiteSpace(title) ? "Starting soon" : title,
-			Subtitle = message ?? "",
-			Payload = actions
-		};
+			WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.PublishNudge(
+				"calendar", type, shownTitle, shownMessage, WindowsBuddy.Extras.AynNudgeRouting.GlyphFor(type),
+				WindowsBuddy.Extras.AynNudgeRouting.ToolFor(type), TimeSpan.FromSeconds(8));
+		}, shownTitle, shownMessage, join, alwaysToast: false);
 		PulseEdgeLight(ThemeTokens.Text.Color);
-		DynamicActivityService.Instance.PublishActivity(act);
 	}
 
 	public void SetTemporaryEdgeLightColor(System.Windows.Media.Color color)
@@ -2922,7 +2918,7 @@ public class CapsuleWindow : Window, INotchSurface
 		NotchSettings instance = NotchSettings.Instance;
 		if (_machine != null)
 		{
-			_machine.Configure(instance.HoverDelayMs, instance.OpensOnClick);
+			_machine.ConfigureTrigger(instance.OpenTrigger, instance.HoverDelayMs);
 			_machine.SetEnabled(instance.NotchEnabled && EntitlementGate.IsEntitled, "Settings → Show notch");
 		}
 		switch (area)
@@ -3998,31 +3994,31 @@ public class CapsuleWindow : Window, INotchSurface
 			if (IsRestingSurface)
 			{
 				NotchActivity currentActivity2 = DynamicActivityService.Instance.CurrentActivity;
-				if (currentActivity2 != null && currentActivity2.Type == ActivityType.HydrationReminder)
+				// Clicking a notification opens the page it belongs to: the notification's own route first, then the
+				// route for its type (water opens the timer page, break the breaks page, and so on). The reminder is
+				// then dismissed, since the user has acted on it.
+				string target = currentActivity2 == null ? null
+					: (string.IsNullOrEmpty(currentActivity2.NavigateToToolId)
+						? WindowsBuddy.Extras.AynNudgeRouting.ToolFor(currentActivity2.Type)
+						: currentActivity2.NavigateToToolId);
+				if (!string.IsNullOrEmpty(target))
 				{
-					TimerService.Instance.AddHydrationGlass();
-					DynamicActivityService.Instance.DismissCurrentTemporaryActivity();
-					e.Handled = true;
-				}
-				else
-				{
-					if (currentActivity2 != null && !string.IsNullOrEmpty(currentActivity2.NavigateToToolId))
+					ToolRouter.Instance.RouteTo(target);
+					if (currentActivity2.Type != ActivityType.TimerRunning && currentActivity2.Type != ActivityType.Media)
 					{
-						ToolRouter.Instance.RouteTo(currentActivity2.NavigateToToolId);
-					}
-					else if (CapsuleStateManager.HasActiveActivity)
-					{
-						CapsuleLiveActivity current2 = CapsuleStateManager.Current;
-						if (current2 != null && !string.IsNullOrEmpty(current2.NavigateToToolId))
-						{
-							ToolRouter.Instance.RouteTo(current2.NavigateToToolId);
-						}
-					}
-					if (_machine != null)
-					{
-						_machine.Click("resting notch");
+						DynamicActivityService.Instance.DismissCurrentTemporaryActivity();
 					}
 				}
+				else if (CapsuleStateManager.HasActiveActivity)
+				{
+					CapsuleLiveActivity current2 = CapsuleStateManager.Current;
+					if (current2 != null && !string.IsNullOrEmpty(current2.NavigateToToolId))
+					{
+						ToolRouter.Instance.RouteTo(current2.NavigateToToolId);
+					}
+				}
+				RequestExpandNotch(WindowsBuddy.Tools.NotchExpandSource.Click);
+				e.Handled = true;
 			}
 		};
 		_contentContainer.Children.Add(_collapsedContent);
@@ -4366,6 +4362,7 @@ public class CapsuleWindow : Window, INotchSurface
 	{
 		_scheduler = new DispatcherNotchScheduler(base.Dispatcher);
 		_machine = new NotchStateMachine(this, _scheduler, NotchSettings.Instance.HoverDelayMs, NotchSettings.Instance.OpensOnClick);
+		_machine.ConfigureTrigger(NotchSettings.Instance.OpenTrigger, NotchSettings.Instance.HoverDelayMs);
 		_machine.PhaseChanged += OnPhaseChanged;
 		InstallPanelHold();
 		ToolRouter.Instance.Notch = _machine;
@@ -4609,6 +4606,26 @@ public class CapsuleWindow : Window, INotchSurface
 				SetNonActivating(noActivate: false);
 				SetForegroundWindow(_hwnd);
 			}
+		}
+	}
+
+	/// <summary>
+	/// The single entry point for opening the notch from the pointer. Hover drives the peek and the dwell;
+	/// Click opens only when the trigger allows it (Click or Both). Programmatic opens do not come through here.
+	/// </summary>
+	public void RequestExpandNotch(WindowsBuddy.Tools.NotchExpandSource source)
+	{
+		if (_machine == null)
+		{
+			return;
+		}
+		if (source == WindowsBuddy.Tools.NotchExpandSource.Hover)
+		{
+			_machine.PointerMoved(true, "hover");
+		}
+		else
+		{
+			_machine.RequestClickExpand("click");
 		}
 	}
 
@@ -5613,6 +5630,7 @@ public class CapsuleWindow : Window, INotchSurface
 			ToolTip = BuddyTooltip.Create(text, 12.0, pill: true)
 		};
 		ToolTipService.SetInitialShowDelay(btn, 400);
+		System.Windows.Automation.AutomationProperties.SetAutomationId(btn, WindowsBuddy.Tools.NotchOpenTriggerRules.DockAutomationId(id));
 		if (id == "drop" || id == "shelf")
 		{
 			btn.ToolTip = BuddyTooltip.Create((id == "drop") ? "Send to phone · drop files or text here" : "File Shelf · drop files, images or text here");
@@ -7433,7 +7451,7 @@ public class CapsuleWindow : Window, INotchSurface
 		{
 			if (_machine != null)
 			{
-				_machine.Click("collapsed tab");
+				RequestExpandNotch(WindowsBuddy.Tools.NotchExpandSource.Click);
 				e.Handled = true;
 			}
 		};

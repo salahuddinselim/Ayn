@@ -31,3 +31,12 @@ e2e_results.log
 *.snk
 secrets.json
 *.secret
+
+# Bundled llama.cpp runtime binaries (about 64 MB). Fetch them with tools/fetch-llama-runtime.ps1.
+# The MIT license files in that folder stay tracked.
+src/Ayn/runtime/llama.cpp/*
+!src/Ayn/runtime/llama.cpp/LICENSE*
+# Downloaded GPU runtime archives and extraction leftovers
+*.zip
+runtime-packages/
+*.staging-*

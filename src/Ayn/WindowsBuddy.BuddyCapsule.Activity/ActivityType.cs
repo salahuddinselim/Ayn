@@ -22,5 +22,8 @@ public enum ActivityType
 	CalendarAlert,
 	Clock,
 	Custom,
-	ScreenTimeLimit
+	ScreenTimeLimit,
+	SalatReminder,
+	BreakReminder,
+	MailAlert,
 }

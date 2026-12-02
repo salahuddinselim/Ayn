@@ -1,3 +1,4 @@
+using System;
 using WindowsBuddy.Extras.AiModels;
 using Xunit;
 
@@ -16,6 +17,10 @@ public class AssistantRouterTests
     [InlineData("আমার টাস্ক কী কী?", AssistantIntent.OpenTasks)]
     [InlineData("add task buy milk", AssistantIntent.AddTask)]
     [InlineData("Add todo call the bank", AssistantIntent.AddTask)]
+    [InlineData("What's the next salat?", AssistantIntent.NextSalat)]
+    [InlineData("when is the next prayer", AssistantIntent.NextSalat)]
+    [InlineData("what's the weather today", AssistantIntent.Weather)]
+    [InlineData("how much screen time today", AssistantIntent.ScreenTime)]
     [InlineData("What is a good first step to plan my day?", AssistantIntent.Chat)]
     [InlineData("", AssistantIntent.Chat)]
     public void Route_ChoosesTheRightTool(string text, AssistantIntent expected)
@@ -34,6 +39,33 @@ public class AssistantRouterTests
     public void TaskTitle_IsNullForOtherText()
     {
         Assert.Null(AssistantRouter.TaskTitle("what are my tasks"));
+    }
+
+    [Fact]
+    public void NextSalat_PicksTheFirstPrayerAfterNow()
+    {
+        var now = new DateTime(2026, 12, 5, 13, 0, 0);
+        var prayers = new[]
+        {
+            new WindowsBuddy.Extras.AynPrayerTime("Dhuhr", new DateTime(2026, 12, 5, 12, 10, 0)),
+            new WindowsBuddy.Extras.AynPrayerTime("Asr", new DateTime(2026, 12, 5, 15, 30, 0)),
+            new WindowsBuddy.Extras.AynPrayerTime("Maghrib", new DateTime(2026, 12, 5, 17, 20, 0)),
+        };
+        Assert.Equal("Next Salat: Asr at 3:30 PM", AssistantTools.NextSalat(prayers, now));
+    }
+
+    [Fact]
+    public void NextSalat_SaysWhenNoPrayerIsLeft()
+    {
+        var late = new DateTime(2026, 12, 5, 23, 0, 0);
+        var prayers = new[] { new WindowsBuddy.Extras.AynPrayerTime("Isha", new DateTime(2026, 12, 5, 19, 0, 0)) };
+        Assert.Equal("No prayer left today.", AssistantTools.NextSalat(prayers, late));
+    }
+
+    [Fact]
+    public void WeatherSummary_SaysUnavailableWithoutData()
+    {
+        Assert.Equal("Weather is not available right now.", AssistantTools.WeatherSummary(null));
     }
 
     [Fact]
