@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,40 +28,75 @@ public enum AssistantIntent
 }
 
 /// <summary>
-/// Decides which tool a spoken request needs. Simple keyword rules in English and Bengali;
-/// anything else goes to the chat model. Pure logic, so it is unit-tested.
+/// Decides which tool a spoken request needs. Whole-word keyword rules in English and Bengali. A general question
+/// ("what is an email", "how to do a push-up") goes to the chat model, even when it names a tool's subject,
+/// unless it asks about the user's own data ("my", "today", "unread"). Pure logic, so it is unit-tested.
 /// </summary>
 public static class AssistantRouter
 {
-    private static readonly string[] MailWords = { "mail", "email", "e-mail", "inbox", "unread", "ইমেইল", "ইমেল", "মেইল" };
-    private static readonly string[] CalendarWords = { "calendar", "meeting", "schedule", "event", "ক্যালেন্ডার", "মিটিং", "সময়সূচি" };
-    private static readonly string[] TaskWords = { "task", "todo", "to-do", "to do", "টাস্ক", "কাজ" };
-    private static readonly string[] BriefingWords = { "briefing", "morning", "daily", "overview", "ব্রিফিং", "সকাল", "আজকের" };
-    private static readonly string[] SummarizeWords = { "summarize", "summary", "brief me", "সারাংশ" };
-    private static readonly string[] AgendaWords = { "agenda", "notes", "action items", "to do from" };
-    private static readonly string[] SalatWords = { "salat", "salah", "prayer", "namaz", "সালাত", "নামাজ" };
-    private static readonly string[] WeatherWords = { "weather", "temperature", "আবহাওয়া" };
+    private static readonly string[] MailWords = { "mail", "mails", "email", "emails", "e-mail", "inbox", "mailbox", "unread", "ইমেইল", "ইমেল", "মেইল" };
+    private static readonly string[] CalendarWords = { "calendar", "meeting", "meetings", "schedule", "event", "events", "ক্যালেন্ডার", "মিটিং", "সময়সূচি" };
+    private static readonly string[] TaskWords = { "task", "tasks", "todo", "to-do", "টাস্ক" };
+    private static readonly string[] BriefingWords = { "briefing", "brief me", "ব্রিফিং", "আজকের" };
+    private static readonly string[] SummarizeWords = { "summarize", "summarise", "summary", "সারাংশ" };
+    private static readonly string[] AgendaWords = { "agenda", "notes", "action items" };
+    private static readonly string[] SalatWords = { "salat", "salah", "prayer", "prayers", "namaz", "সালাত", "নামাজ" };
+    private static readonly string[] WeatherWords = { "weather", "আবহাওয়া" };
     private static readonly string[] ScreenTimeWords = { "screen time", "screentime", "স্ক্রিন টাইম" };
     private static readonly string[] AddTaskPrefixes = { "add task ", "add todo ", "add to-do ", "new task " };
+
+    /// <summary>Words that show the question is about the user's own data, not a general question.</summary>
+    private static readonly Regex PersonalCue = new(
+        @"(?<![\p{L}\p{M}])(my|mine|me|i have|do i|am i|i'm|i am|for me|today|tonight|tomorrow|now|unread|inbox|latest|this week)(?![\p{L}\p{M}])|আমার",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Questions that ask for knowledge or help in general, the kind the chat model answers.</summary>
+    private static readonly Regex GeneralQuestion = new(
+        @"^\s*(what is|what's|what are|what was|who is|who was|who are|where is|when was|how do|how does|how to|how can|why|explain|define|tell me about|write|translate|difference between|give me an example)(?![\p{L}\p{M}])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>Tools that read the user's own data. A general question is never sent to one of these.</summary>
+    private static readonly AssistantIntent[] PersonalDataTools =
+    {
+        AssistantIntent.UnreadMail, AssistantIntent.SummarizeInbox, AssistantIntent.EmailAgenda,
+        AssistantIntent.TodayEvents, AssistantIntent.OpenTasks, AssistantIntent.MorningBriefing, AssistantIntent.ScreenTime,
+    };
 
     public static AssistantIntent Route(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return AssistantIntent.Chat;
         var lower = text.Trim().ToLowerInvariant();
-        if (BriefingWords.Any(w => lower.Contains(w))) return AssistantIntent.MorningBriefing;
         if (AddTaskPrefixes.Any(p => lower.StartsWith(p, StringComparison.Ordinal))) return AssistantIntent.AddTask;
-        if (SummarizeWords.Any(w => lower.Contains(w)) && MailWords.Any(w => lower.Contains(w)))
-            return AssistantIntent.SummarizeInbox;
-        if (AgendaWords.Any(w => lower.Contains(w)) && MailWords.Any(w => lower.Contains(w)))
-            return AssistantIntent.EmailAgenda;
-        if (MailWords.Any(w => lower.Contains(w))) return AssistantIntent.UnreadMail;
-        if (CalendarWords.Any(w => lower.Contains(w))) return AssistantIntent.TodayEvents;
-        if (TaskWords.Any(w => lower.Contains(w))) return AssistantIntent.OpenTasks;
-        if (SalatWords.Any(w => lower.Contains(w))) return AssistantIntent.NextSalat;
-        if (WeatherWords.Any(w => lower.Contains(w))) return AssistantIntent.Weather;
-        if (ScreenTimeWords.Any(w => lower.Contains(w))) return AssistantIntent.ScreenTime;
+
+        var intent = RouteByKeyword(lower);
+        if (PersonalDataTools.Contains(intent) && IsGeneralQuestion(lower)) return AssistantIntent.Chat;
+        return intent;
+    }
+
+    /// <summary>A question that asks for general knowledge or help, and does not refer to the user's own data.</summary>
+    public static bool IsGeneralQuestion(string text)
+    {
+        var lower = (text ?? "").Trim().ToLowerInvariant();
+        return GeneralQuestion.IsMatch(lower) && !PersonalCue.IsMatch(lower);
+    }
+
+    private static AssistantIntent RouteByKeyword(string lower)
+    {
+        if (Has(lower, BriefingWords)) return AssistantIntent.MorningBriefing;
+        if (Has(lower, SummarizeWords) && Has(lower, MailWords)) return AssistantIntent.SummarizeInbox;
+        if (Has(lower, AgendaWords) && Has(lower, MailWords)) return AssistantIntent.EmailAgenda;
+        if (Has(lower, MailWords)) return AssistantIntent.UnreadMail;
+        if (Has(lower, CalendarWords)) return AssistantIntent.TodayEvents;
+        if (Has(lower, TaskWords)) return AssistantIntent.OpenTasks;
+        if (Has(lower, SalatWords)) return AssistantIntent.NextSalat;
+        if (Has(lower, WeatherWords)) return AssistantIntent.Weather;
+        if (Has(lower, ScreenTimeWords)) return AssistantIntent.ScreenTime;
         return AssistantIntent.Chat;
     }
+
+    /// <summary>True when one of the words occurs as a whole word (Bengali letters and vowel signs count as part of a word).</summary>
+    private static bool Has(string lower, string[] words) =>
+        words.Any(w => Regex.IsMatch(lower, @"(?<![\p{L}\p{M}])" + Regex.Escape(w) + @"(?![\p{L}\p{M}])", RegexOptions.CultureInvariant));
 
     /// <summary>The task text after "add task ...", or null.</summary>
     public static string TaskTitle(string text)
@@ -121,24 +157,14 @@ public static class AssistantTools
         return sb.ToString();
     }
 
-    /// <summary>Concise bulleted briefing with an action line for messages that look actionable.</summary>
+    /// <summary>The inbox briefing: unread count, what needs you (with deadlines), security notices, and what can wait.</summary>
     public static async Task<string> SummarizeInboxAsync(CancellationToken ct = default)
     {
         if (!GmailImapService.Instance.IsConfigured)
-            return "• Gmail is not connected yet — add your App Password in Settings → Mail.";
+            return "Gmail is not connected yet. Add your App Password in Settings → Mail.";
         var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
-        var unread = snapshot.Latest.Where(m => m.IsUnread).Take(10).ToList();
-        if (unread.Count == 0) return "• No unread mail.";
-        var lines = new List<string> { "• " + snapshot.Unread + " unread messages:" };
-        foreach (var m in unread)
-        {
-            lines.Add("• " + m.Subject + " — " + m.From);
-            var snippet = (m.Snippet ?? "").Trim();
-            if (snippet.Length > 0) lines.Add("  " + (snippet.Length > 160 ? snippet.Substring(0, 160) + "…" : snippet));
-            if (LooksActionable(m.Subject)) lines.Add("  Action needed: " + m.Subject);
-        }
-        if (snapshot.FromCache) lines.Add("• Showing cached mail; live sync failed.");
-        return string.Join("\n", lines);
+        var briefing = MailBriefing.Build(snapshot);
+        return snapshot.FromCache ? briefing + "\nThis is cached mail; the live sync failed." : briefing;
     }
 
     /// <summary>Days ahead that the calendar question covers. Events such as 5 Dec must not be missed.</summary>
@@ -188,7 +214,7 @@ public static class AssistantTools
         if (!GmailImapService.Instance.IsConfigured)
             return "Gmail is not connected. Add your address and App Password in Settings → Mail.";
         var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
-        return MailOverview.Summarize(snapshot);
+        return MailBriefing.Build(snapshot);
     }
 
     public static async Task<string> UpcomingEventsAsync(int days = 7, CancellationToken ct = default)

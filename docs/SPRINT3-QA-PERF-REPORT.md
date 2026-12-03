@@ -1,4 +1,4 @@
-# Sprint 3 — QA and performance report (v2.1.1, 2026-11-30)
+# Sprint 3 — QA and performance report (v1.0.9, 2026-11-30)
 
 **Environment:** Windows 11 Pro 10.0.26300 (dev build), desktop session, fresh disposable profiles (`AYN_DATA_DIR`). Real user data was backed up to `C:\Users\User\AynBackup-20261130-004806` (81 files) and not used by any test.
 

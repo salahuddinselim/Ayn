@@ -150,10 +150,10 @@ internal static class EulaQa
 			check(!blocks.Any((EulaBlock b) => b.Text.Contains("drafting aid") || b.Text.Contains("Part 2") || b.Text.Contains("for the developer")), "drafting note and Part 2 (developer notes) are not shown to users");
 			check(blocks.Last().Text.Contains("contact@modistudio.online") && blocks.Count((EulaBlock b) => b.Kind == EulaBlockKind.H2) == 11, "all 11 sections, ending with 11. Contact");
 		}
-		check(arg1: true, "agreement version is 2.0");
-		check(EulaAgreement.NeedsAgreement(null, "2.0") && EulaAgreement.NeedsAgreement("", "2.0"), "no record: agreement needed");
-		check(!EulaAgreement.NeedsAgreement("2.0", "2.0"), "accepted 2.0, build asks 2.0: not asked again");
-		check(EulaAgreement.NeedsAgreement("2.0", "2.1") && EulaAgreement.NeedsAgreement("2.0", "3.0"), "accepted 2.0, build asks 2.1 / 3.0: asked again (version bump)");
+		check(EulaDocument.Version == "2.1", "agreement version is " + EulaDocument.Version);
+		check(EulaAgreement.NeedsAgreement(null, EulaDocument.Version) && EulaAgreement.NeedsAgreement("", EulaDocument.Version), "no record: agreement needed");
+		check(!EulaAgreement.NeedsAgreement(EulaDocument.Version, EulaDocument.Version), "accepted current version: not asked again");
+		check(EulaAgreement.NeedsAgreement("2.0", EulaDocument.Version) && EulaAgreement.NeedsAgreement("2.0", "3.0"), "accepted 2.0, build asks current / 3.0: asked again (version bump)");
 		var array = new[]
 		{
 			new
@@ -510,10 +510,10 @@ internal static class EulaQa
 		dictionary.TryGetValue("EulaAcceptedAppVersion", out var value3);
 		DateTime result;
 		bool flag = value2 is string && DateTime.TryParse((string)value2, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out result) && Math.Abs((DateTime.UtcNow - result.ToUniversalTime()).TotalMinutes) < 10.0;
-		check(value as string == "2.0" && flag && value3 as string == SettingsPages.ShortVersion(), string.Concat("acceptance stored in settings\\app_preferences.json: version ", value, ", ", value2, ", Ayn ", value3));
+		check(value as string == EulaDocument.Version && flag && value3 as string == SettingsPages.ShortVersion(), string.Concat("acceptance stored in settings\\app_preferences.json: version ", value, ", ", value2, ", Ayn ", value3));
 		check(EulaAgreement.IsAccepted, "accepted: not asked again for 1.0");
 		EulaAgreement.RecordAcceptance();
-		check(EulaAgreement.IsAccepted && EulaAgreement.ReadAcceptedVersion() == "2.0", "back on 1.0 for the rest of the tour checks");
+		check(EulaAgreement.IsAccepted && EulaAgreement.ReadAcceptedVersion() == EulaDocument.Version, "back on current for the rest of the tour checks");
 	}
 
 	private static void Shot(Action<bool, string> check, StringBuilder report, Window win, string path, string label)

@@ -1719,8 +1719,8 @@ public class FilesConverterTool : IBuddyTool, IEscapeAware, IFileDropTarget
 
 	private string NamingRule()
 	{
-		string text = ((_settings.SaveTo == SaveTarget.SameFolder) ? "Saved next to each original" : ("Saved in " + SaveLabel()));
-		return text + " · never overwrites (adds \"(1)\")";
+		// The full destination path is shown, so it is always clear where each converted file goes.
+		return _settings.DestinationText + " · never overwrites (adds \"(1)\")";
 	}
 
 	private string SaveLabel()
@@ -1829,22 +1829,32 @@ public class FilesConverterTool : IBuddyTool, IEscapeAware, IFileDropTarget
 			OptionsChanged();
 		}));
 		List<ChoiceMenu.Item> list2 = list;
-		if (!string.IsNullOrEmpty(_settings.CustomFolder) && Directory.Exists(_settings.CustomFolder))
+		// Every folder the user added is listed; picking one selects it. Shared with Documents.
+		foreach (string folder in _settings.SavedFolders.Where(Directory.Exists).ToList())
 		{
-			list2.Add(new ChoiceMenu.Item(System.IO.Path.GetFileName(_settings.CustomFolder.TrimEnd('\\')), _settings.SaveTo == SaveTarget.Custom, delegate
+			string captured = folder;
+			list2.Add(new ChoiceMenu.Item(captured, _settings.SaveTo == SaveTarget.Custom && string.Equals(_settings.CustomFolder, captured, StringComparison.OrdinalIgnoreCase), delegate
 			{
-				_settings.SaveTo = SaveTarget.Custom;
+				_settings.UseFolder(captured);
 				OptionsChanged();
 			}));
 		}
-		list2.Add(new ChoiceMenu.Item("Choose folder…", current: false, ChooseFolder));
+		if (_settings.SaveTo == SaveTarget.Custom && !string.IsNullOrEmpty(_settings.CustomFolder))
+		{
+			list2.Add(new ChoiceMenu.Item("Remove this folder from the list", current: false, delegate
+			{
+				_settings.ForgetFolder(_settings.CustomFolder);
+				OptionsChanged();
+			}));
+		}
+		list2.Add(new ChoiceMenu.Item("Add a folder…", current: false, ChooseFolder));
 		_menu.Open(anchor, list2, "Originals are never changed or overwritten");
 	}
 
 	private void ChooseFolder()
 	{
 		FolderBrowserDialog folderBrowserDialog = new FolderBrowserDialog();
-		folderBrowserDialog.Description = "Save converted files to";
+		folderBrowserDialog.Description = "Add a folder for converted files";
 		folderBrowserDialog.ShowNewFolderButton = true;
 		using FolderBrowserDialog folderBrowserDialog2 = folderBrowserDialog;
 		if (!string.IsNullOrEmpty(_settings.CustomFolder) && Directory.Exists(_settings.CustomFolder))
@@ -1853,8 +1863,7 @@ public class FilesConverterTool : IBuddyTool, IEscapeAware, IFileDropTarget
 		}
 		if (folderBrowserDialog2.ShowDialog() == DialogResult.OK && Directory.Exists(folderBrowserDialog2.SelectedPath))
 		{
-			_settings.CustomFolder = folderBrowserDialog2.SelectedPath;
-			_settings.SaveTo = SaveTarget.Custom;
+			_settings.UseFolder(folderBrowserDialog2.SelectedPath);
 			OptionsChanged();
 		}
 	}

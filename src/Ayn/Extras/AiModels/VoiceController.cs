@@ -12,7 +12,8 @@ namespace WindowsBuddy.Extras.AiModels;
 
 /// <summary>
 /// Starts a voice question from the notch header button or the global hotkey. Each press records for
-/// six seconds, then shows the answer as a notch toast. A press while listening is ignored.
+/// six seconds, speaks the answer, and saves the exchange to the Assistant chat (no popup). Errors still show a toast.
+/// A press while listening is ignored.
 /// The hotkey is Alt+V, or Ctrl+Shift+Space if another app already uses Alt+V.
 /// (Hold-to-talk needs a key-release hook and is not in this version.)
 /// </summary>
@@ -29,8 +30,6 @@ public static class VoiceController
 
     private static HwndSource _source;
     private static bool _listening;
-    private static readonly Dictionary<string, int> LastProgressStep = new();
-    private static readonly object ProgressGate = new();
 
     public static event Action<bool> ListeningChanged;
 
@@ -45,10 +44,6 @@ public static class VoiceController
         if (_source != null) return;
         _source = new HwndSource(new HwndSourceParameters("AynVoiceHotkey") { ParentWindow = HwndMessage });
         _source.AddHook(WndProc);
-
-        ModelDownloads.Started += OnDownloadStarted;
-        ModelDownloads.Progress += OnDownloadProgress;
-        ModelDownloads.Failed += OnDownloadFailed;
 
         if (RegisterHotKey(_source.Handle, HotkeyId, ModAlt, VkV))
         {
@@ -79,9 +74,6 @@ public static class VoiceController
         _source.Dispose();
         _source = null;
         ActiveShortcut = null;
-        ModelDownloads.Started -= OnDownloadStarted;
-        ModelDownloads.Progress -= OnDownloadProgress;
-        ModelDownloads.Failed -= OnDownloadFailed;
     }
 
     /// <summary>Same as the hotkey: start one listen-and-answer cycle.</summary>
@@ -107,7 +99,8 @@ public static class VoiceController
         try
         {
             var (heard, reply) = await VoiceAssistant.Instance.ListenAndAnswerAsync(6);
-            Show("You: " + heard, reply);
+            // The answer is spoken and saved to the Assistant chat. No popup: the notch stays quiet.
+            WindowsBuddy.Tools.Assistant.AssistantTool.RecordVoiceExchange(heard, reply);
             VoiceSpeaker.Speak(reply);
         }
         catch (Exception ex)
@@ -133,39 +126,8 @@ public static class VoiceController
         }));
     }
 
-    private static void OnDownloadStarted(LocalModel model)
-    {
-        Show("Voice", "Downloading " + DescribeModel(model) + "…");
-    }
-
-    /// <summary>Shows progress in the notch at 25% steps, and once more when the file is ready.</summary>
-    private static void OnDownloadProgress(LocalModel model, double fraction)
-    {
-        int step = (int)Math.Floor(fraction * 4);
-        lock (ProgressGate)
-        {
-            if (LastProgressStep.TryGetValue(model.Id, out var last) && last == step && fraction < 1) return;
-            LastProgressStep[model.Id] = step;
-        }
-        if (fraction >= 1)
-        {
-            lock (ProgressGate) LastProgressStep.Remove(model.Id);
-            Show("Voice", DescribeModel(model) + " is ready.");
-        }
-        else if (step > 0)
-        {
-            Show("Voice", "Downloading " + DescribeModel(model) + "… " + (step * 25) + "%");
-        }
-    }
-
-    private static void OnDownloadFailed(LocalModel model, Exception ex)
-    {
-        lock (ProgressGate) LastProgressStep.Remove(model.Id);
-        Show("Voice", "Download failed: " + ex.Message + " (details in voice.log)");
-    }
-
-    private static string DescribeModel(LocalModel model) =>
-        model.Name + " (" + (model.ExpectedBytes / 1048576) + " MB)";
+    // Download progress, completion and failures are shown only in the Settings and onboarding rows,
+    // never as notch popups. The notch is for things the user asked for, such as a voice question.
 
     private static void Show(string title, string message)
     {

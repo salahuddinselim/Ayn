@@ -32,13 +32,13 @@ public static class BuddyToolIcons
 		Register(new BuddyToolDefinition("message", "Message", "message", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("screentime", "Screen Time", "screentime", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("aicoding", "AI Coding", "aicoding", ToolCategory.Productivity));
+        Register(new BuddyToolDefinition("assistant", "Assistant", "assistant", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("settings", "Settings", "settings", ToolCategory.Core));
 		Register(new BuddyToolDefinition("notch_customization", "Notch Contour", "notch_customization", ToolCategory.Core));
 		Register(new BuddyToolDefinition("emoji", "Emoji", "emoji", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("breaks", "Breaks & Meals", "breaks", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("salat", "Salat Times", "salat", ToolCategory.Utility));
 		Register(new BuddyToolDefinition("qr", "QR & Wi-Fi Share", "qr", ToolCategory.Utility));
-		Register(new BuddyToolDefinition("docs", "Doc Converter", "docs", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("todo", "To-Do List", "todo", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("mail", "Mail", "mail", ToolCategory.Productivity));
 		Register(new BuddyToolDefinition("gcal", "Google Calendar", "gcal", ToolCategory.Productivity));
@@ -90,7 +90,7 @@ public static class BuddyToolIcons
 			"units" => "ruler", 
 			"message" => "slide_text", 
 			"screentime" => "data_bar_vertical", 
-			"aicoding" => "bot", 
+			"aicoding" => "bot", "assistant" => "chat", 
 			"breaks" => "hourglass", 
 			"salat" => "weather_moon", 
 			"qr" => "wifi_1", 

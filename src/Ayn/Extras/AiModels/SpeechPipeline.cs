@@ -18,6 +18,27 @@ public static class SpeechCatalog
         "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21",
         "CPU, any",
         "Multilingual speech recognition, Bengali and English. About 74 MB.");
+
+    /// <summary>Natural English voice (Kokoro 82M), male or female. Runs on the CPU. Downloaded only with the user's consent.</summary>
+    public static readonly LocalModel KokoroVoice = new(
+        "kokoro-82m", "Kokoro 82M (natural voice)", "kokoro.onnx",
+        "https://github.com/Lyrcaxis/KokoroSharpBinaries/releases/download/v2.0.0/kokoro.onnx",
+        325_508_342L,
+        "0cfd5e79aab70a3d8c1a57dc639835110ddb32c9f5ff4fdd1f4db202ea43bb05",
+        "CPU, any",
+        "Natural-sounding English voice, male or female. About 310 MB.");
+
+    /// <summary>
+    /// Bangla (Bengali) reply voice: the tiny-swara model (Apache-2.0), female and male. About 8 MB. It needs the
+    /// espeak-ng program that ships with Ayn to turn Bengali text into sounds. Downloaded only with the user's consent.
+    /// </summary>
+    public static readonly LocalModel BanglaVoice = new(
+        "tiny-swara-bn", "Bangla voice (tiny-swara)", "tiny-swara-int8.onnx",
+        "https://huggingface.co/Xeven7/tiny-swara/resolve/main/onnx/tiny-swara-int8.onnx",
+        8_643_037L,
+        "f3080233715cf22ebf519cfc1f81a8ebe4c937c0cdce0285b2cf51998c64eabb",
+        "CPU, any",
+        "Bengali voice, female and male. About 8 MB. Speaks Bengali replies.");
 }
 
 /// <summary>Records from the default microphone as 16 kHz mono PCM.</summary>

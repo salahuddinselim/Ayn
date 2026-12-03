@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Web.Script.Serialization;
 using WindowsBuddy.Core;
 using WindowsBuddy.Services;
@@ -27,6 +29,69 @@ public sealed class ConvertSettings
 	public SaveTarget SaveTo { get; set; }
 
 	public string CustomFolder { get; set; }
+
+	/// <summary>Folders the user added for converted files. Shared by Photos and Documents.</summary>
+	public List<string> SavedFolders { get; set; } = new List<string>();
+
+	/// <summary>Adds a folder to the saved list (once) and selects it as the save target.</summary>
+	public void UseFolder(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path)) return;
+		var full = System.IO.Path.GetFullPath(path).TrimEnd('\\');
+		if (!SavedFolders.Any(f => string.Equals(f, full, StringComparison.OrdinalIgnoreCase)))
+		{
+			SavedFolders.Add(full);
+		}
+		CustomFolder = full;
+		SaveTo = SaveTarget.Custom;
+	}
+
+	/// <summary>Removes a folder from the saved list. If it was the selected target, the target goes back to next to each original.</summary>
+	public void ForgetFolder(string path)
+	{
+		SavedFolders.RemoveAll(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase));
+		if (string.Equals(CustomFolder, path, StringComparison.OrdinalIgnoreCase))
+		{
+			CustomFolder = null;
+			SaveTo = SaveTarget.SameFolder;
+		}
+	}
+
+	/// <summary>
+	/// The folder a converted file goes to, for the given original. Never the same file: callers add "(1)" when the name is taken.
+	/// </summary>
+	public string FolderFor(string originalPath)
+	{
+		switch (SaveTo)
+		{
+			case SaveTarget.Downloads:
+				return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { } profile
+					? Path.Combine(profile, "Downloads")
+					: Path.GetDirectoryName(originalPath);
+			case SaveTarget.Custom:
+				return CustomFolder;
+			default:
+				return Path.GetDirectoryName(originalPath);
+		}
+	}
+
+	/// <summary>Human-readable destination with the full path, for status lines.</summary>
+	[ScriptIgnore]
+	public string DestinationText
+	{
+		get
+		{
+			switch (SaveTo)
+			{
+				case SaveTarget.Downloads:
+					return "Saved in " + FolderFor("x");
+				case SaveTarget.Custom:
+					return string.IsNullOrEmpty(CustomFolder) ? "Saved next to each original" : "Saved in " + CustomFolder;
+				default:
+					return "Saved next to each original";
+			}
+		}
+	}
 
 	[ScriptIgnore]
 	public bool IsLossless
@@ -100,6 +165,14 @@ public sealed class ConvertSettings
 					{
 						convertSettings.CustomLongEdge = 1600;
 					}
+					convertSettings.SavedFolders ??= new List<string>();
+					// An older version kept one custom folder: move it into the list.
+					if (!string.IsNullOrEmpty(convertSettings.CustomFolder) && !convertSettings.SavedFolders.Contains(convertSettings.CustomFolder, StringComparer.OrdinalIgnoreCase))
+					{
+						convertSettings.SavedFolders.Add(convertSettings.CustomFolder);
+					}
+					// Folders that were deleted from disk are dropped quietly.
+					convertSettings.SavedFolders.RemoveAll(f => !Directory.Exists(f));
 					if (convertSettings.SaveTo == SaveTarget.Custom && (string.IsNullOrEmpty(convertSettings.CustomFolder) || !Directory.Exists(convertSettings.CustomFolder)))
 					{
 						convertSettings.SaveTo = SaveTarget.SameFolder;

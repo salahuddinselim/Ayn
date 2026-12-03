@@ -54,6 +54,11 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 
 		private double shown;
 
+		// The one animation frame handler this ring owns. WPF does not raise CompositionTarget.Rendering while
+		// the window is hidden, so an animation that never finishes would otherwise keep its handler (and this
+		// ring, and its panel) alive. Each new animation replaces the previous handler, and unloading removes it.
+		private EventHandler _frame;
+
 		public bool Indeterminate;
 
 		public Ring(double size)
@@ -66,6 +71,19 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				Spin();
 			};
 			base.Loaded += routedEventHandler;
+			base.Unloaded += delegate
+			{
+				StopFrame();
+			};
+		}
+
+		private void StopFrame()
+		{
+			if (_frame != null)
+			{
+				CompositionTarget.Rendering -= _frame;
+				_frame = null;
+			}
 		}
 
 		private void Spin()
@@ -96,17 +114,19 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 			}
 			double from = shown;
 			DateTime start = DateTime.UtcNow;
+			StopFrame();
 			EventHandler frame = null;
 			frame = delegate
 			{
 				double num = Math.Min(1.0, (DateTime.UtcNow - start).TotalMilliseconds / BuddyTheme.Value.TimeSpan.TotalMilliseconds);
 				shown = from + (value - from) * (1.0 - Math.Pow(1.0 - num, 3.0));
 				InvalidateVisual();
-				if (num >= 1.0)
+				if (num >= 1.0 && ReferenceEquals(_frame, frame))
 				{
-					CompositionTarget.Rendering -= frame;
+					StopFrame();
 				}
 			};
+			_frame = frame;
 			CompositionTarget.Rendering += frame;
 		}
 
@@ -348,7 +368,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		set
 		{
 			enabled = value;
-			if (!value)
+			if (!value && !_settingsHosted)
 			{
 				Stop();
 			}
@@ -369,7 +389,8 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 
 	public double DesiredHeight => 352.0;
 
-	internal static string HelperPath => System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DropHost", "Ayn.Drop.exe");
+	// The helper is Ayn.exe itself, started with --drop-host (see Host/DropHostSession.cs).
+	internal static string HelperPath => Environment.ProcessPath ?? System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Ayn.exe");
 
 	public static bool Available => ToolRegistry.Instance.GetTool("drop")?.IsEnabled ?? false;
 
@@ -456,6 +477,44 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		else
 		{
 			RefreshAdapters();
+		}
+	}
+
+	/// <summary>True while the File share page in Settings is showing this panel.</summary>
+	private bool _settingsHosted;
+
+	/// <summary>
+	/// The File share page in Settings shows this same panel (QR, PIN, send and receive). Sharing runs only while
+	/// that page is open: leaving the page unloads the panel, which stops the sharing host.
+	/// </summary>
+	public UIElement CreateSettingsPanel()
+	{
+		var view = CreateView();
+		if (view is FrameworkElement unloadWatch)
+		{
+			unloadWatch.Unloaded += (_, _) => ReleaseSettingsPanel();
+		}
+		if (view is FrameworkElement element && element.Parent is System.Windows.Controls.Panel parentPanel)
+		{
+			parentPanel.Children.Remove(element);
+		}
+		else if (view is FrameworkElement contentElement && contentElement.Parent is System.Windows.Controls.ContentControl content)
+		{
+			content.Content = null;
+		}
+		_settingsHosted = true;
+		OnActivated();
+		return view;
+	}
+
+	/// <summary>Called when the File share page closes. Sharing stops unless the notch tab is still using it.</summary>
+	public void ReleaseSettingsPanel()
+	{
+		if (!_settingsHosted) return;
+		_settingsHosted = false;
+		if (!enabled)
+		{
+			OnDeactivated();
 		}
 	}
 
@@ -791,7 +850,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 			Grid.SetColumn(stackPanel, 1);
 			grid2.Children.Add(stackPanel);
 			stackPanel.Children.Add(BuddyTheme.Text(flag2 ? "Windows Firewall is blocking Ayn Drop" : (flag ? "Your Wi-Fi is set to Public" : "Connect to Wi-Fi or Ethernet"), 15.0, BuddyTheme.Text100, AynType.Medium));
-			TextBlock textBlock = BuddyTheme.Text(flag2 ? "Your phone can't connect. In Inbound Rules, delete the \"Ayn.Drop\" Block rules, then try again." : (flag ? "Ayn Drop only works on private networks for your safety." : "Your PC and phone need the same network. VPN-only connections can't be used."), 13.0, BuddyTheme.Text50, FontWeights.Normal);
+			TextBlock textBlock = BuddyTheme.Text(flag2 ? "Your phone can't connect. In Inbound Rules, delete the \"Ayn\" Block rules, then try again." : (flag ? "Ayn Drop only works on private networks for your safety." : "Your PC and phone need the same network. VPN-only connections can't be used."), 13.0, BuddyTheme.Text50, FontWeights.Normal);
 			textBlock.TextWrapping = TextWrapping.Wrap;
 			textBlock.TextTrimming = TextTrimming.None;
 			textBlock.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
@@ -1866,6 +1925,23 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		}
 	}
 
+	// Address the session's phone page is served on. Read by the QA-only transfer test.
+	private string readyUrl;
+
+	/// <summary>QA only: the URL of the current receive session, or null until the host reports ready.</summary>
+	internal string QaReadyUrl => readyUrl;
+
+	internal Stage QaStage => stage;
+
+	internal string QaPin => pin;
+
+	/// <summary>QA only: start a receive session, as the Receive button does.</summary>
+	internal void QaStartReceive()
+	{
+		readyUrl = null;
+		StartReceive();
+	}
+
 	private void StartReceive()
 	{
 		receive = true;
@@ -1971,8 +2047,9 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 
 	private async void Begin()
 	{
-		if (!enabled || root == null || starting || !active)
+		if (!(enabled || _settingsHosted) || root == null || starting || !active)
 		{
+			TransactionLogger.Info("Drop start skipped: enabled=" + enabled + " hosted=" + _settingsHosted + " rooted=" + (root != null) + " starting=" + starting + " active=" + active);
 			return;
 		}
 		requestQueued = false;
@@ -2013,6 +2090,12 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				{
 					return;
 				}
+				// A session starting here means the firewall is already allowed for this executable, so record the
+				// real helper path. A stale value (for example an old DropHost\Ayn.Drop.exe) otherwise keeps the prep screen returning.
+				if (AppPreferences.Instance.DropFirewallExplainedPath != HelperPath)
+				{
+					AppPreferences.Instance.DropFirewallExplainedPath = HelperPath;
+				}
 				TransactionLogger.Info("Drop session on " + adapter.Name + " " + adapter.Address + (adapter.DefaultRoute ? " (active default route)" : "") + "; QR and helper bind this address");
 				eligible = DropNetwork.OrderAdapters(list.Where((DropAdapter a) => a.Private)).ToList();
 				received.Clear();
@@ -2043,6 +2126,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				{
 					StartInfo = new ProcessStartInfo(executable)
 					{
+						Arguments = Host.DropHostSession.SwitchName,
 						UseShellExecute = false,
 						CreateNoWindow = true,
 						RedirectStandardInput = true,
@@ -2059,7 +2143,15 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 						{
 							if (e.Data != null)
 							{
-								Handle(e.Data);
+								try
+								{
+									Handle(e.Data);
+								}
+								catch (Exception ex)
+								{
+									TransactionLogger.Error("Drop helper message could not be handled", ex);
+									throw;
+								}
 							}
 							else
 							{
@@ -2076,11 +2168,16 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 						}
 					});
 				};
-				process.ErrorDataReceived += delegate
+				process.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e)
 				{
+					if (!string.IsNullOrEmpty(e.Data))
+					{
+						TransactionLogger.Warn("Drop helper stderr: " + e.Data);
+					}
 				};
 				host = process;
 				process.Start();
+				TransactionLogger.Info("Drop helper started, pid " + process.Id);
 				HelperProcessJob.Adopt(process);
 				process.BeginOutputReadLine();
 				process.BeginErrorReadLine();
@@ -2088,8 +2185,9 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				process.StandardInput.Flush();
 			}
 		}
-		catch
+		catch (Exception ex)
 		{
+			TransactionLogger.Error("Drop session could not start the helper", ex);
 			Stop();
 			ShowIdle(animate: true);
 			Notice("Could not start Ayn Drop. Check your private network and try again.");
@@ -2170,6 +2268,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 					bitmapImage.Freeze();
 				}
 				pin = (dictionary.ContainsKey("pin") ? (((string)dictionary["pin"]) ?? "") : "");
+				readyUrl = dictionary.ContainsKey("url") ? (string)dictionary["url"] : null;
 				expiresUtc = DateTime.UtcNow + SessionLength;
 				ShowQr(bitmapImage);
 				return;
@@ -2216,6 +2315,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				break;
 			case "expired":
 			case "error":
+				TransactionLogger.Warn("Drop session " + text + (text2 != null ? ": " + text2 : ""));
 				Stop();
 				ShowIdle(animate: true);
 				Notice((text == "expired") ? "Session expired. Drop files to start again." : (text2 ?? "Sharing stopped."));
@@ -2246,8 +2346,11 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				break;
 			}
 		}
-		catch
+		catch (Exception ex)
 		{
+			TransactionLogger.Error("Drop helper message failed", ex);
+			var top = new System.Diagnostics.StackTrace(ex, false).GetFrame(0);
+			TransactionLogger.Warn("Drop helper message failure: " + ex.GetType().Name + " at " + (top == null ? "?" : top.GetMethod().Name + ":" + top.GetFileLineNumber()));
 			Stop();
 			ShowIdle(animate: true);
 			Notice("Sharing stopped. Please try a new session.");

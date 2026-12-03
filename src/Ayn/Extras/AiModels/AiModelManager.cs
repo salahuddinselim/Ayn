@@ -21,7 +21,7 @@ public sealed record LocalModel(string Id, string Name, string FileName, string 
     public ModelSpec ToSpec() => new(Id, FileName, Url, ExpectedBytes, Sha256Hex);
 }
 
-public sealed record HardwareInfo(long TotalRamBytes, long? GpuRamBytes, string GpuName);
+public sealed record HardwareInfo(long TotalRamBytes, long? GpuRamBytes, string GpuName, string CpuName = "", long FreeDiskBytes = 0);
 
 public static class AiModelCatalog
 {
@@ -64,7 +64,7 @@ public static class AiModelCatalog
     public static IReadOnlyList<LocalModel> All { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B };
 
     /// <summary>Every model the app knows about: the chat models and the speech model.</summary>
-    public static IReadOnlyList<LocalModel> Everything { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B, SpeechCatalog.WhisperTiny };
+    public static IReadOnlyList<LocalModel> Everything { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B, SpeechCatalog.WhisperTiny, SpeechCatalog.KokoroVoice, SpeechCatalog.BanglaVoice };
 
     public static string ModelsFolder => Path.Combine(AppPaths.DataDir, "models");
 
@@ -90,8 +90,10 @@ public static class AiModelCatalog
     public static LocalModel Recommend(HardwareInfo hw)
     {
         const long Gb = 1024L * 1024 * 1024;
-        if (hw.TotalRamBytes < 8 * Gb) return Qwen05Tiny;
-        if (hw.TotalRamBytes < 16 * Gb) return Qwen25Small;
+        // Windows reports a little less memory than is installed (16 GB shows as about 15.6 GB), so the tiers
+        // are set a little below their names. Otherwise a 16 GB laptop would be treated as an 8 GB one.
+        if (hw.TotalRamBytes < (long)(7.5 * Gb)) return Qwen05Tiny;
+        if (hw.TotalRamBytes < (long)(15.0 * Gb)) return Qwen25Small;
         return Qwen3B;
     }
 }
@@ -120,7 +122,38 @@ public static class HardwareDetector
         var mem = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         long ram = GlobalMemoryStatusEx(ref mem) ? (long)mem.TotalPhys : 0;
         var (gpuName, gpuRam) = ReadGpu();
-        return new HardwareInfo(ram, gpuRam, gpuName);
+        return new HardwareInfo(ram, gpuRam, gpuName, ReadCpu(), ReadFreeDisk());
+    }
+
+    /// <summary>The processor name from WMI, for example "Intel(R) Core(TM) i5-1135G7". Empty when it cannot be read.</summary>
+    private static string ReadCpu()
+    {
+        try
+        {
+            using var searcher = new System.Management.ManagementObjectSearcher("SELECT Name FROM Win32_Processor");
+            foreach (System.Management.ManagementObject cpu in searcher.Get())
+            {
+                return cpu["Name"]?.ToString()?.Trim() ?? "";
+            }
+        }
+        catch
+        {
+        }
+        return "";
+    }
+
+    /// <summary>Free space on the drive where Ayn keeps its models. Zero when it cannot be read.</summary>
+    private static long ReadFreeDisk()
+    {
+        try
+        {
+            var root = Path.GetPathRoot(Path.GetFullPath(AiModelCatalog.ModelsFolder));
+            return string.IsNullOrEmpty(root) ? 0 : new DriveInfo(root).AvailableFreeSpace;
+        }
+        catch
+        {
+            return 0;
+        }
     }
 
     /// <summary>

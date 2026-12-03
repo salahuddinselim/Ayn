@@ -49,6 +49,13 @@ public class Program
 	[STAThread]
 	public static int Main(string[] args)
 	{
+		// Drop host mode: the app's own exe acts as the phone-transfer helper. It must not start the UI,
+		// the background services or the single-instance check, so it is handled before anything else.
+		if (args.Length > 0 && args[0] == WindowsBuddy.Tools.Drop.Host.DropHostSession.SwitchName)
+		{
+			return WindowsBuddy.Tools.Drop.Host.DropHostSession.RunProcess(
+				Console.OpenStandardInput(), Console.OpenStandardOutput());
+		}
 		// Windows can launch autostart entries with a working directory of
 		// C:\Windows\System32. Pin it to the install folder before anything
 		// resolves a relative asset, JIT profile or SQLite path.
@@ -371,7 +378,7 @@ public class Program
 					qaApp3.Run(qaWin3);
 					return 0;
 				}
-				if (command == "freeze-qa" || command == "reproduce-hang" || command == "theme-qa" || command == "stress-qa" || command == "soak-qa" || command == "edge-qa" || command == "tab-switch-qa")
+				if (command == "freeze-qa" || command == "reproduce-hang" || command == "theme-qa" || command == "stress-qa" || command == "soak-qa" || command == "edge-qa" || command == "tab-switch-qa" || command == "drop-ring-qa")
 				{
 					ToolRegistry.Instance.ForceEnableCapsule();
 					Application qaApp2 = new Application();
@@ -385,7 +392,7 @@ public class Program
 						{
 							try
 							{
-								exitCode = ((command == "theme-qa") ? ThemeQa.Run(qaWin2, args) : ((command == "stress-qa") ? StressQa.Run(qaWin2, args) : ((command == "soak-qa") ? StressQa.RunSoak(qaWin2, args) : ((command == "tab-switch-qa") ? TabSwitchQa.Run(qaWin2, args) : FreezeQa.Run(qaWin2)))));
+								exitCode = ((command == "theme-qa") ? ThemeQa.Run(qaWin2, args) : ((command == "stress-qa") ? StressQa.Run(qaWin2, args) : ((command == "soak-qa") ? StressQa.RunSoak(qaWin2, args) : ((command == "tab-switch-qa") ? TabSwitchQa.Run(qaWin2, args) : ((command == "drop-ring-qa") ? DropRingQa.Run(qaWin2, args) : FreezeQa.Run(qaWin2))))));
 							}
 							catch (Exception ex2)
 							{
@@ -712,6 +719,7 @@ public class Program
 		case "soak-qa":
 		case "edge-qa":
 		case "tab-switch-qa":
+		case "drop-ring-qa":
 		case "test-live-notch":
 		case "run-notch-qa":
 		case "run-message-qa":

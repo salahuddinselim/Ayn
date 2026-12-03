@@ -2,22 +2,25 @@ namespace WindowsBuddy.Services;
 
 public static class EulaDocument
 {
-	public const string Version = "2.0";
+	public const string Version = "2.1";
 
 	public static readonly EulaBlock[] Blocks = new EulaBlock[]
 	{
 		new EulaBlock(EulaBlockKind.H1, "Ayn End User License Agreement"),
-		new EulaBlock(EulaBlockKind.P, "Version 2.0 · Last updated 29 November 2026 · Publisher: SabrWare, Dewas, Madhya Pradesh, India"),
+		new EulaBlock(EulaBlockKind.P, "Version 2.1 · Last updated 4 December 2026 · Publisher: SabrWare, Dewas, Madhya Pradesh, India"),
 		new EulaBlock(EulaBlockKind.P, "Please read this agreement before using Ayn. By ticking the box and choosing “Accept and continue”, you agree to it. If you don’t agree, choose “Decline and exit” and don’t use Ayn."),
+		new EulaBlock(EulaBlockKind.P, "Non-commercial use only: Ayn may not be used, distributed, hosted or sold for commercial purposes without prior written permission from SabrWare. See section 2.4."),
 		new EulaBlock(EulaBlockKind.H2, "1. About this agreement"),
 		new EulaBlock(EulaBlockKind.P, "1.1 This End User License Agreement (“EULA”) is between you and SabrWare (“we”, “us”) and governs your use of Ayn for Windows (“Ayn”)."),
-		new EulaBlock(EulaBlockKind.P, "1.2 Ayn is free to use. There is no purchase, no subscription, no license key and no trial. No account is needed."),
+		new EulaBlock(EulaBlockKind.P, "1.2 Ayn is free to use for non-commercial purposes. There is no purchase, no subscription, no license key and no trial. No account is needed."),
 		new EulaBlock(EulaBlockKind.P, "1.3 This EULA is the whole agreement about Ayn. If it conflicts with any other notice about Ayn, this EULA applies."),
 		new EulaBlock(EulaBlockKind.P, "1.4 You must be at least 18 years old, or the age of majority where you live, to accept for yourself. If you accept for an organization, you confirm that you may bind it."),
 		new EulaBlock(EulaBlockKind.H2, "2. License"),
 		new EulaBlock(EulaBlockKind.P, "2.1 We grant you a personal, non-exclusive, non-transferable, royalty-free license to install and use Ayn on Windows devices you own or control."),
 		new EulaBlock(EulaBlockKind.P, "2.2 Ayn is licensed, not sold. We keep ownership of Ayn and related rights. Rights not expressly granted are reserved."),
-		new EulaBlock(EulaBlockKind.P, "2.3 Don’t resell Ayn or redistribute a modified copy of it, except where a separate open-source license for its source code allows that."),
+		new EulaBlock(EulaBlockKind.P, "2.3 Don’t resell Ayn, or redistribute a modified copy of it, without prior written permission from SabrWare."),
+		new EulaBlock(EulaBlockKind.P, "2.4 Non-commercial use only. Ayn is licensed for personal, educational and other non-commercial use only. Commercial use, commercial distribution, hosting Ayn as a service, selling Ayn, or bundling Ayn in a product or service that is sold is strictly prohibited without prior written permission from SabrWare."),
+		new EulaBlock(EulaBlockKind.P, "2.5 Third-party components keep their own licenses, which apply to them. They are listed in the README and in the license files shipped with Ayn. Nothing in this EULA restricts rights that those licenses give you, including the GPL-3.0 rights for espeak-ng."),
 		new EulaBlock(EulaBlockKind.H2, "3. Updates"),
 		new EulaBlock(EulaBlockKind.P, "3.1 Updates are optional. If you don’t install them, some features may stop working or be less secure."),
 		new EulaBlock(EulaBlockKind.H2, "4. Acceptable use"),

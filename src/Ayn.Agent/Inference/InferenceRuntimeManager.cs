@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
+using Ayn.Agent.Processes;
 
 namespace Ayn.Agent.Inference;
 
@@ -247,6 +248,15 @@ public sealed class InferenceRuntimeManager : IDisposable
         foreach (var argument in BuildArguments(modelPath, _port, contextTokens, ThreadCount(), gpuLayers))
         {
             startInfo.ArgumentList.Add(argument);
+        }
+        // Only a server inside its runtime folder may start, and secret-looking variables stay out of its environment.
+        try
+        {
+            AynProcessWrapper.PrepareStartInfo(startInfo, new[] { directory });
+        }
+        catch (ProcessRejectedException)
+        {
+            throw new InferenceException(InferenceErrorKind.RuntimeFailedToStart, "The chat runtime could not be started.");
         }
 
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };

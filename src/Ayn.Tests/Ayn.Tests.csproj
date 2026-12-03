@@ -14,4 +14,10 @@
   <ItemGroup>
     <ProjectReference Include="..\Ayn\Ayn.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The same Bangla voice files and espeak-ng program that Ayn ships, so the tests run the real thing. -->
+    <None Include="..\Ayn\Assets\bangla-voice\*.json" Link="bangla-voice\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Ayn\Assets\espeak-ng\**\*" Link="espeak-ng\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

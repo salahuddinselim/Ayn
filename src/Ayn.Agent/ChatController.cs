@@ -83,6 +83,29 @@ public sealed class ChatController : IAsyncDisposable
         return _conversationId!;
     }
 
+    /// <summary>
+    /// Saves one spoken exchange (what the user said and Ayn's answer) into the open conversation, so it can be read
+    /// in the chat. Nothing is saved while a typed reply is being generated. Returns false when it was not saved.
+    /// </summary>
+    public bool RecordExchange(string userText, string assistantText)
+    {
+        string conversationId;
+        lock (_gate)
+        {
+            if (_disposed || _busy) return false;
+            _conversationId ??= _store.CreateConversation();
+            conversationId = _conversationId;
+        }
+
+        string userId = NewId();
+        if (!TryPersist(conversationId, userId, "user", userText, "complete")) return false;
+        lock (_gate)
+            _messages.Add(new ChatMessage(userId, "user", userText, "complete", DateTimeOffset.UtcNow));
+        TryPersist(conversationId, NewId(), "assistant", assistantText, "complete");
+        Changed?.Invoke();
+        return true;
+    }
+
     public void OpenConversation(string conversationId, int window = DefaultWindow)
     {
         lock (_gate)

@@ -22,7 +22,7 @@ public sealed class AynAgentHost : IDisposable
 {
     private readonly AynAgentService _agent;
     private readonly AynToolRegistry _tools = new();
-    private readonly KokoroCpuVoice _kokoro = new();
+    private readonly KokoroCpuVoice _kokoro = WindowsBuddy.Extras.AiModels.VoiceSpeaker.NaturalVoice;
     private readonly SystemSpeechVoice _fallback = new();
     private readonly AynSessionStore _sessions;
     private readonly string _dataDir;
@@ -106,7 +106,7 @@ public sealed class AynAgentHost : IDisposable
     {
         if (!VoiceEnabled) return;
         var onBattery = SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline;
-        var voice = onBattery ? _fallback : (IAynVoice)_kokoro;
+        var voice = onBattery || !_kokoro.IsReady ? _fallback : (IAynVoice)_kokoro;
         await voice.SpeakAsync(text, ct).ConfigureAwait(false);
     }
 

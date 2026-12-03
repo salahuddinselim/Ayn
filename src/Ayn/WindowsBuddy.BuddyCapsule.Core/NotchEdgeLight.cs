@@ -58,6 +58,22 @@ public sealed class NotchEdgeLight : IDisposable
 
 	private string _arrangedOutlineKey;
 
+	// Outline pushes run on every layout pass. When the compositor rejects them, retrying each pass
+	// throws and logs many times a second on the UI thread, so after repeated failures we back off.
+	private const int OutlineFailureLimit = 20;
+
+	private const long OutlineRetryMs = 2000;
+
+	private const long WarnIntervalMs = 60000;
+
+	private int _outlineFailures;
+
+	private long _outlineRetryAtMs;
+
+	private long _outlineWarnAtMs;
+
+	private long _beatWarnAtMs;
+
 	private Point _offset;
 
 	private double _scale = 1.0;
@@ -296,13 +312,30 @@ public sealed class NotchEdgeLight : IDisposable
 			if (on)
 			{
 				PushOutline();
+				// Skip the beat cleanly when the geometry it would draw is invalid, instead of
+				// handing the compositor a bad rectangle and logging a rejection on every pulse.
+				if (_outline == null || !IsValidGeometry(_outline.Width, _outline.Height, _scale, _offset))
+				{
+					long skipNow = Environment.TickCount64;
+					if (skipNow >= _beatWarnAtMs)
+					{
+						_beatWarnAtMs = skipNow + WarnIntervalMs;
+						TransactionLogger.Warn("[EdgeLight] beat glow skipped: invalid geometry " + DescribeGeometry());
+					}
+					return false;
+				}
 			}
 			edgeLightComposition.SetBeat(on, color);
 			return on;
 		}
 		catch (Exception ex)
 		{
-			TransactionLogger.Warn("[EdgeLight] beat glow: " + ex.Message);
+			long now = Environment.TickCount64;
+			if (now >= _beatWarnAtMs)
+			{
+				_beatWarnAtMs = now + WarnIntervalMs;
+				TransactionLogger.Warn("[EdgeLight] beat glow: " + ex.Message);
+			}
 			return false;
 		}
 	}
@@ -409,16 +442,27 @@ public sealed class NotchEdgeLight : IDisposable
 			}
 			_shown = edgeLightMode != EdgeLightMode.Off;
 			_running = edgeLightMode == EdgeLightMode.Animated || edgeLightMode == EdgeLightMode.Charging;
+			_compositionFailures = 0;
 			ScheduleNext(utcNow);
 		}
 		catch (Exception ex)
 		{
-			if (_surface is EdgeLightComposition && !_wpfSwapped && SwapToWpfSurface(ex))
+			if (_surface is EdgeLightComposition && !_wpfSwapped)
 			{
-				// The compositor path failed after creation (e.g. CompositionPath marshalling).
-				// Retry once on the WPF surface instead of disabling the edge light for the session.
-				ScheduleNext(DateTime.UtcNow);
-				return;
+				_compositionFailures++;
+				if (_compositionFailures < CompositionFailureLimit)
+				{
+					// Transient: try the compositor again. The WPF surface costs far more CPU while idle,
+					// so it is used only after repeated failures.
+					TransactionLogger.Warn("[EdgeLight] compositor update failed (" + _compositionFailures + "/" + CompositionFailureLimit + "), retrying: " + ex.GetType().Name + ": " + ex.Message);
+					ScheduleNext(DateTime.UtcNow);
+					return;
+				}
+				if (SwapToWpfSurface(ex))
+				{
+					ScheduleNext(DateTime.UtcNow);
+					return;
+				}
 			}
 			_disabledByError = true;
 			TransactionLogger.Warn("[EdgeLight] disabled after error: " + ex.GetType().Name + ": " + ex.Message + " @ " + StackSummary(ex));
@@ -440,12 +484,17 @@ public sealed class NotchEdgeLight : IDisposable
 
 	private bool _wpfSwapped;
 
+	// Consecutive compositor update failures tolerated before the WPF surface is used.
+	private const int CompositionFailureLimit = 3;
+
+	private int _compositionFailures;
+
 	private bool SwapToWpfSurface(Exception cause)
 	{
 		try
 		{
 			_wpfSwapped = true;
-			TransactionLogger.Warn("[EdgeLight] compositor path failed (" + cause.GetType().Name + "); switching to WPF edge light");
+			TransactionLogger.Warn("[EdgeLight] compositor path failed (" + cause.GetType().Name + ": " + cause.Message + "); switching to WPF edge light @ " + StackSummary(cause));
 			try
 			{
 				_surface?.SetMode(EdgeLightMode.Off);
@@ -581,6 +630,10 @@ public sealed class NotchEdgeLight : IDisposable
 		{
 			return;
 		}
+		if (_outlineFailures >= OutlineFailureLimit && Environment.TickCount64 < _outlineRetryAtMs)
+		{
+			return;
+		}
 		try
 		{
 			PresentationSource presentationSource = PresentationSource.FromVisual(_win);
@@ -616,12 +669,51 @@ public sealed class NotchEdgeLight : IDisposable
 			{
 				_offset.X += (_card.ActualWidth - edgeLightOutline.Width) / 2.0;
 			}
+			if (!IsValidGeometry(edgeLightOutline.Width, edgeLightOutline.Height, _scale, _offset))
+			{
+				throw new ArgumentOutOfRangeException(nameof(edgeLightOutline), "invalid geometry");
+			}
 			_surface.SetOutline(edgeLightOutline, _offset, _scale);
+			_outlineFailures = 0;
 		}
 		catch (Exception ex)
 		{
-			TransactionLogger.Warn("[EdgeLight] outline: " + ex.Message);
+			_outlineFailures++;
+			long now = Environment.TickCount64;
+			if (_outlineFailures == 1 || now >= _outlineWarnAtMs)
+			{
+				_outlineWarnAtMs = now + WarnIntervalMs;
+				TransactionLogger.Warn("[EdgeLight] outline: " + ex.Message + " (consecutive failures: " + _outlineFailures + ") " + DescribeGeometry());
+			}
+			if (_outlineFailures >= OutlineFailureLimit && _surface is EdgeLightComposition && !_wpfSwapped)
+			{
+				// The compositor keeps rejecting the outline. Stop retrying it and move to the WPF surface.
+				// The WPF surface costs more CPU while idle, which is why it was gated; the swap is approved
+				// for the case where the compositor cannot draw the outline at all.
+				SwapToWpfSurface(ex);
+				_outlineFailures = 0;
+				return;
+			}
+			if (_outlineFailures >= OutlineFailureLimit)
+			{
+				_outlineRetryAtMs = now + OutlineRetryMs;
+			}
 		}
+	}
+
+	internal static bool IsValidGeometry(double width, double height, double scale, Point offset)
+	{
+		return double.IsFinite(width) && width > 0.0
+			&& double.IsFinite(height) && height > 0.0
+			&& double.IsFinite(scale) && scale > 0.0
+			&& double.IsFinite(offset.X) && double.IsFinite(offset.Y);
+	}
+
+	private string DescribeGeometry()
+	{
+		string outline = _outline == null ? "none" : _outline.Width.ToString("R") + "x" + _outline.Height.ToString("R");
+		return "[outline=" + outline + " card=" + _card.ActualWidth.ToString("R") + "x" + _card.ActualHeight.ToString("R")
+			+ " scale=" + _scale.ToString("R") + " offset=" + _offset.X.ToString("R") + "," + _offset.Y.ToString("R") + "]";
 	}
 
 	private void OnCardLayoutUpdated(object sender, EventArgs e)

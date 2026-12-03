@@ -104,7 +104,7 @@ public sealed class RoutineWatchdogService
 
         var alerts = new List<RoutineAlert>();
         UpdateYouTube(delta, inputs.YouTubeActive, now, alerts);
-        UpdateSitting(delta, inputs.UserActive, now, alerts);
+        UpdateSitting(delta, inputs.UserActive, inputs.OnManualBreak, now, alerts);
         UpdateWater(delta, inputs.UserActive, now, alerts);
         UpdatePrayers(delta, now, inputs.Prayers, alerts);
         UpdateSchedules(delta, now, inputs.Prayers, inputs.Schedules, alerts);
@@ -165,8 +165,16 @@ public sealed class RoutineWatchdogService
         }
     }
 
-    private void UpdateSitting(TimeSpan delta, bool userActive, DateTime now, List<RoutineAlert> alerts)
+    private void UpdateSitting(TimeSpan delta, bool userActive, bool onManualBreak, DateTime now, List<RoutineAlert> alerts)
     {
+        // A break the user started from the Stretch & Break card counts as the stretch. Keep the sitting timer
+        // at zero while it runs, so the stand-up alert cannot fire mid-break and the count starts fresh afterwards.
+        if (onManualBreak)
+        {
+            CreditBreak();
+            return;
+        }
+
         if (_snoozedUntil.HasValue && _snoozeResetPending && now >= _snoozedUntil.Value)
         {
             _sitting = TimeSpan.Zero;

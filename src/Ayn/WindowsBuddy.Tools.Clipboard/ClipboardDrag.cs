@@ -277,7 +277,8 @@ public static class ClipboardDrag
 			Directory.CreateDirectory(TempRoot);
 			Cleanup(DateTime.UtcNow);
 			text = Path.Combine(TempRoot, "ayn-drag-" + Guid.NewGuid().ToString("N") + ".png");
-			File.Copy(item.ImagePath, text, overwrite: false);
+			// Drag needs a plain PNG for the receiving app; it is a short-lived temp file, removed by Cleanup.
+			ClipboardImageFiles.ExportPlainCopy(item.ImagePath, text);
 			File.SetLastWriteTimeUtc(text, DateTime.UtcNow);
 			temporary.Add(text);
 			if (cleanup == null)

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using WindowsBuddy.BuddyCapsule.Activity;
 using WindowsBuddy.BuddyCapsule.Renderer;
@@ -59,6 +60,7 @@ public class NotchAlertRoutingTests
     [InlineData(ActivityType.BreakReminder, AlertChime.Break)]
     [InlineData(ActivityType.MailAlert, AlertChime.Ping)]
     [InlineData(ActivityType.CalendarAlert, AlertChime.Ping)]
+    [InlineData(ActivityType.HydrationReminder, AlertChime.Water)]
     public void Chime_IsChosenForEachAlertType(ActivityType type, AlertChime expected)
     {
         Assert.Equal(expected, AlertChimes.ChimeFor(type));
@@ -74,6 +76,11 @@ public class NotchAlertRoutingTests
     [InlineData(AlertChime.Salat)]
     [InlineData(AlertChime.Break)]
     [InlineData(AlertChime.Ping)]
+    [InlineData(AlertChime.BreakComplete)]
+    [InlineData(AlertChime.StandUp)]
+    [InlineData(AlertChime.Meal)]
+    [InlineData(AlertChime.Water)]
+    [InlineData(AlertChime.YouTube)]
     public void Chime_BuildsAValidPcmWav(AlertChime chime)
     {
         var wav = AlertChimes.BuildWav(chime);
@@ -87,6 +94,31 @@ public class NotchAlertRoutingTests
         Assert.Equal(16, BitConverter.ToInt16(wav, 34));                // 16-bit
         Assert.Equal("data", Encoding.ASCII.GetString(wav, 36, 4));
         Assert.Equal(wav.Length - 44, BitConverter.ToInt32(wav, 40));   // declared data size matches
+    }
+
+    [Fact]
+    public void Every_Chime_BelongsToASettingsCategory()
+    {
+        // A chime with no category could not be switched off on its own, so every chime must map to one listed in Settings.
+        foreach (var chime in Enum.GetValues<AlertChime>())
+            Assert.Contains(AlertChimes.CategoryFor(chime), AlertChimes.Categories);
+    }
+
+    [Fact]
+    public void Breaks_AndStandUp_ShareOneCategory()
+    {
+        Assert.Equal("breaks", AlertChimes.CategoryFor(AlertChime.Break));
+        Assert.Equal("breaks", AlertChimes.CategoryFor(AlertChime.BreakComplete));
+        Assert.Equal("breaks", AlertChimes.CategoryFor(AlertChime.StandUp));
+    }
+
+    [Fact]
+    public void Every_Chime_HasADistinctSound()
+    {
+        // Each notification type must be recognisable by ear, so no two chimes may be identical.
+        var chimes = Enum.GetValues<AlertChime>();
+        var sounds = chimes.Select(c => Convert.ToBase64String(AlertChimes.BuildWav(c))).ToList();
+        Assert.Equal(chimes.Length, sounds.Distinct().Count());
     }
 
     [Fact]

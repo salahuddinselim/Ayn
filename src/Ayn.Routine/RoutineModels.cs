@@ -62,7 +62,8 @@ public sealed record WatchdogInputs(
     bool YouTubeActive,
     bool UserActive,
     IReadOnlyList<PrayerMoment>? Prayers = null,
-    IReadOnlyList<RoutineSchedule>? Schedules = null);
+    IReadOnlyList<RoutineSchedule>? Schedules = null,
+    bool OnManualBreak = false);
 
 public sealed record RoutineWatchdogSnapshot(
     TimeSpan ContinuousYouTube,
@@ -119,7 +120,7 @@ public sealed class RoutineWatchdogConfig
         IdleThresholdMinutes = Clamp(IdleThresholdMinutes, 1, 30);
         SittingGoalMinutes = Clamp(SittingGoalMinutes, 60, 90);
         BreakCreditMinutes = Clamp(BreakCreditMinutes, 1, 60);
-        BreakLengthMinutes = Clamp(BreakCreditMinutes, 1, 60);
+        BreakLengthMinutes = Clamp(BreakLengthMinutes, 1, 60);
         WaterIntervalMinutes = Clamp(WaterIntervalMinutes, 5, 240);
         PrayerHeadsUpMinutes = Clamp(PrayerHeadsUpMinutes, 0, 60);
     }

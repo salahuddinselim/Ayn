@@ -15,6 +15,21 @@ public enum AlertChime
 
     /// <summary>Crisp short ping for mail and calendar.</summary>
     Ping,
+
+    /// <summary>Rising two-note tone for "Break complete", the welcome back.</summary>
+    BreakComplete,
+
+    /// <summary>Three quick taps for stand and stretch, and the gym walk.</summary>
+    StandUp,
+
+    /// <summary>Warm low chord for lunch and dinner.</summary>
+    Meal,
+
+    /// <summary>Descending bubble for water.</summary>
+    Water,
+
+    /// <summary>Soft low double tap for the YouTube break prompts.</summary>
+    YouTube,
 }
 
 /// <summary>
@@ -28,6 +43,24 @@ public static class AlertChimes
     /// <summary>Set by Settings. When it returns true, no chime plays.</summary>
     public static Func<bool> IsMuted = () => !WindowsBuddy.Tools.ToolRegistry.Instance.NotificationSounds;
 
+    /// <summary>Set by Settings. Lets the user switch off one kind of notification sound and keep the rest.</summary>
+    public static Func<string, bool> IsCategoryOn = category => WindowsBuddy.Tools.ToolRegistry.Instance.IsSoundCategoryOn(category);
+
+    /// <summary>The sound categories shown in Settings, in display order.</summary>
+    public static readonly string[] Categories = { "salat", "breaks", "meals", "water", "youtube", "mail" };
+
+    /// <summary>The Settings category a chime belongs to. Walk break, break complete and stand-up share "breaks".</summary>
+    public static string CategoryFor(AlertChime chime) => chime switch
+    {
+        AlertChime.Salat => "salat",
+        AlertChime.Break or AlertChime.BreakComplete or AlertChime.StandUp => "breaks",
+        AlertChime.Meal => "meals",
+        AlertChime.Water => "water",
+        AlertChime.YouTube => "youtube",
+        AlertChime.Ping => "mail",
+        _ => throw new ArgumentOutOfRangeException(nameof(chime)),
+    };
+
     public static AlertChime? ChimeFor(ActivityType type)
     {
         switch (type)
@@ -36,6 +69,8 @@ public static class AlertChimes
                 return AlertChime.Salat;
             case ActivityType.BreakReminder:
                 return AlertChime.Break;
+            case ActivityType.HydrationReminder:
+                return AlertChime.Water;
             case ActivityType.MailAlert:
             case ActivityType.CalendarAlert:
                 return AlertChime.Ping;
@@ -50,6 +85,7 @@ public static class AlertChimes
     public static void Play(AlertChime chime)
     {
         if (IsMuted()) return;
+        if (!IsCategoryOn(CategoryFor(chime))) return;
         Task.Run(() =>
         {
             try
@@ -80,6 +116,29 @@ public static class AlertChimes
                 return Mix(
                     (1318.5, 0.00, 0.30, 0.34, 11.0),
                     (2637.0, 0.00, 0.12, 0.10, 16.0));
+            case AlertChime.BreakComplete:
+                return Mix(
+                    (659.25, 0.00, 0.35, 0.35, 5.0),
+                    (880.00, 0.20, 0.50, 0.35, 4.0));
+            case AlertChime.StandUp:
+                return Mix(
+                    (784.0, 0.00, 0.12, 0.35, 20.0),
+                    (784.0, 0.18, 0.12, 0.35, 20.0),
+                    (784.0, 0.36, 0.14, 0.40, 18.0));
+            case AlertChime.Meal:
+                return Mix(
+                    (261.63, 0.00, 1.20, 0.25, 2.2),
+                    (329.63, 0.00, 1.20, 0.22, 2.2),
+                    (392.00, 0.00, 1.20, 0.20, 2.2));
+            case AlertChime.Water:
+                return Mix(
+                    (1046.5, 0.00, 0.12, 0.30, 25.0),
+                    (784.0, 0.12, 0.14, 0.30, 22.0),
+                    (587.33, 0.26, 0.20, 0.28, 14.0));
+            case AlertChime.YouTube:
+                return Mix(
+                    (220.0, 0.00, 0.18, 0.40, 18.0),
+                    (220.0, 0.25, 0.18, 0.40, 18.0));
             default:
                 throw new ArgumentOutOfRangeException(nameof(chime));
         }

@@ -4698,7 +4698,7 @@ public class CapsuleWindow : Window, INotchSurface
 		reg.RegisterTool(new DropTool());
 		reg.RegisterTool(new CalendarTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.ClockWeather.ClockWeatherTool());
-		reg.RegisterTool(new FilesConverterTool());
+		reg.RegisterTool(new WindowsBuddy.Tools.Files.ConvertTool());
 		reg.RegisterTool(new LinksTool());
 		reg.RegisterTool(new UnitsConverterTool());
 		reg.RegisterTool(new MessageBannerTool());
@@ -4707,7 +4707,6 @@ public class CapsuleWindow : Window, INotchSurface
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.BreaksTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.SalatTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.QrWifiTool());
-		reg.RegisterTool(new WindowsBuddy.Tools.Personal.DocConvertTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.TodoTool());
 		reg.RegisterTool(new WindowsBuddy.Tools.Personal.MailTool());
 		reg.RegisterTool(new WindowsBuddy.Extras.GoogleCalendarTool());
@@ -5456,7 +5455,7 @@ public class CapsuleWindow : Window, INotchSurface
 			"shelf" => "Parked files", 
 			"drop" => string.Empty, 
 			"clipboard" => ClipboardTool.FormatItemCount(ClipboardService.Instance.Items.Count), 
-			"files" => "Files", 
+			"files" => "Convert",
 			"screentime" => DateTime.Now.ToString("ddd, d MMM"), 
 			"units" => "Conversion", 
 			"links" => "Quick Bookmarks", 

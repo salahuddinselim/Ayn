@@ -9,6 +9,9 @@ public class ToolConfigModel
 	/// <summary>Chimes for Salat, breaks, water, mail and calendar. Off silences them.</summary>
 	public bool NotificationSounds { get; set; } = true;
 
+	/// <summary>Sound categories the user has switched off (see AlertChimes.Categories). Empty means all on.</summary>
+	public List<string> MutedSoundCategories { get; set; } = new List<string>();
+
 	public string PrimaryCollapsedToolId { get; set; }
 
 	public string HoverSensitivity { get; set; }

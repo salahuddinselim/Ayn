@@ -8,8 +8,9 @@ public sealed class RoutineWatchdogServiceTests
     private static readonly DateTime Start = new(2026, 11, 29, 8, 0, 0, DateTimeKind.Local);
 
     private static WatchdogInputs Input(DateTime now, bool youtube = false, bool active = true,
-        IReadOnlyList<PrayerMoment>? prayers = null, IReadOnlyList<RoutineSchedule>? schedules = null)
-        => new(now, youtube, active, prayers, schedules);
+        IReadOnlyList<PrayerMoment>? prayers = null, IReadOnlyList<RoutineSchedule>? schedules = null,
+        bool onBreak = false)
+        => new(now, youtube, active, prayers, schedules, onBreak);
 
     private static RoutineWatchdogService New(RoutineWatchdogConfig? config = null)
     {
@@ -20,13 +21,34 @@ public sealed class RoutineWatchdogServiceTests
 
     private static IReadOnlyList<RoutineAlert> Advance(RoutineWatchdogService s, int minutes,
         bool youtube = false, bool active = true, DateTime? from = null,
-        IReadOnlyList<PrayerMoment>? prayers = null, IReadOnlyList<RoutineSchedule>? schedules = null)
+        IReadOnlyList<PrayerMoment>? prayers = null, IReadOnlyList<RoutineSchedule>? schedules = null,
+        bool onBreak = false)
     {
         var now = from ?? Start;
         var all = new List<RoutineAlert>();
         for (var i = 1; i <= minutes; i++)
-            all.AddRange(s.Tick(Input(now.AddMinutes(i), youtube, active, prayers, schedules)));
+            all.AddRange(s.Tick(Input(now.AddMinutes(i), youtube, active, prayers, schedules, onBreak)));
         return all;
+    }
+
+    [Fact]
+    public void ManualBreak_SuppressesStandUp_AndTheSittingCountRestartsAfterIt()
+    {
+        var s = New();
+        // 60 min of sitting, then a 30 min break the user started from the Stretch & Break card.
+        var before = Advance(s, 60);
+        Assert.DoesNotContain(before, a => a.Kind == RoutineAlertKind.StandUp);
+
+        var during = Advance(s, 30, from: Start.AddMinutes(60), onBreak: true);
+        Assert.DoesNotContain(during, a => a.Kind == RoutineAlertKind.StandUp);
+        Assert.False(s.Snapshot.StandUpDue);
+        Assert.Equal(TimeSpan.Zero, s.Snapshot.ActiveSitting);
+
+        // Right after the break, the 75 minute goal starts again from zero: no alert at 74 min, alert at 75.
+        var afterShort = Advance(s, 74, from: Start.AddMinutes(90));
+        Assert.DoesNotContain(afterShort, a => a.Kind == RoutineAlertKind.StandUp);
+        var afterGoal = Advance(s, 1, from: Start.AddMinutes(164));
+        Assert.Contains(afterGoal, a => a.Kind == RoutineAlertKind.StandUp);
     }
 
     [Fact]

@@ -141,6 +141,7 @@ public sealed class SalatLogService
             catch (Exception ex)
             {
                 TransactionLogger.Warn("Salat log unreadable, starting fresh: " + ex.Message);
+                HydrationService.QuarantineUnreadable(_path);
             }
             _data ??= new LogFile();
             return _data;

@@ -45,6 +45,12 @@ public sealed class AynExtrasConfig
 
     // Local AI model chosen by the user (see AiModelCatalog). Empty means: use the recommendation.
     public string AiModelId { get; set; } = "";
+
+    /// <summary>Voice for spoken replies: "female" (af_heart) or "male" (am_michael).</summary>
+    public string ReplyVoice { get; set; } = "female";
+
+    /// <summary>The voice for Bengali replies: "female" (BF) or "male" (BM).</summary>
+    public string BanglaVoice { get; set; } = "female";
     /// <summary>GPU choice for the local model: auto, cpu, cuda or vulkan. Auto picks the best installed backend.</summary>
     public string InferenceBackend { get; set; } = "auto";
 
@@ -65,7 +71,11 @@ public sealed class AynExtrasConfig
         {
             if (File.Exists(ConfigPath))
             {
-                var loaded = JsonSerializer.Deserialize<AynExtrasConfig>(File.ReadAllText(ConfigPath), Options) ?? new();
+                // The file holds the Google refresh token and calendar URL, so it is encrypted with DPAPI.
+                // An older plain-text file is read once here and encrypted on this save.
+                var (bytes, wasPlainText) = ProtectedFile.ReadAllBytes(ConfigPath);
+                var loaded = JsonSerializer.Deserialize<AynExtrasConfig>(System.Text.Encoding.UTF8.GetString(bytes), Options) ?? new();
+                if (wasPlainText) loaded.Save();
                 loaded.Sanitize();
                 if (loaded.ReminderPolicyVersion < 1)
                 {
@@ -88,6 +98,8 @@ public sealed class AynExtrasConfig
         BreakMinutes = Math.Clamp(BreakMinutes, 1, 60);
         SettingsTransparency = Math.Clamp(SettingsTransparency, 0, 100);
         NotchTransparency = Math.Clamp(NotchTransparency, 0, 100);
+        if (ReplyVoice != "male") ReplyVoice = "female";
+        if (BanglaVoice != "male") BanglaVoice = "female";
     }
 
     public void Save()
@@ -96,7 +108,7 @@ public sealed class AynExtrasConfig
         try
         {
             Directory.CreateDirectory(AppPaths.DataDir);
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, Options));
+            ProtectedFile.WriteAllBytes(ConfigPath, System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(this, Options)));
         }
         catch { }
     }

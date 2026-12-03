@@ -32,7 +32,7 @@ A probe program used the real `OllamaLlm`, the real `ChatStore` and `AynSessionS
 
 This is a genuine failure-path test. It does not show a successful reply.
 
-## Application-level checks (installed build, 2.1.1.0, after reinstall with data backup)
+## Application-level checks (installed build, 1.0.9.0, after reinstall with data backup)
 | Check | Result |
 |---|---|
 | Fresh profile, 40 s after launch: `agent/` folder, `sessions.db`, `chat.db` created | **No, No, No** (lazy start works; the warm-up does not open the chat store) |

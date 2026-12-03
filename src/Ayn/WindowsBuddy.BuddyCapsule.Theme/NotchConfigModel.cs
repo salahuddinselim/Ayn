@@ -286,7 +286,9 @@ public class NotchConfigModel
 		EdgeLightSpeed = Choice("EdgeLightSpeed", EdgeLightSpeed, notchConfigModel.EdgeLightSpeed, "Slow", "Normal", "Fast", "Very Slow", "Very Fast");
 		EdgeLightAnimationMode = Choice("EdgeLightAnimationMode", EdgeLightAnimationMode, notchConfigModel.EdgeLightAnimationMode, "Always", "Events", "Always On", "On Activity", "Off");
 		RestingLayout = Choice("RestingLayout", RestingLayout, notchConfigModel.RestingLayout, "Corners", "Center");
-		MusicColor = Choice("MusicColor", MusicColor, notchConfigModel.MusicColor, "Adaptive", "White", "Custom", "Red", "Pink", "Purple", "Blue", "Teal", "Green", "Yellow");
+		// Must list every value the settings picker (MusicSwatches) can write, or a saved pick is
+		// rejected on every load. Older names stay so existing settings keep loading.
+		MusicColor = Choice("MusicColor", MusicColor, notchConfigModel.MusicColor, "Adaptive", "White", "Silver", "Graphite", "Pure Black", "Album Monochrome", "Custom", "Red", "Pink", "Purple", "Blue", "Teal", "Green", "Yellow");
 		Reminders = Choice("Reminders", Reminders, notchConfigModel.Reminders, "Notch", "NotchAndWindows");
 		AnimationSpeed = Choice("AnimationSpeed", AnimationSpeed, notchConfigModel.AnimationSpeed, "Slow", "Normal", "Fast");
 		EdgeLightCustomColor = ValidColor("EdgeLightCustomColor", EdgeLightCustomColor, notchConfigModel.EdgeLightCustomColor);

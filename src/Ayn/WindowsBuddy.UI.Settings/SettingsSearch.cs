@@ -83,6 +83,7 @@ internal static class SettingsSearch
 		new Entry("appearance", "Surface", "Shadow", "depth drop shadow"),
 		new Entry("appearance", "Surface", "Soft edge", "blur soft edge background reduced effects"),
 		new Entry("modules", null, "Modules", "dock tabs reorder order show hide drag"),
+		new Entry("fileshare", null, "File Share", "send files phone qr pin transfer ethernet wifi drop"),
 		new Entry("live", "Music", "Now playing", "media music live activity"),
 		new Entry("live", "Music", "Music color", "beat color visualizer music"),
 		new Entry("live", "Charging", "Battery charging", "battery charging plugged power live activity"),

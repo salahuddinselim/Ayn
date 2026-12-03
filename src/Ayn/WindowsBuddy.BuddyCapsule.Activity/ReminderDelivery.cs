@@ -31,7 +31,7 @@ public static class ReminderDelivery
 	/// Shows a reminder in the notch and, when <paramref name="alwaysToast"/> is set, also as a toast, so it is seen
 	/// even when the notch is collapsed (water and walk reminders).
 	/// </summary>
-	public static void Deliver(ActivityType type, Action showInNotch, string toastTitle, string toastBody, Action toastClick = null, bool alwaysToast = false)
+	public static void Deliver(ActivityType type, Action showInNotch, string toastTitle, string toastBody, Action toastClick = null, bool alwaysToast = false, AlertChime? chime = null)
 	{
 		Application current = Application.Current;
 		if (current != null && current.Dispatcher != null && !current.Dispatcher.CheckAccess())
@@ -40,7 +40,7 @@ public static class ReminderDelivery
 			{
 				current.Dispatcher.BeginInvoke((Action)delegate
 				{
-					Deliver(type, showInNotch, toastTitle, toastBody, toastClick, alwaysToast);
+					Deliver(type, showInNotch, toastTitle, toastBody, toastClick, alwaysToast, chime);
 				});
 				return;
 			}
@@ -67,9 +67,9 @@ public static class ReminderDelivery
 		bool flag2 = NotchConfig.Instance.Reminders == "NotchAndWindows";
 		bool flag3 = !flag || flag2 || alwaysToast;
 		LastDecision = ((!flag) ? ("windows (" + reason + ")") : (flag2 ? "notch+windows" : "notch"));
-		if (flag && AlertChimes.ChimeFor(type) is AlertChime chime)
+		if (flag && (chime ?? AlertChimes.ChimeFor(type)) is AlertChime sound)
 		{
-			AlertChimes.Play(chime);
+			AlertChimes.Play(sound);
 		}
 		if (!flag3)
 		{

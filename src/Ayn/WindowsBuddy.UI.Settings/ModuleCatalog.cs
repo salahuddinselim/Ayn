@@ -22,7 +22,7 @@ internal static class ModuleCatalog
 		Add(new ModuleInfo("notes", "Notes", "Quick notes that stay with the notch", "#EAB308", "note_edit", "note write text"));
 		Add(new ModuleInfo("shelf", "File Shelf", "Park files and drag them anywhere", "#06B6D4", "folder", "files drag drop park shelf"));
 		Add(new ModuleInfo("drop", "Ayn Drop", "Share with your phone on your private network", "#B7A8FF", "phone_arrow_up", "phone qr local send receive wifi"));
-		Add(new ModuleInfo("files", "File Converter", "Convert images and documents", "#D946EF", "document_arrow_right", "file converter files images pdf png"));
+		Add(new ModuleInfo("files", "Convert", "Photos and documents, saved to folders you choose", "#D946EF", "document_arrow_right", "convert converter file files images photos documents pdf png docx"));
 		Add(new ModuleInfo("units", "Units", "Length, weight, temperature and more", "#8B5CF6", "arrow_swap", "units convert conversion"));
 		Add(new ModuleInfo("links", "Links", "Bookmarks and quick web searches", "#EF4444", "link", "bookmarks urls search engines"));
 		Add(new ModuleInfo("message", "Message", "Flash your own text on the notch", "#EC4899", "slide_text", "banner text flash"));

@@ -1677,7 +1677,8 @@ public class ClipboardTool : IBuddyTool, IEscapeAware
 			{
 				if (flag)
 				{
-					File.Copy(item.ImagePath, saveFileDialog2.FileName, overwrite: true);
+					// The user chose this destination, so a plain PNG is written there on purpose.
+					ClipboardImageFiles.ExportPlainCopy(item.ImagePath, saveFileDialog2.FileName);
 				}
 				else
 				{

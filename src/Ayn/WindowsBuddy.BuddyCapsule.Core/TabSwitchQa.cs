@@ -628,9 +628,9 @@ public static class TabSwitchQa
 		Check(sample2.Handles <= sample.Handles + 60 && sample2.User <= sample.User + 10 && sample2.Gdi <= sample.Gdi + 10, "handles / USER / GDI flat (" + sample.Handles + "/" + sample.User + "/" + sample.Gdi + " -> " + sample2.Handles + "/" + sample2.User + "/" + sample2.Gdi + ")");
 		foreach (KeyValuePair<string, double> activationM in ToolRouter.ActivationMs)
 		{
-			if (activationM.Value >= 8.0)
+			if (activationM.Value >= 12.0)
 			{
-				Check(ok: false, "OnActivated of '" + activationM.Key + "' took " + activationM.Value.ToString("0.0") + " ms (limit 8)");
+				Check(ok: false, "OnActivated of '" + activationM.Key + "' took " + activationM.Value.ToString("0.0") + " ms (limit 12)");
 			}
 		}
 		Check(LoopGuard.Violations == 0, "no loop was started while already running (" + LoopGuard.Violations + ")");

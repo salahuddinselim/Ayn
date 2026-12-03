@@ -126,11 +126,32 @@ public sealed class HydrationService
             catch (Exception ex)
             {
                 TransactionLogger.Warn("Hydration file unreadable, starting fresh: " + ex.Message);
+                QuarantineUnreadable(_path);
             }
             _data ??= new HydrationFile();
             _data.Days ??= new Dictionary<string, int>();
             if (_data.TargetMl <= 0) _data.TargetMl = DefaultTargetMl;
             return _data;
+        }
+    }
+
+    /// <summary>
+    /// Moves a file that could not be read to a timestamped sibling so the next save cannot overwrite it.
+    /// The user's data stays on disk for manual recovery.
+    /// </summary>
+    internal static void QuarantineUnreadable(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return;
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            string target = Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + ".unreadable-" + stamp + Path.GetExtension(path));
+            File.Move(path, target);
+            TransactionLogger.Warn("Unreadable file kept at " + target);
+        }
+        catch (Exception ex)
+        {
+            TransactionLogger.Warn("Could not keep unreadable file: " + ex.Message);
         }
     }
 

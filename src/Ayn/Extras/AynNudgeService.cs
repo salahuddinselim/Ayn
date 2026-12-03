@@ -22,8 +22,9 @@ public sealed class AynNudgeService
 
     public static AynNudgeService Instance { get; } = new();
 
+    /// <param name="chime">Sound for this notification. Null uses the chime for its notch type.</param>
     public void Show(string key, string title, string message, int priority = AynNudgePriority.Info,
-        TimeSpan? cooldown = null)
+        TimeSpan? cooldown = null, WindowsBuddy.BuddyCapsule.Activity.AlertChime? chime = null)
     {
         var now = DateTime.UtcNow;
         var window = cooldown ?? TimeSpan.FromSeconds(30);
@@ -41,7 +42,7 @@ public sealed class AynNudgeService
         {
             WindowsBuddy.BuddyCapsule.Activity.PillActivityArbiter.Instance.PublishNudge(
                 key, type, title, message, AynNudgeRouting.GlyphFor(type), AynNudgeRouting.ToolFor(type), TimeSpan.FromSeconds(8));
-        }, title, message, null, alwaysToast: false);
+        }, title, message, null, alwaysToast: false, chime: chime);
     }
 }
 

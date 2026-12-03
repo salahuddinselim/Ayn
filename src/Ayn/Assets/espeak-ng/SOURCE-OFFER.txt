@@ -1,0 +1,27 @@
+SOURCE OFFER: espeak-ng (GNU General Public License, version 3)
+
+Ayn includes the espeak-ng command-line program and its data, used for Bangla (Bengali) voice replies.
+They are separate programs: Ayn runs espeak-ng.exe as a child process and does not link to it.
+
+Bundled version
+  Program:        espeak-ng 1.52.0 (Windows x64: espeak-ng.exe and libespeak-ng.dll)
+  Data:           espeak-ng-data, a subset of the upstream data (dictionaries for other languages removed)
+  Binary origin:  espeak-ng.msi from the 1.52.0 release
+                  https://github.com/espeak-ng/espeak-ng/releases/tag/1.52.0
+  Modifications:  none to the program. The data folder has fewer dictionary files than upstream.
+
+Corresponding Source
+  Upstream repository:  https://github.com/espeak-ng/espeak-ng
+  Source archive for the exact version:
+                        https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.zip
+  The source for the bundled binaries is the same tag, 1.52.0.
+
+Written offer (GPL-3.0, Section 6)
+  The Corresponding Source for the bundled espeak-ng binaries is available at the addresses above, at no charge.
+  If you cannot download it, you may request a copy on a physical medium from the publisher of Ayn.
+  That copy costs no more than the cost of making and sending it. This offer is valid for at least
+  three years from the date Ayn was distributed with this program, and for as long as Ayn offers it.
+
+Licence
+  The full GPL-3.0 text is in LICENSE-GPL-3.0.txt in this folder.
+  Copyright of espeak-ng belongs to its authors, as listed in the upstream repository.

@@ -155,13 +155,6 @@ public sealed class GlassHeroPanel : UserControl
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 330
         });
-        left.Children.Add(new TextBlock
-        {
-            Text = "★ 4.9  ·  Free & open source",
-            FontSize = 12,
-            Foreground = _secondaryText,
-            Margin = new Thickness(0, 18, 0, 0)
-        });
         hero.Children.Add(left);
 
         _card = new Border

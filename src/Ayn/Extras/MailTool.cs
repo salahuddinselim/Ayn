@@ -1,32 +1,33 @@
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.Extras;
-using WindowsBuddy.Extras.AiModels;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Tools;
 
 namespace WindowsBuddy.Tools.Personal;
 
 /// <summary>
-/// Mail dock tool: unread count on the notch icon, the sync time, the latest messages, and the notes and agenda
-/// found in them. Read-only Gmail through the App Password in Settings. Nothing is stored except the last summary in memory.
+/// Mail dock tool: unread count on the notch icon and in the header, the sync time, the agenda found in the latest
+/// mail, and the newest unread messages. Read-only Gmail through the App Password in Settings. Nothing is stored
+/// except the last summary in memory.
 /// </summary>
 public sealed class MailTool : AynPersonalToolBase
 {
-    private StackPanel _list;
+    private ContentControl _pillHost;
     private TextBlock _status;
-    private TextBlock _agenda;
+    private StackPanel _body;
     private Button _extract;
 
     public override string Id => "mail";
     public override string DisplayName => "Mail";
     public override bool RequiresNetwork => true;
     public override double DesiredWidth => 560.0;
-    public override double DesiredHeight => 340.0;
+    public override double DesiredHeight => 400.0;
 
     public override bool HasCollapsedBadge => GmailImapService.Instance.Cached.Unread > 0;
 
@@ -40,65 +41,68 @@ public sealed class MailTool : AynPersonalToolBase
 
     protected override FrameworkElement BuildView()
     {
-        var root = new StackPanel { Margin = new Thickness(18) };
-        root.Children.Add(new TextBlock
-        {
-            Text = "Mail",
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeTokens.Text,
-        });
-        _status = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = ThemeTokens.Text2,
-            Margin = new Thickness(0, 4, 0, 10),
-            TextWrapping = TextWrapping.Wrap,
-        };
-        root.Children.Add(_status);
-        _list = new StackPanel();
-        root.Children.Add(_list);
+        // The notch panel is a fixed 352 px tall and the tool dock covers the bottom of it, so every control
+        // lives in the header and the body scrolls between them.
+        var root = new Grid { Margin = new Thickness(18, 14, 18, 8) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        root.Children.Add(new TextBlock
-        {
-            Text = "Notes & agenda",
-            FontSize = 12,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = ThemeTokens.Text2,
-            Margin = new Thickness(0, 10, 0, 4),
-        });
-        _agenda = new TextBlock
-        {
-            FontSize = 12,
-            Foreground = ThemeTokens.Text,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 6),
-        };
-        root.Children.Add(_agenda);
-
+        var header = new DockPanel { LastChildFill = true };
+        _pillHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        DockPanel.SetDock(_pillHost, Dock.Right);
+        header.Children.Add(_pillHost);
         _extract = new Button
         {
             Content = "Extract Email Agenda",
-            Padding = new Thickness(10, 4, 10, 4),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Background = ThemeTokens.Selection,
-            Foreground = ThemeTokens.Text,
+            Padding = new Thickness(10, 3, 10, 3),
+            Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            // The same accent pair the app's primary buttons use, which the theme check keeps readable in every theme.
+            Background = ThemeTokens.AccentStrong,
+            Foreground = ThemeTokens.AccentFg,
             BorderThickness = new Thickness(0),
+            FontSize = 11,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
         _extract.Click += async delegate { await ExtractAgendaAsync(); };
-        root.Children.Add(_extract);
+        DockPanel.SetDock(_extract, Dock.Right);
+        header.Children.Add(_extract);
+        // The status line fills the left of the header: unread count and sync time.
+        _status = new TextBlock
+        {
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = ThemeTokens.Text,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        header.Children.Add(_status);
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        var body = new StackPanel();
+        _body = new StackPanel();
+        body.Children.Add(_body);
+        var scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = body,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        Grid.SetRow(scroll, 1);
+        root.Children.Add(scroll);
         return root;
     }
 
     protected override void RefreshView()
     {
-        if (_list == null) return;
+        if (_body == null) return;
         if (!GmailImapService.Instance.IsConfigured)
         {
             _status.Text = "Gmail is not connected. Add your address and App Password in Settings → Mail.";
-            _list.Children.Clear();
-            _agenda.Text = "";
+            _body.Children.Clear();
+            _pillHost.Content = null;
             _extract.IsEnabled = false;
             return;
         }
@@ -109,51 +113,36 @@ public sealed class MailTool : AynPersonalToolBase
 
     private void Render(MailSnapshot snapshot)
     {
-        if (_list == null) return;
-        _list.Children.Clear();
-        var synced = snapshot.FetchedAt == DateTimeOffset.MinValue
+        if (_body == null) return;
+        var digest = MailDigestBuilder.Build(snapshot);
+        var now = DateTimeOffset.Now;
+
+        _pillHost.Content = digest.Unread > 0
+            ? MailCardsView.CountPill(digest.Unread > 999 ? "999+" : digest.Unread.ToString("N0", CultureInfo.InvariantCulture))
+            : null;
+        var synced = digest.SyncedAt == DateTimeOffset.MinValue
             ? "Not synced yet"
-            : "Synced " + snapshot.FetchedAt.ToLocalTime().ToString("h:mm tt", CultureInfo.InvariantCulture);
-        _status.Text = (snapshot.FromCache ? "Offline · cached · " : "")
-            + (snapshot.Unread == 0 ? "No unread mail" : snapshot.Unread + " unread") + " · " + synced;
+            : "Synced " + digest.SyncedAt.ToLocalTime().ToString("h:mm tt", CultureInfo.InvariantCulture);
+        _status.Text = (digest.FromCache ? "Offline · cached · " : "")
+            + (digest.Unread == 0 ? "No unread mail" : digest.Unread.ToString("N0", CultureInfo.InvariantCulture) + " unread")
+            + " · " + synced;
 
-        foreach (var m in snapshot.Latest)
-        {
-            var row = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-            row.Children.Add(new TextBlock
-            {
-                Text = (m.IsUnread ? "● " : "") + m.Subject,
-                FontSize = 13,
-                FontWeight = m.IsUnread ? FontWeights.SemiBold : FontWeights.Normal,
-                Foreground = ThemeTokens.Text,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            row.Children.Add(new TextBlock
-            {
-                Text = m.From + (string.IsNullOrWhiteSpace(m.Snippet) ? "" : "  ·  " + m.Snippet),
-                FontSize = 11,
-                Foreground = ThemeTokens.Text2,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
-            _list.Children.Add(row);
-        }
-
-        var items = MailOverview.ExtractAgenda(snapshot.Latest);
-        _agenda.Text = items.Count == 0 ? "No notes or agenda items in the latest mail." : "• " + string.Join("\n• ", items);
+        MailCardsView.FillSummary(_body, digest, now);
     }
 
-    /// <summary>Runs the same agenda summary the voice assistant uses, and shows it in the panel.</summary>
-    private async System.Threading.Tasks.Task ExtractAgendaAsync()
+    /// <summary>Syncs now and shows the agenda and the newest unread messages in the panel.</summary>
+    private async Task ExtractAgendaAsync()
     {
         _extract.IsEnabled = false;
-        _agenda.Text = "Reading your latest mail…";
+        _status.Text = "Reading your latest mail…";
         try
         {
-            _agenda.Text = await AssistantTools.EmailAgendaAsync();
+            var snapshot = await GmailImapService.Instance.SyncAsync(force: true);
+            Render(snapshot);
         }
         catch (Exception ex)
         {
-            _agenda.Text = "Could not read mail: " + ex.Message;
+            _status.Text = "Could not read mail: " + ex.Message;
         }
         finally
         {
@@ -161,7 +150,7 @@ public sealed class MailTool : AynPersonalToolBase
         }
     }
 
-    private async System.Threading.Tasks.Task LoadAsync()
+    private async Task LoadAsync()
     {
         var snapshot = await GmailImapService.Instance.SyncAsync(true);
         Application.Current?.Dispatcher.BeginInvoke(new Action(() => Render(snapshot)));

@@ -1,4 +1,4 @@
-# Ayn — Product Reality (v2.1.1)
+# Ayn — Product Reality (v1.0.9)
 
 Ayn is a Windows desktop **notch** with tool tabs. It is not a chat application.
 

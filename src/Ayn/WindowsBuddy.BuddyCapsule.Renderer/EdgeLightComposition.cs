@@ -5,6 +5,8 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Microsoft.Graphics.Canvas;
+using Microsoft.Graphics.Canvas.Geometry;
 using Windows.Foundation.Metadata;
 using Windows.Graphics;
 using Windows.UI;
@@ -35,38 +37,12 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 		void CreateDesktopWindowTarget(IntPtr hwnd, bool topmost, out IntPtr target);
 	}
 
-	[ComImport]
-	[System.Runtime.InteropServices.Guid("0657AF73-53FD-47CF-84FF-C8492D2A80A3")]
-	[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-	private interface IGeometrySource2DInterop
-	{
-		[PreserveSig]
-		int GetGeometry(out IntPtr value);
-
-		[PreserveSig]
-		int TryGetGeometryUsingFactory(IntPtr factory, out IntPtr value);
-	}
-
 	private struct P2
 	{
 		public float X;
 
 		public float Y;
 	}
-
-	private delegate int CreatePathGeometryFn(IntPtr self, out IntPtr geom);
-
-	private delegate int OpenFn(IntPtr self, out IntPtr sink);
-
-	private delegate void SetFillModeFn(IntPtr self, int mode);
-
-	private delegate void BeginFigureFn(IntPtr self, P2 p, int begin);
-
-	private delegate void AddLinesFn(IntPtr self, [In] P2[] pts, int n);
-
-	private delegate void EndFigureFn(IntPtr self, int end);
-
-	private delegate int CloseFn(IntPtr self);
 
 	private delegate IntPtr WndProcFn(IntPtr h, uint m, IntPtr w, IntPtr l);
 
@@ -109,38 +85,6 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 		public int Bottom;
 	}
 
-	private sealed class GeometrySource : IGeometrySource2D, IGeometrySource2DInterop
-	{
-		private IntPtr _g;
-
-		public GeometrySource(IntPtr g)
-		{
-			_g = g;
-		}
-
-		public int GetGeometry(out IntPtr value)
-		{
-			Marshal.AddRef(_g);
-			value = _g;
-			return 0;
-		}
-
-		public int TryGetGeometryUsingFactory(IntPtr factory, out IntPtr value)
-		{
-			value = IntPtr.Zero;
-			return -2147467263;
-		}
-
-		~GeometrySource()
-		{
-			if (_g != IntPtr.Zero)
-			{
-				Marshal.Release(_g);
-				_g = IntPtr.Zero;
-			}
-		}
-	}
-
 	private const uint SWP_NOSIZE = 1u;
 
 	private const uint SWP_NOMOVE = 2u;
@@ -160,8 +104,6 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 	private static IntPtr _dispatcherQueue;
 
 	private static Compositor _compositor;
-
-	private static IntPtr _d2dFactory;
 
 	private static bool _classRegistered;
 
@@ -313,15 +255,6 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 	[DllImport("CoreMessaging.dll")]
 	private static extern int CreateDispatcherQueueController(DispatcherQueueOptions o, out IntPtr ctrl);
 
-	[DllImport("d2d1.dll")]
-	private static extern int D2D1CreateFactory(int type, ref Guid riid, IntPtr opts, out IntPtr factory);
-
-	private static T Slot<T>(IntPtr com, int slot) where T : class
-	{
-		IntPtr ptr = Marshal.ReadIntPtr(com);
-		return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(ptr, slot * IntPtr.Size), typeof(T));
-	}
-
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)]
 	private static extern ushort RegisterClassEx(ref WNDCLASSEX c);
 
@@ -352,34 +285,68 @@ internal sealed class EdgeLightComposition : IEdgeLightSurface, IDisposable
 	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
 	private static extern IntPtr GetModuleHandle(string n);
 
+	private const int PathAttempts = 3;
+
 	private static CompositionPath Path(List<P2[]> figures, List<bool> closed, bool alternate)
 	{
-		if (_d2dFactory == IntPtr.Zero)
+		ValidateFigures(figures);
+		for (int attempt = 1; ; attempt++)
 		{
-			Guid riid = new Guid("06152247-6f50-465a-9245-118bfd3b6007");
-			Marshal.ThrowExceptionForHR(D2D1CreateFactory(1, ref riid, IntPtr.Zero, out _d2dFactory));
-		}
-		Marshal.ThrowExceptionForHR(Slot<CreatePathGeometryFn>(_d2dFactory, 10)(_d2dFactory, out var geom));
-		Marshal.ThrowExceptionForHR(Slot<OpenFn>(geom, 17)(geom, out var sink));
-		try
-		{
-			Slot<SetFillModeFn>(sink, 3)(sink, (!alternate) ? 1 : 0);
-			for (int i = 0; i < figures.Count; i++)
+			try
 			{
-				P2[] array = figures[i];
-				Slot<BeginFigureFn>(sink, 5)(sink, array[0], (!closed[i]) ? 1 : 0);
-				P2[] array2 = new P2[array.Length - 1];
-				Array.Copy(array, 1, array2, 0, array2.Length);
-				Slot<AddLinesFn>(sink, 6)(sink, array2, array2.Length);
-				Slot<EndFigureFn>(sink, 8)(sink, closed[i] ? 1 : 0);
+				return BuildPath(figures, closed, alternate);
 			}
-			Marshal.ThrowExceptionForHR(Slot<CloseFn>(sink, 9)(sink));
+			catch (ArgumentException) when (attempt < PathAttempts)
+			{
+				// The shell rejected the geometry source once: "Object parameter must not be null" in the
+				// QA run, a transient marshalling failure. Build it again. The rejected source is released by
+				// its finalizer, so nothing leaks.
+			}
 		}
-		finally
+	}
+
+	private static void ValidateFigures(List<P2[]> figures)
+	{
+		// Direct2D rejects an empty figure or a non-finite point with E_INVALIDARG, which surfaces as an
+		// ArgumentException. Check here so the cause is named and nothing invalid reaches the native call.
+		for (int f = 0; f < figures.Count; f++)
 		{
-			Marshal.Release(sink);
+			P2[] figure = figures[f];
+			if (figure == null || figure.Length == 0)
+			{
+				throw new InvalidOperationException("edge light path figure " + f + " has no points");
+			}
+			for (int p = 0; p < figure.Length; p++)
+			{
+				if (!float.IsFinite(figure[p].X) || !float.IsFinite(figure[p].Y))
+				{
+					throw new InvalidOperationException("edge light path figure " + f + " point " + p + " is not finite (" + figure[p].X + ", " + figure[p].Y + ")");
+				}
+			}
 		}
-		return new CompositionPath(new GeometrySource(geom));
+	}
+
+	// Win2D builds the geometry. CanvasGeometry is a WinRT object that implements IGeometrySource2D, so the
+	// projection marshals it correctly. The hand-written COM source this replaces could project as null.
+	private static CanvasDevice _pathDevice;
+
+	private static CompositionPath BuildPath(List<P2[]> figures, List<bool> closed, bool alternate)
+	{
+		_pathDevice ??= new CanvasDevice();
+		using CanvasPathBuilder builder = new CanvasPathBuilder(_pathDevice);
+		builder.SetFilledRegionDetermination(alternate ? CanvasFilledRegionDetermination.Alternate : CanvasFilledRegionDetermination.Winding);
+		for (int i = 0; i < figures.Count; i++)
+		{
+			P2[] points = figures[i];
+			builder.BeginFigure(new Vector2(points[0].X, points[0].Y));
+			for (int p = 1; p < points.Length; p++)
+			{
+				builder.AddLine(new Vector2(points[p].X, points[p].Y));
+			}
+			builder.EndFigure(closed[i] ? CanvasFigureLoop.Closed : CanvasFigureLoop.Open);
+		}
+		CanvasGeometry geometry = CanvasGeometry.CreatePath(builder);
+		return new CompositionPath(geometry);
 	}
 
 	public static EdgeLightComposition TryCreate(IntPtr notchHwnd, out string error)

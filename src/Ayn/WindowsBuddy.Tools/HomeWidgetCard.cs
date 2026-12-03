@@ -809,7 +809,7 @@ public sealed class HomeWidgetCard : WidgetCard
 			{
 				if (!NotchEditing.IsEditing && EntitlementGate.IsEntitled)
 				{
-					if (ToolRegistry.Instance.GetTool("files") is FilesConverterTool filesConverterTool)
+					if (ToolRegistry.Instance.GetTool("files") is WindowsBuddy.Tools.Files.ConvertTool filesConverterTool)
 					{
 						ToolRegistry.Instance.SetToolEnabled("files", enabled: true);
 						if (ToolRouter.Instance.RouteTo("files"))

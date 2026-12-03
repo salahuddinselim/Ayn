@@ -244,7 +244,8 @@ internal static class SettingsPages
 			"aimodels" => AiModelsPage(), 
 
 			"todo" => PersonalToolPage(ctx, "todo"), 
-			"wifi" => PersonalToolPage(ctx, "wifi"), 
+			"wifi" => PersonalToolPage(ctx, "wifi"),
+			"fileshare" => FileSharePage(ctx),
 
 
 			"updates" => UpdatesPage(ctx), 
@@ -552,6 +553,13 @@ internal static class SettingsPages
 		};
 	}
 
+	/// <summary>One on/off switch for a kind of notification sound. Only plays when the master switch is also on.</summary>
+	private static Grid SoundCategoryRow(ToolRegistry reg, string category, string title, string description) =>
+		SUI.ToggleRow(title, description, reg.IsSoundCategoryOn(category), delegate(bool v)
+		{
+			reg.SetSoundCategoryOn(category, v);
+		}, null, "setting-sound-" + category + "-011", () => reg.IsSoundCategoryOn(category));
+
 	private static void AddNotchPlacement(StackPanel page)
 	{
 		NotchConfig cfg = NotchConfig.Instance;
@@ -601,7 +609,14 @@ internal static class SettingsPages
 		}, "setting-opens-on-011", () => reg.OpenOn), SUI.ToggleRow("Notification sounds", "Soft chimes for Salat, breaks, water, mail and calendar", reg.NotificationSounds, delegate(bool v)
 		{
 			reg.NotificationSounds = v;
-		}, null, "setting-notification-sounds-011", () => reg.NotificationSounds), SUI.DropdownRow("Display", "Which monitor the notch lives on", displayItems, display, delegate(string k)
+		}, null, "setting-notification-sounds-011", () => reg.NotificationSounds),
+		SoundCategoryRow(reg, "salat", "Salat chime", "The call to prayer"),
+		SoundCategoryRow(reg, "breaks", "Break chimes", "Walk break, break complete and stand and stretch"),
+		SoundCategoryRow(reg, "meals", "Meal chime", "Lunch and dinner"),
+		SoundCategoryRow(reg, "water", "Water chime", "Water reminders"),
+		SoundCategoryRow(reg, "youtube", "YouTube chime", "Long YouTube sessions and break prompts"),
+		SoundCategoryRow(reg, "mail", "Mail and calendar chime", "New mail and calendar alerts"),
+		SUI.DropdownRow("Display", "Which monitor the notch lives on", displayItems, display, delegate(string k)
 		{
 			reg.PinnedDisplay = k;
 		}, 220.0, "setting-display-012", () => (!displayItems.Any((KeyValuePair<string, string> kv) => kv.Key == (reg.PinnedDisplay ?? "primary"))) ? "primary" : (reg.PinnedDisplay ?? "primary")), SUI.ToggleRow("Show notch", "Hide it without quitting; the tray icon brings it back", reg.CapsuleEnabled, delegate(bool v)
@@ -1855,7 +1870,7 @@ internal static class SettingsPages
 	{
 		StackPanel page = Page("updates");
 		page.Children.Add(SUI.SectionLabel("Ayn"));
-		page.Children.Add(SUI.Note("Ayn is an open-source Windows app by SabrWare. No account, no purchase, no subscription - everything is available to everyone."));
+		page.Children.Add(SUI.Note("Ayn is a free Windows app by SabrWare for personal, educational and other non-commercial use only. Commercial use, distribution, hosting or sale is prohibited without prior written permission from SabrWare. No account, no purchase, no subscription."));
 		page.Children.Add(SUI.SectionLabel("Updates"));
 		page.Children.Add(SUI.Note("Version " + SettingsPages.ShortVersion() + ". Built " + SettingsPages.BuildString()));
 		return page;
@@ -2118,8 +2133,15 @@ internal static class SettingsPages
 		stackPanel2.Children.Add(SUI.Group(LicenseRow("Inter", "Typeface by Rasmus Andersson · SIL Open Font License 1.1", "Ayn.Licenses.Inter-OFL.txt"), LicenseRow("Geist", "Typeface by Vercel · SIL Open Font License 1.1", "Ayn.Licenses.Geist-OFL.txt"), LicenseRow("Microsoft Fluent Emoji", "Color notch illustrations · MIT License", "Ayn.Licenses.FluentEmoji-MIT.txt"), LicenseRow("Fluent UI System Icons", "Filled notch vectors by Microsoft · MIT License", "Ayn.Licenses.FluentSystemIcons-MIT.txt")));
 		TextBlock textBlock5 = SettingsTheme.Text("© " + DateTime.Now.Year + " SabrWare. All rights reserved.", 13.5, SettingsTheme.TextLabel, FontWeights.Normal);
 		textBlock5.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
-		textBlock5.Margin = new Thickness(0.0, 24.0, 0.0, 40.0);
+		textBlock5.Margin = new Thickness(0.0, 24.0, 0.0, 8.0);
 		stackPanel2.Children.Add(textBlock5);
+		TextBlock textBlock6 = SettingsTheme.Text("Non-commercial use only. Commercial use, distribution, hosting or sale is prohibited without prior written permission from SabrWare.", 12.0, SettingsTheme.TextLabel, FontWeights.Normal);
+		textBlock6.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
+		textBlock6.TextAlignment = System.Windows.TextAlignment.Center;
+		textBlock6.TextWrapping = System.Windows.TextWrapping.Wrap;
+		textBlock6.MaxWidth = 560.0;
+		textBlock6.Margin = new Thickness(0.0, 0.0, 0.0, 40.0);
+		stackPanel2.Children.Add(textBlock6);
 		return stackPanel2;
 	}
 
@@ -2209,7 +2231,7 @@ internal static class SettingsPages
 		dockFull.Foreground = SettingsTheme.Danger;
 		dockFull.Visibility = Visibility.Collapsed;
 		dockFull.Tag = "setting-dock-full-note";
-		Grid grid = SUI.ToggleRow((id == "drop") ? "Ayn Drop" : "Show in dock", (id == "drop") ? "Turn off to stop local sharing and remove the drop target" : "Hidden modules keep working; they just leave the dock", tool.IsEnabled, delegate(bool v)
+		Grid grid = SUI.ToggleRow("Show in dock", (id == "drop") ? "Adds the file share icon to the notch. Sharing itself is in Settings → File Share" : "Hidden modules keep working; they just leave the dock", tool.IsEnabled, delegate(bool v)
 		{
 			if (v && !ToolRegistry.Instance.CanAddToDock(id))
 			{
@@ -2231,9 +2253,6 @@ internal static class SettingsPages
 		stackPanel2.Children.Add(dockFull);
 		switch (id)
 		{
-		case "drop":
-			DropSection(stackPanel2, ctx);
-			break;
 		case "clock":
 			ClockSettingsSection(stackPanel2);
 			break;
@@ -2285,6 +2304,34 @@ internal static class SettingsPages
 			items = items.OrderBy((KeyValuePair<string, string> kv) => int.Parse(kv.Key, CultureInfo.InvariantCulture)).ToList();
 		}
 		return items;
+	}
+
+	/// <summary>
+	/// File share in Settings: the same panel as the notch tab (QR, PIN, send and receive), hosted here so people can
+	/// use it daily without adding anything to the dock. Sharing runs while this page is open.
+	/// </summary>
+	private static StackPanel FileSharePage(PageContext ctx)
+	{
+		var page = Page("fileshare");
+		page.Children.Add(SUI.SectionLabel("Share files"));
+		page.Children.Add(SUI.Note("Phone and this PC must be on the same network: Wi-Fi or Ethernet. Scan the QR with your phone, then send files. Sharing runs while this page is open."));
+		var drop = WindowsBuddy.Tools.ToolRegistry.Instance.GetTool("drop") as DropTool;
+		if (drop == null)
+		{
+			page.Children.Add(SUI.Note("File share is not available in this build."));
+			return page;
+		}
+		var panel = drop.CreateSettingsPanel();
+		var host = new Border
+		{
+			Margin = new Thickness(0, 6, 0, 14),
+			CornerRadius = new CornerRadius(12),
+			ClipToBounds = true,
+			Child = new Viewbox { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Child = panel },
+		};
+		page.Children.Add(host);
+		DropSection(page, ctx);
+		return page;
 	}
 
 	private static void DropSection(StackPanel page, PageContext ctx)
@@ -3249,14 +3296,16 @@ internal static class SettingsPages
 		var chosen = WindowsBuddy.Extras.AiModels.AiModelCatalog.All.FirstOrDefault(m => m.Id == cfg.AiModelId) ?? recommended;
 
 		var hardwareText = SettingsTheme.Text(
-			FormatRam(hw.TotalRamBytes) + " RAM · " + (hw.GpuName ?? "no GPU detected") + "",
+			WindowsBuddy.Extras.AiModels.ModelAdvisor.Describe(hw),
 			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		var recommendText = SettingsTheme.Text("Recommended: " + recommended.Name, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		page.Children.Add(SUI.SectionLabel("This PC"));
 		page.Children.Add(SUI.Group(SUI.Row("Hardware", "Used to recommend a model that fits", hardwareText), SUI.Row("Suggestion", "Light models run on the CPU", recommendText)));
 
 		page.Children.Add(SUI.SectionLabel("Speech to text"));
-		page.Children.Add(SpeechModelCard());
+		page.Children.Add(SpeechModelCard(WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperTiny));
+		page.Children.Add(SUI.SectionLabel("Reply voice"));
+		page.Children.Add(ReplyVoiceCard());
 
 		page.Children.Add(SUI.SectionLabel("Graphics"));
 		page.Children.Add(GraphicsSettings.Build());
@@ -3287,8 +3336,11 @@ internal static class SettingsPages
 		foreach (var model in WindowsBuddy.Extras.AiModels.AiModelCatalog.All)
 		{
 			var m = model;
+			var advice = WindowsBuddy.Extras.AiModels.ModelAdvisor.Advise(hw, m);
 			var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-			var status = SettingsTheme.Text(StatusText(m, chosen), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			var statusLine = StatusText(m, chosen) + (advice.Warning == null ? "" : "\n" + advice.Warning);
+			var status = SettingsTheme.Text(statusLine, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			status.TextWrapping = TextWrapping.Wrap;
 			var progress = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 			var action = new SButton(WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(m) ? (chosen.Id == m.Id ? "In use" : "Use this model") : "Download (" + (m.ExpectedBytes / 1048576) + " MB)");
 			var pause = new SButton("Pause");
@@ -3387,7 +3439,8 @@ internal static class SettingsPages
 			};
 
 			list.Children.Add(SUI.Group(
-				SUI.Row(m.Name, m.Tier + " · " + m.Note, SUI.ButtonBar(action, pause, verify, delete)),
+				SUI.Row(m.Name, advice.Headline + " · " + m.Tier, SUI.ButtonBar(action, pause, verify, delete)),
+				SUI.Row("What it means here", string.Join(" ", advice.Consequences), new StackPanel()),
 				SUI.Row("Status", "", status),
 				SUI.Row("Progress", "", progress)));
 			refresh();
@@ -3418,10 +3471,78 @@ internal static class SettingsPages
 		return page;
 	}
 
-	/// <summary>Whisper speech model: status, download with live progress, and delete. Shares downloads with the notch and onboarding.</summary>
-	private static StackPanel SpeechModelCard()
+	/// <summary>
+	/// The Bangla voice for Bengali replies: the model download (with consent) and the female or male choice.
+	/// Progress and errors are shown only here and in onboarding, never as notch popups.
+	/// </summary>
+	private static StackPanel BanglaVoiceCard(WindowsBuddy.Extras.AynExtrasConfig cfg)
 	{
-		var m = WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperTiny;
+	    var card = new StackPanel();
+	    card.Children.Add(SpeechModelCard(WindowsBuddy.Extras.AiModels.SpeechCatalog.BanglaVoice));
+
+	    var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+	    var female = new SButton("Female");
+	    var male = new SButton("Male");
+
+	    Action refresh = delegate
+	    {
+	        bool isMale = cfg.BanglaVoice == "male";
+	        female.IsEnabled = isMale;
+	        male.IsEnabled = !isMale;
+	        status.Text = WindowsBuddy.Extras.AiModels.BanglaVoice.IsReady
+	            ? "Bengali replies are spoken with this voice."
+	            : "Download the Bangla voice above. Until then, Bengali replies are not spoken.";
+	    };
+	    female.Click += delegate { cfg.BanglaVoice = "female"; cfg.Save(); refresh(); };
+	    male.Click += delegate { cfg.BanglaVoice = "male"; cfg.Save(); refresh(); };
+
+	    card.Children.Add(SUI.Group(
+	        SUI.Row("Bangla voice choice", "The voice for Bengali replies", SUI.ButtonBar(female, male)),
+	        SUI.Row("Status", "", status)));
+	    refresh();
+	    return card;
+	}
+
+	/// <summary>Whisper speech model: status, download with live progress, and delete. Shares downloads with the notch and onboarding.</summary>
+	private static StackPanel ReplyVoiceCard()
+	{
+	    var cfg = AynExtrasService.Instance.Config;
+	    var card = new StackPanel();
+	    card.Children.Add(SpeechModelCard(WindowsBuddy.Extras.AiModels.SpeechCatalog.KokoroVoice));
+	    card.Children.Add(BanglaVoiceCard(cfg));
+
+	    var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+	    var female = new SButton("Female");
+	    var male = new SButton("Male");
+	    var sample = new SButton("Play sample");
+
+	    Action refresh = delegate
+	    {
+	        bool isMale = cfg.ReplyVoice == "male";
+	        female.IsEnabled = isMale;
+	        male.IsEnabled = !isMale;
+	        status.Text = WindowsBuddy.Extras.AiModels.VoiceSpeaker.NaturalVoiceReady
+	            ? "Using the natural voice."
+	            : "The natural voice is not downloaded, so replies use the Windows voice.";
+	    };
+	    female.Click += delegate { cfg.ReplyVoice = "female"; cfg.Save(); refresh(); };
+	    male.Click += delegate { cfg.ReplyVoice = "male"; cfg.Save(); refresh(); };
+	    sample.Click += delegate
+	    {
+	        WindowsBuddy.Extras.AiModels.VoiceSpeaker.Speak("Hi, I'm Ayn. Ask me anything, or tell me what to do next.");
+	        status.Text = "Playing a sample.";
+	    };
+
+	    card.Children.Add(SUI.Group(
+	        SUI.Row("Reply voice", "Used when you talk to Ayn and it answers aloud", SUI.ButtonBar(female, male)),
+	        SUI.Row("Sample", "", SUI.ButtonBar(sample)),
+	        SUI.Row("Status", "", status)));
+	    refresh();
+	    return card;
+	}
+
+	private static StackPanel SpeechModelCard(WindowsBuddy.Extras.AiModels.LocalModel m)
+	{
 		var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
 		var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		var progress = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
@@ -3641,11 +3762,11 @@ internal static class SettingsPages
 			SetStatus(pill.Text, "Connecting…");
 			try
 			{
-				vault.SetGmail(address.Text, password.Password);
-				password.Password = "";
-				var result = await GmailImapService.Instance.TestAsync();
+				// Saved only when Google accepts the login. A wrong password leaves any working one in place.
+				var result = await GmailImapService.Instance.TestAsync(address.Text, password.Password);
+				if (result.Success) password.Password = "";
 				SetStatus(pill.Text, result.Message, result.Success, !result.Success);
-				_ = LoadMailAsync(latest, pill.Text);
+				if (result.Success) _ = LoadMailAsync(latest, pill.Text);
 			}
 			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); }
 		};
@@ -3658,23 +3779,26 @@ internal static class SettingsPages
 		var disconnect = new SButton("Disconnect", SButtonKind.Danger);
 		disconnect.Click += delegate
 		{
-			vault.ClearGmail();
+			GmailImapService.Instance.Disconnect();
 			address.Text = "";
 			password.Password = "";
 			latest.Children.Clear();
-			SetStatus(pill.Text, "Disconnected. The App Password was removed from this PC.");
+			SetStatus(pill.Text, "Disconnected. The App Password and cached mail were removed from this PC.");
 		};
-		var summarize = new SButton("Summarize Unread with AI");
+		var summarize = new SButton("Summarize");
 		summarize.Click += async delegate
 		{
-			SetStatus(pill.Text, "Summarizing on this PC…");
+			if (!GmailImapService.Instance.IsConfigured)
+			{
+				SetStatus(pill.Text, "Add your Gmail address and App Password first.", warn: true);
+				return;
+			}
+			SetStatus(pill.Text, "Reading your mail…");
 			try
 			{
-				var text = await WindowsBuddy.Extras.AiModels.AssistantTools.SummarizeInboxAsync();
-				latest.Children.Clear();
-				foreach (var line in text.Split('\n'))
-					if (!string.IsNullOrWhiteSpace(line))
-						latest.Children.Add(SettingsTheme.Text(line, 13.0, SettingsTheme.TextPrimary, FontWeights.Normal));
+				var snapshot = await GmailImapService.Instance.SyncAsync(force: false);
+				WindowsBuddy.Extras.MailCardsView.FillSummary(latest, WindowsBuddy.Extras.MailDigestBuilder.Build(snapshot), DateTimeOffset.Now);
+				SetStatus(pill.Text, snapshot.Unread.ToString("N0", CultureInfo.InvariantCulture) + " unread · summary updated", ok: !snapshot.FromCache, warn: snapshot.FromCache);
 			}
 			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); }
 		};
@@ -3690,7 +3814,7 @@ internal static class SettingsPages
 			SUI.Row("Disconnect", "Deletes the stored password", disconnect),
 			SUI.Row("Status", "", pill.Pill)));
 		page.Children.Add(SUI.SectionLabel("Inbox preview"));
-		page.Children.Add(SUI.Group(SUI.Row("AI briefing", "Summarize unread mail with the local assistant", summarize)));
+		page.Children.Add(SUI.Group(SUI.Row("Inbox summary", "Agenda and newest unread mail, from the cached mail", summarize)));
 		page.Children.Add(SUI.Group(latest));
 		page.Children.Add(ComposioExpander());
 		if (vault.Data.HasGmail) _ = LoadMailAsync(latest, pill.Text);
@@ -3713,28 +3837,9 @@ internal static class SettingsPages
 			latest.Children.Add(SettingsTheme.Text("No messages.", 13.0, SettingsTheme.TextSecondary, FontWeights.Normal));
 			return;
 		}
-		foreach (var m in snapshot.Latest)
-		{
-			var stack = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
-			stack.Children.Add(SettingsTheme.Text(
-				(m.IsUnread ? "● " : "") + m.Subject, 14.0,
-				m.IsUnread ? SettingsTheme.TextPrimary : SettingsTheme.TextSecondary, FontWeights.Normal));
-			stack.Children.Add(SettingsTheme.Text(
-				m.From + " · " + RelativeTime(m.Date), 12.0, SettingsTheme.TextSecondary, FontWeights.Normal));
-			if (!string.IsNullOrWhiteSpace(m.Snippet))
-				stack.Children.Add(SettingsTheme.Text(m.Snippet, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal));
-			latest.Children.Add(stack);
-		}
-	}
-
-	private static string RelativeTime(DateTimeOffset date)
-	{
-		var delta = DateTimeOffset.Now - date;
-		if (delta.TotalMinutes < 1) return "now";
-		if (delta.TotalMinutes < 60) return (int)delta.TotalMinutes + " min ago";
-		if (delta.TotalHours < 24) return (int)delta.TotalHours + " h ago";
-		if (delta.TotalDays < 7) return (int)delta.TotalDays + " d ago";
-		return date.ToString("d MMM", CultureInfo.InvariantCulture);
+		var now = DateTimeOffset.Now;
+		foreach (var d in WindowsBuddy.Extras.MailDigestBuilder.Build(snapshot, maxMessages: 25).Messages)
+			latest.Children.Add(WindowsBuddy.Extras.MailCardsView.MessageCard(d, now));
 	}
 
 	private static UIElement PersonalToolPage(PageContext ctx, string id)

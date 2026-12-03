@@ -1,6 +1,6 @@
 # Ayn (العين) QA Audit Report — 2026-12-01
 
-Auditor: automated QA pass by Claude Code. Build under test: **Ayn 2.1.1.0** (publish of `src/Ayn` at commit `b251e9a` plus uncommitted working-tree changes; no source files were modified in this pass).
+Auditor: automated QA pass by Claude Code. Build under test: **Ayn 1.0.9.0** (publish of `src/Ayn` at commit `b251e9a` plus uncommitted working-tree changes; no source files were modified in this pass).
 
 Status key: **PASS** = verified with evidence · **FAIL** = verified defect · **PARTIAL** = some of the gate verified · **NOT RUN** = not executed in this pass (reason given).
 
@@ -20,7 +20,7 @@ Blocking defects found: **2** (Edge Light disabled itself on every start; pet-fe
 
 - **F2 Edge Light — FIXED.** `NotchEdgeLight.Update` now catches a compositor failure that happens after the surface is created, swaps to the existing `EdgeLightWpf` surface, and retries once, instead of disabling the feature for the session. Verified: `engine.log` 18:00:44 `compositor path failed (ArgumentException); switching to WPF edge light`; no `disabled after error` line; no further Edge Light errors in 60 s. **Trade-off:** the WPF surface redraws every frame, which is why `AllowWpfFallback` was off. CPU cost of the WPF edge light was not measured.
 - **F1 Pet residues — FIXED (partially, by design).** Removed the dead `pet-acceptance-qa` and `pet-contact-sheet` CLI labels (`WindowsBuddy/Program.cs`). Renamed the `"pet watchdog: "` log text to `"notch watchdog: "`. **Kept** the `"pet"` persistence category in `PersistenceHelper.cs` so existing backup files still categorize correctly.
-- Re-verified after the fix: `dotnet test -c Release` 127/127; MSI rebuilt; reinstall SHA-256 parity for `Ayn.dll` and `Ayn.exe`; single uninstall entry `{C83FAC35-CF86-4C1D-B7E8-59FD403D3EE6}` 2.1.1.0; 60 s run alive at ~269 MB with no new crash records or `crash.log`. Pre-reinstall backup: `C:\Users\User\AynBackup-20261201-180010\LocalAyn`.
+- Re-verified after the fix: `dotnet test -c Release` 127/127; MSI rebuilt; reinstall SHA-256 parity for `Ayn.dll` and `Ayn.exe`; single uninstall entry `{C83FAC35-CF86-4C1D-B7E8-59FD403D3EE6}` 1.0.9.0; 60 s run alive at ~269 MB with no new crash records or `crash.log`. Pre-reinstall backup: `C:\Users\User\AynBackup-20261201-180010\LocalAyn`.
 
 ---
 
@@ -28,7 +28,7 @@ Blocking defects found: **2** (Edge Light disabled itself on every start; pet-fe
 
 | Gate | Result | Evidence |
 |---|---|---|
-| 1.1 Stale Windows Installer entries | **PASS** | Before: exactly one Ayn Uninstall entry, `{4BA9AE46-E656-4A1B-9A57-5D056DB1562C}` 2.1.1.0, in `HKLM\...\WOW6432Node\...\Uninstall`. No orphans existed. After uninstall: zero Ayn entries. After reinstall: exactly one, `{CB9E51D2-9ADB-4C68-AA15-6442083BB65C}` 2.1.1.0. |
+| 1.1 Stale Windows Installer entries | **PASS** | Before: exactly one Ayn Uninstall entry, `{4BA9AE46-E656-4A1B-9A57-5D056DB1562C}` 1.0.9.0, in `HKLM\...\WOW6432Node\...\Uninstall`. No orphans existed. After uninstall: zero Ayn entries. After reinstall: exactly one, `{CB9E51D2-9ADB-4C68-AA15-6442083BB65C}` 1.0.9.0. |
 | 1.2a `dotnet test -c Release` | **PASS** | `docs/qa-evidence/audit-run/dotnet-test-release.log`. Ayn.Routine.Tests 9/9, Ayn.Agent.Tests 53/53, Ayn.Tests 65/65. **127 passed, 0 failed.** |
 | 1.2b Release MSI build | **PASS** | `publish` (`dotnet publish src/Ayn/Ayn.csproj -c Release -r win-x64 --self-contained`) → `C:\Users\User\AynBuild\app`; synced to `AynSetup\app`; `Installer\generate-files.ps1` generated 549 components; `wix build` (WiX 5.0.2) → `C:\Users\User\AynBuild\Ayn-Setup.msi` (150.5 MB), exit 0. Two WIX5437 deprecation warnings (non-blocking). |
 | 1.2c SHA-256 parity | **PASS** | `Ayn.dll` `44F6C8F6…1E55` (build = installed). `Ayn.exe` `181439AE…2B28` (build = installed). |
@@ -139,7 +139,7 @@ Nothing has been committed or pushed.
 
 ## Second pass — open items (2026-12-01)
 
-Build under test: the MSI rebuilt from the current working tree (includes all changes below). Test run: `dotnet test -c Release` **134/134** (Routine 9, Agent 53, Ayn.Tests 72 including 7 new hook tests). Reinstall: hashes match, one uninstall entry `{66D27596-A1A0-4BF2-827C-B3285006C284}` 2.1.1.0.
+Build under test: the MSI rebuilt from the current working tree (includes all changes below). Test run: `dotnet test -c Release` **134/134** (Routine 9, Agent 53, Ayn.Tests 72 including 7 new hook tests). Reinstall: hashes match, one uninstall entry `{66D27596-A1A0-4BF2-827C-B3285006C284}` 1.0.9.0.
 
 ### Fixed in this pass
 

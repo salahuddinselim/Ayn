@@ -74,7 +74,8 @@ public sealed class AynExtrasService : IDisposable
             }
             else if (breakEvent == BreakEvent.BreakComplete)
             {
-                AynNudgeService.Instance.Show("break-over", "Break complete", "Welcome back - ready to focus again?", AynNudgePriority.Break);
+                AynNudgeService.Instance.Show("break-over", "Break complete", "Welcome back - ready to focus again?", AynNudgePriority.Break,
+                    chime: WindowsBuddy.BuddyCapsule.Activity.AlertChime.BreakComplete);
             }
             _breaks.ExpireReminder(DateTime.Now);
         }
@@ -103,7 +104,11 @@ public sealed class AynExtrasService : IDisposable
         var now = TimeOnly.FromDateTime(DateTime.Now);
         if (now < target || now > target.AddMinutes(20)) return;
         _firedToday.Add(key);
-        AynNudgeService.Instance.Show(key, title, message, AynNudgePriority.Salat);
+        // Prayer keeps its own call-to-prayer chime. Lunch and dinner get the meal chime.
+        var chime = key.StartsWith("salat-", StringComparison.Ordinal)
+            ? null
+            : (WindowsBuddy.BuddyCapsule.Activity.AlertChime?)WindowsBuddy.BuddyCapsule.Activity.AlertChime.Meal;
+        AynNudgeService.Instance.Show(key, title, message, AynNudgePriority.Salat, chime: chime);
         if (key.StartsWith("salat-", StringComparison.Ordinal))
             NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Warning));
     }

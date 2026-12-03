@@ -103,32 +103,65 @@ public interface IAynVoice
 }
 
 /// <summary>
-/// CPU Kokoro TTS. The 82M ONNX model is loaded lazily on a background thread;
-/// idle overhead is a single uninitialized Lazy until the first spoken reply.
+/// Natural CPU voice (Kokoro 82M). It loads only the model file and voice files from disk; it never downloads anything.
+/// The model loads on the first spoken reply and stays in memory after that. Replies are played one at a time.
 /// </summary>
 public sealed class KokoroCpuVoice : IAynVoice, IDisposable
 {
-    private readonly Lazy<object> _tts;
+    private readonly string _modelPath;
+    private readonly string _voicesFolder;
+    private readonly object _gate = new();
+    private KokoroSharp.KokoroTTS? _tts;
+    private bool _voicesLoaded;
     private bool _disposed;
 
-    public KokoroCpuVoice()
+    public KokoroCpuVoice(string modelPath, string voicesFolder)
     {
-        _tts = new Lazy<object>(() => KokoroSharp.KokoroTTS.LoadModel(),
-            System.Threading.LazyThreadSafetyMode.ExecutionAndPublication);
+        _modelPath = modelPath;
+        _voicesFolder = voicesFolder;
     }
 
-    public async Task SpeakAsync(string text, CancellationToken ct = default)
+    /// <summary>True when the model file and the voice files are both on disk.</summary>
+    public bool IsReady => File.Exists(_modelPath) && Directory.Exists(_voicesFolder);
+
+    public Task SpeakAsync(string text, CancellationToken ct = default) => SpeakAsync(text, "af_heart", ct);
+
+    /// <summary>Speaks the text with a named Kokoro voice, for example af_heart (female) or am_michael (male).</summary>
+    public Task SpeakAsync(string text, string voiceName, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var tts = (KokoroSharp.KokoroTTS)_tts.Value;
-        var voice = KokoroSharp.KokoroVoiceManager.GetVoice("af_heart");
-        await Task.Run(() => tts.SpeakFast(text, voice), ct).ConfigureAwait(false);
+        return Task.Run(() =>
+        {
+            lock (_gate)
+            {
+                ct.ThrowIfCancellationRequested();
+                var tts = Engine();
+                var voice = KokoroSharp.KokoroVoiceManager.GetVoice(voiceName);
+                tts.Speak(text, voice);
+            }
+        }, ct);
+    }
+
+    // Caller must hold _gate.
+    private KokoroSharp.KokoroTTS Engine()
+    {
+        if (_disposed) throw new ObjectDisposedException(nameof(KokoroCpuVoice));
+        if (!_voicesLoaded)
+        {
+            KokoroSharp.KokoroVoiceManager.LoadVoicesFromPath(_voicesFolder);
+            _voicesLoaded = true;
+        }
+        return _tts ??= KokoroSharp.KokoroTTS.LoadModel(_modelPath, new Microsoft.ML.OnnxRuntime.SessionOptions());
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        if (_tts.IsValueCreated && _tts.Value is IDisposable disposable) disposable.Dispose();
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            (_tts as IDisposable)?.Dispose();
+            _tts = null;
+        }
     }
 }

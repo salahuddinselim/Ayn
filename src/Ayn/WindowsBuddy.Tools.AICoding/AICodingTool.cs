@@ -90,19 +90,29 @@ public class AICodingTool : IBuddyTool, IEscapeAware, IHeaderStatusLead
 			stackPanel.Children.Add(bar);
 			Grid.SetColumn(stackPanel, 2);
 			grid.Children.Add(stackPanel);
-			StackPanel stackPanel2 = new StackPanel
-			{
-				VerticalAlignment = VerticalAlignment.Center
-			};
-			TextBlock textBlock = Txt((r.Tokens > 0) ? Compact(r.Tokens) : "—", 13.0, (r.Tokens > 0) ? BuddyTheme.Text100 : BuddyTheme.Text50, AynType.Medium);
-			textBlock.HorizontalAlignment = HorizontalAlignment.Right;
-			stackPanel2.Children.Add(textBlock);
-			TextBlock textBlock2 = Txt((r.Tokens == 0) ? "No usage today" : ((r.HasUnpriced && r.Cost == 0.0) ? "no price" : ("≈ " + Money(r.Cost))), 11.5, BuddyTheme.Text50, FontWeights.Medium);
-			textBlock2.HorizontalAlignment = HorizontalAlignment.Right;
-			textBlock2.Margin = new Thickness(0.0, 1.0, 0.0, 0.0);
-			stackPanel2.Children.Add(textBlock2);
-			Grid.SetColumn(stackPanel2, 4);
-			grid.Children.Add(stackPanel2);
+				// One line per agent: tokens, then the cost in a quieter run. The old two-line stack was taller than
+				// the row, so each agent's cost ran into the next row.
+				TextBlock stats = new TextBlock
+				{
+					FontFamily = BuddyTheme.Font,
+					FontSize = 13.0,
+					VerticalAlignment = VerticalAlignment.Center,
+					HorizontalAlignment = HorizontalAlignment.Right,
+					TextAlignment = TextAlignment.Right,
+					TextWrapping = TextWrapping.NoWrap,
+				};
+				if (r.Tokens > 0)
+				{
+					stats.Inlines.Add(new Run(Compact(r.Tokens)) { Foreground = BuddyTheme.Text100, FontWeight = FontWeights.Medium });
+					string cost = (r.HasUnpriced && r.Cost == 0.0) ? "no price" : "≈ " + Money(r.Cost);
+					stats.Inlines.Add(new Run("  " + cost) { Foreground = BuddyTheme.Text50, FontSize = 11.5 });
+				}
+				else
+				{
+					stats.Inlines.Add(new Run("No usage today") { Foreground = BuddyTheme.Text50, FontSize = 11.5 });
+				}
+				Grid.SetColumn(stats, 4);
+				grid.Children.Add(stats);
 			Child = grid;
 			base.ToolTip = BuddyTooltip.Create(r.Name + " · " + r.Tokens.ToString("N0", currentCulture) + " tokens today" + (r.HasUnpriced ? " · part has no known price" : "") + ((click != null) ? ("\nClick to show only " + r.Name) : ""));
 			if (click != null)

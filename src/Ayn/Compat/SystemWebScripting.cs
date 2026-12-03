@@ -53,7 +53,34 @@ public sealed class JavaScriptSerializer
 
     public string Serialize(object obj) => JsonSerializer.Serialize(obj, obj?.GetType() ?? typeof(object), Options);
 
-    public T? Deserialize<T>(string input) => JsonSerializer.Deserialize<T>(input, Options);
+    /// <summary>
+    /// Deserializes into T. Untyped values (object, Dictionary&lt;string, object&gt;, List&lt;object&gt;) come back as plain
+    /// CLR values, the same as DeserializeObject, not as System.Text.Json elements that break casts such as (string)x.
+    /// </summary>
+    public T? Deserialize<T>(string input) => (T?)PlainObjects(JsonSerializer.Deserialize<T>(input, Options));
+
+    private static object? PlainObjects(object? value)
+    {
+        switch (value)
+        {
+            case JsonElement element:
+                return Convert(element);
+            case IDictionary<string, object> dictionary:
+                foreach (string key in dictionary.Keys.ToList())
+                {
+                    dictionary[key] = PlainObjects(dictionary[key])!;
+                }
+                return dictionary;
+            case System.Collections.IList list when value is not string && value is not Array:
+                for (int i = 0; i < list.Count; i++)
+                {
+                    list[i] = PlainObjects(list[i]);
+                }
+                return list;
+            default:
+                return value;
+        }
+    }
 
     public object? DeserializeObject(string input)
     {
@@ -75,7 +102,7 @@ public sealed class JavaScriptSerializer
         JsonValueKind.Object => element.EnumerateObject().ToDictionary(p => p.Name, p => Convert(p.Value))!,
         JsonValueKind.Array => element.EnumerateArray().Select(Convert).ToList(),
         JsonValueKind.String => element.GetString(),
-        JsonValueKind.Number => element.TryGetInt64(out var l) ? l : element.GetDouble(),
+        JsonValueKind.Number => element.TryGetInt64(out var l) ? (object)l : element.GetDouble(),
         JsonValueKind.True => true,
         JsonValueKind.False => false,
         _ => null

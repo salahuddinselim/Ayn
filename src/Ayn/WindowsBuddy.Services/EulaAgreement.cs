@@ -12,12 +12,12 @@ namespace WindowsBuddy.Services;
 
 public static class EulaAgreement
 {
-	public const string CurrentVersion = "2.0";
+	public const string CurrentVersion = EulaDocument.Version;
 
 
 	private static string _acceptedThisSession;
 
-	public static string RequiredVersion => "2.0";
+	public static string RequiredVersion => EulaDocument.Version;
 
 	public static bool IsAccepted => !NeedsAgreement(ReadAcceptedVersion(), RequiredVersion);
 

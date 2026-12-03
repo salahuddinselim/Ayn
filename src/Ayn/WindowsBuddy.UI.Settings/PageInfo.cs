@@ -21,7 +21,7 @@ internal sealed class PageInfo
 
 	public int Group;
 
-	public static readonly PageInfo[] All = new PageInfo[15]
+	public static readonly PageInfo[] All = new PageInfo[16]
 	{
 		new PageInfo(0, "general", "General", "Startup, shortcut, time and units", "settings_f", "#6E6E76", "#4A4A52", "startup shortcut time units language"),
 		new PageInfo(0, "notch", "Notch", "Shape, behavior and live preview", "notch_f", "#48484E", "#2A2A2E", "shape style behavior visibility"),
@@ -36,6 +36,7 @@ internal sealed class PageInfo
 		new PageInfo(1, "aimodels", "AI Models", "Local model for Bengali and English chat, runs on this PC", "info_f", "#5E5CE6", null, "ai model llm local bengali bangla download qwen gemma"),
 		new PageInfo(1, "todo", "To-Do List", "Your tasks, stored on this PC", "contrast_f", "#FF9F0A", null, "todo task tasks list reminder"),
 		new PageInfo(1, "wifi", "Wi-Fi QR", "Share your Wi-Fi password with a QR code", "info_f", "#0A84FF", null, "wifi qr share password hotspot"),
+		new PageInfo(1, "fileshare", "File Share", "Send files between this PC and your phone on the same network", "phone_arrow_up", "#64D2FF", null, "file share send phone drop files qr pin transfer ethernet wifi"),
 		new PageInfo(2, "updates", "Updates", "Version, build and how Ayn updates", "key_f", "#30D158", null, "updates update version build download"),
 		new PageInfo(2, "about", "About", "Ayn, the notch for Windows", "info_f", "#0A84FF", null, "about version support")
 	};

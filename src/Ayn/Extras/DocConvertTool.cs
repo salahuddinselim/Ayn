@@ -160,7 +160,11 @@ public sealed class DocConvertTool : AynPersonalToolBase
         try
         {
             var target = Formats[_format.SelectedIndex];
-            var outDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ayn Converted");
+            // Same destination choice as the photo converter; with no choice made, the old Desktop folder is used.
+            var chosen = WindowsBuddy.Tools.Files.ConvertSettings.Load().FolderFor(_source);
+            var outDir = string.IsNullOrEmpty(chosen)
+                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ayn Converted")
+                : chosen;
             Directory.CreateDirectory(outDir);
             var psi = new ProcessStartInfo(soffice)
             {
@@ -181,7 +185,7 @@ public sealed class DocConvertTool : AynPersonalToolBase
             }
             var expected = Path.Combine(outDir, Path.GetFileNameWithoutExtension(_source) + "." + target);
             _status.Text = File.Exists(expected)
-                ? "Saved: " + expected
+                ? "Saved to " + expected
                 : "Conversion finished. Check " + outDir + " for the output.";
         }
         catch (Exception ex) { _status.Text = "Conversion failed: " + ex.Message; }

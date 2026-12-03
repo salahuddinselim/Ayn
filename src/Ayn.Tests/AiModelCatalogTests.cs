@@ -70,6 +70,15 @@ public class AiModelCatalogTests
     }
 
     [Fact]
+    public void Recommendation_UsesTheMemoryWindowsReports()
+    {
+        // Windows shows 8 GB machines as about 7.8 GB and 16 GB machines as about 15.6 GB.
+        long Reported(double gb) => (long)(gb * Gb);
+        Assert.Equal(AiModelCatalog.Qwen25Small, AiModelCatalog.Recommend(new HardwareInfo(Reported(7.8), null, "x")));
+        Assert.Equal(AiModelCatalog.Qwen3B, AiModelCatalog.Recommend(new HardwareInfo(Reported(15.6), null, "x")));
+    }
+
+    [Fact]
     public void Recommendation_FollowsRamTiers()
     {
         Assert.Equal(AiModelCatalog.Qwen05Tiny, AiModelCatalog.Recommend(new HardwareInfo(4 * Gb, null, "x")));

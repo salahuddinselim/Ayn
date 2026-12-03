@@ -584,22 +584,14 @@ public class ClipboardService : IShutdownParticipant
 	{
 		try
 		{
-			using FileStream fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-			if (fileStream.Length < PngSignature.Length + PngEnd.Length)
+			// Stored images are encrypted, so the check runs on the decrypted PNG bytes.
+			byte[] png = ClipboardImageFiles.ReadPng(path);
+			if (png.Length < PngSignature.Length + PngEnd.Length)
 			{
 				return false;
 			}
-			byte[] array = new byte[PngSignature.Length];
-			byte[] array2 = new byte[PngEnd.Length];
-			if (fileStream.Read(array, 0, array.Length) != array.Length)
-			{
-				return false;
-			}
-			fileStream.Seek(-array2.Length, SeekOrigin.End);
-			if (fileStream.Read(array2, 0, array2.Length) != array2.Length)
-			{
-				return false;
-			}
+			byte[] array = png.Take(PngSignature.Length).ToArray();
+			byte[] array2 = png.Skip(png.Length - PngEnd.Length).ToArray();
 			return array.SequenceEqual(PngSignature) && array2.SequenceEqual(PngEnd);
 		}
 		catch
@@ -1105,6 +1097,7 @@ public class ClipboardService : IShutdownParticipant
 		try
 		{
 			Directory.CreateDirectory(_imageDir);
+			ClipboardImageFiles.MigrateFolder(_imageDir);
 		}
 		catch
 		{
@@ -1597,7 +1590,7 @@ public class ClipboardService : IShutdownParticipant
 		PngBitmapEncoder pngBitmapEncoder = new PngBitmapEncoder();
 		pngBitmapEncoder.Frames.Add(BitmapFrame.Create(image));
 		pngBitmapEncoder.Save(memoryStream);
-		PersistenceHelper.WriteOwnedBytes(path, memoryStream.ToArray());
+		ClipboardImageFiles.WritePng(path, memoryStream.ToArray());
 	}
 
 	private void GetOwnerProcess(out string friendlyName, out string exeName, out string exePath)
@@ -2577,21 +2570,24 @@ public class ClipboardService : IShutdownParticipant
 		}
 		try
 		{
+			// Decrypt in memory: the plain PNG never touches the disk.
+			using var stream = new MemoryStream(ClipboardImageFiles.ReadPng(path));
 			BitmapImage bitmapImage = new BitmapImage();
 			bitmapImage.BeginInit();
-			bitmapImage.UriSource = new Uri(path);
+			bitmapImage.StreamSource = stream;
 			if (decodeWidth > 0)
 			{
 				bitmapImage.DecodePixelWidth = decodeWidth;
 			}
+			// IgnoreImageCache is not used here: with a stream source (no URI) WPF's image cache throws on a null key.
 			bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-			bitmapImage.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
 			bitmapImage.EndInit();
 			bitmapImage.Freeze();
 			return bitmapImage;
 		}
-		catch
+		catch (Exception ex)
 		{
+			TransactionLogger.Warn("Clipboard image could not be decoded: " + ex.GetType().Name + " " + ex.Message);
 			return null;
 		}
 	}

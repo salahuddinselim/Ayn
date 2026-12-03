@@ -11,10 +11,64 @@ public sealed record ChatMessage(string Id, string Role, string Content, string 
 /// <see cref="AynSessionStore"/>, which is the agent's compacting context and is not a complete log.
 /// Message text is stored as-is, never masked: the user's own chat is the user's data.
 /// </summary>
+/// <summary>Turns message text into stored form and back. The app supplies an encrypting one.</summary>
+public interface IContentProtection
+{
+    string Protect(string plain);
+    string Unprotect(string stored);
+    bool IsProtected(string stored);
+}
+
+/// <summary>Stores text as it is. Used when no protection is set (tests and tools).</summary>
+public sealed class PlainContent : IContentProtection
+{
+    public static readonly PlainContent Instance = new();
+    public string Protect(string plain) => plain;
+    public string Unprotect(string stored) => stored;
+    public bool IsProtected(string stored) => false;
+}
+
 public sealed class ChatStore : IDisposable
 {
     public const string DefaultTitle = "New chat";
     private readonly SqliteConnection _db;
+    private IContentProtection _protection = PlainContent.Instance;
+
+    /// <summary>
+    /// Sets how message text is stored. Call before use. Chats saved earlier as plain text are then
+    /// rewritten in protected form by <see cref="ProtectLegacyMessages"/>.
+    /// </summary>
+    public void UseProtection(IContentProtection protection) => _protection = protection ?? PlainContent.Instance;
+
+    /// <summary>Encrypts every message that is still stored as plain text. Returns how many were rewritten.</summary>
+    public int ProtectLegacyMessages()
+    {
+        var rows = new List<(string Id, string Content)>();
+        using (var read = _db.CreateCommand())
+        {
+            read.CommandText = "SELECT id, content FROM messages;";
+            using var reader = read.ExecuteReader();
+            while (reader.Read())
+            {
+                var stored = reader.GetString(1);
+                if (!_protection.IsProtected(stored)) rows.Add((reader.GetString(0), stored));
+            }
+        }
+        int changed = 0;
+        foreach (var (id, content) in rows)
+        {
+            using var update = _db.CreateCommand();
+            update.CommandText = "UPDATE messages SET content=$t WHERE id=$id;";
+            update.Parameters.AddWithValue("$t", _protection.Protect(content));
+            update.Parameters.AddWithValue("$id", id);
+            changed += update.ExecuteNonQuery();
+        }
+        // Old row versions (and an earlier build's plain-text copies) stay in the WAL until it is folded in.
+        // This runs on every open, so stale plain text cannot linger after an update.
+        Exec("PRAGMA wal_checkpoint(TRUNCATE);");
+        Exec("VACUUM;");
+        return changed;
+    }
 
     public ChatStore(string databasePath)
     {
@@ -104,7 +158,7 @@ CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages(conversation_id,
             insert.Parameters.AddWithValue("$c", conversationId);
             insert.Parameters.AddWithValue("$s", seq);
             insert.Parameters.AddWithValue("$r", role);
-            insert.Parameters.AddWithValue("$t", content ?? string.Empty);
+            insert.Parameters.AddWithValue("$t", _protection.Protect(content ?? string.Empty));
             insert.Parameters.AddWithValue("$st", status);
             insert.Parameters.AddWithValue("$n", now);
             insert.ExecuteNonQuery();
@@ -134,7 +188,7 @@ CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages(conversation_id,
         var list = new List<ChatMessage>();
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
-            list.Add(new ChatMessage(reader.GetString(0), reader.GetString(1), reader.GetString(2),
+            list.Add(new ChatMessage(reader.GetString(0), reader.GetString(1), _protection.Unprotect(reader.GetString(2)),
                 reader.GetString(3), DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4))));
         list.Reverse();
         return list;

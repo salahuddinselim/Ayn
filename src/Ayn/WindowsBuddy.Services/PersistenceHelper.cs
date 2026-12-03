@@ -466,7 +466,13 @@ public static class PersistenceHelper
 	private static void NotifySaveFailure(string path, Exception error)
 	{
 		string text = ((error is Win32Exception { NativeErrorCode: var nativeErrorCode }) ? nativeErrorCode.ToString() : (((error.HResult & -65536) == -2147024896) ? (error.HResult & 0xFFFF).ToString() : "unavailable"));
-		TransactionLogger.Error("Save failed: category=" + PathCategory(path) + " Win32=" + text + " HRESULT=0x" + error.HResult.ToString("X8"));
+		// The exception type and a short message say what failed. Never the saved content or the full path.
+			string message = (error.Message ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+			if (message.Length > 160)
+			{
+				message = message.Substring(0, 160);
+			}
+			TransactionLogger.Error("Save failed: category=" + PathCategory(path) + " Win32=" + text + " HRESULT=0x" + error.HResult.ToString("X8") + " Error=" + error.GetType().Name + " " + message);
 		CrashDiagnostics.NoteExitReason("save-pending");
 		Action<string, string> handler = PersistenceHelper.SaveFailed;
 		if (handler == null)

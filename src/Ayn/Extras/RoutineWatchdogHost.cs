@@ -61,7 +61,8 @@ public sealed class RoutineWatchdogHost : IDisposable
                     DateTime.Now,
                     IsYouTubeActive(),
                     IsUserActive(),
-                    prayers);
+                    prayers,
+                    OnManualBreak: AynExtrasService.Instance.OnBreak);
                 foreach (var alert in _watchdog.Tick(inputs)) Publish(alert);
             }
         }
@@ -74,6 +75,10 @@ public sealed class RoutineWatchdogHost : IDisposable
 
     private static void Publish(RoutineAlert alert)
     {
+        // The countdown is re-emitted every tick for the whole break. Showing it would re-pop
+        // the notch every 30 s, so only the initial stand-up alert is published.
+        if (alert.Kind == RoutineAlertKind.StandUpCountdown) return;
+
         var priority = alert.Priority switch
         {
             >= RoutinePriority.Salat => AynNudgePriority.Salat,
@@ -83,7 +88,7 @@ public sealed class RoutineWatchdogHost : IDisposable
             >= RoutinePriority.Meal => AynNudgePriority.Meal,
             _ => AynNudgePriority.Info
         };
-        AynNudgeService.Instance.Show(alert.Key, alert.Title, alert.Message, priority);
+        AynNudgeService.Instance.Show(alert.Key, alert.Title, alert.Message, priority, chime: ChimeFor(alert.Kind));
 
         if (alert.Kind is RoutineAlertKind.YouTubeWarning or RoutineAlertKind.StandUp)
             CapsuleWindow.Instance?.TriggerWatchdogEdgeLight();
@@ -95,6 +100,17 @@ public sealed class RoutineWatchdogHost : IDisposable
             MediaService.Instance.TogglePlayPause();
         }
     }
+
+    /// <summary>Each routine alert gets its own sound. Null keeps the default chime for its notch type.</summary>
+    private static WindowsBuddy.BuddyCapsule.Activity.AlertChime? ChimeFor(RoutineAlertKind kind) => kind switch
+    {
+        RoutineAlertKind.StandUp or RoutineAlertKind.GymPrep or RoutineAlertKind.GymGo => WindowsBuddy.BuddyCapsule.Activity.AlertChime.StandUp,
+        RoutineAlertKind.Water => WindowsBuddy.BuddyCapsule.Activity.AlertChime.Water,
+        RoutineAlertKind.Food => WindowsBuddy.BuddyCapsule.Activity.AlertChime.Meal,
+        RoutineAlertKind.YouTubeWarning or RoutineAlertKind.YouTubeBreakPrompt or RoutineAlertKind.YouTubePersistent
+            => WindowsBuddy.BuddyCapsule.Activity.AlertChime.YouTube,
+        _ => null,
+    };
 
     private static bool IsUserActive()
     {

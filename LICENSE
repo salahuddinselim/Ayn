@@ -1,21 +1,35 @@
-MIT License
+Ayn License: Non-Commercial Use Only
 
-Copyright (c) 2026 SabrWare
+Copyright (c) 2026 SabrWare. All rights reserved, except as granted below.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Ayn (العين) is published by SabrWare. This license covers Ayn's own source code, binaries, documentation and assets.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Grant. SabrWare grants you a free, non-exclusive, non-transferable license to install, use, copy, modify and share Ayn for personal, educational and other non-commercial purposes, on the conditions below.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. Non-commercial use only. You may NOT use, distribute, host, sell or otherwise exploit Ayn for commercial purposes. This includes:
+   a. commercial use of any kind, including use in a business, for a client, or to earn money;
+   b. commercial distribution, including selling Ayn or charging for copies, installers or access;
+   c. commercial hosting or Software-as-a-Service, including offering Ayn or its features to others as a paid or hosted service;
+   d. bundling Ayn in, or with, a product or service that is sold, licensed for a fee or advertised for profit.
+
+3. Permission. Any commercial use, distribution, hosting or bundling requires prior written permission from SabrWare. Contact: contact@modistudio.online
+
+4. Notices. You must keep this license, the copyright notice and the third-party notices with every copy or substantial portion of Ayn you share. Modified copies must say that they were modified.
+
+5. Third-party components. Ayn includes or uses third-party components that keep their own licenses. Those licenses apply to those components and are not changed by this license. The notices are kept in the repository and the app. They include:
+   - llama.cpp: MIT License (LICENSE-llama.cpp.txt, src/Ayn/runtime/llama.cpp/)
+   - espeak-ng 1.52.0: GNU General Public License v3.0 (LICENSE-GPL-3.0.txt, SOURCE-OFFER.txt, src/Ayn/Assets/espeak-ng/). espeak-ng runs as a separate program. Its corresponding source is at https://github.com/espeak-ng/espeak-ng/tree/1.52.0
+   - tiny-swara Bangla voice model: Apache License 2.0
+   - Qwen2.5 chat models: Apache License 2.0; Gemma 3 models: Gemma terms of use
+   - Whisper.net and whisper.cpp: MIT License; Whisper tiny model: upstream license
+   - KokoroSharp and Kokoro: upstream licenses
+   - Geist and Inter fonts: SIL Open Font License 1.1
+   - Fluent Emoji and Fluent UI System Icons: MIT License
+   - NuGet packages (NAudio, MailKit, MimeKit, Ical.Net, QRCoder, Microsoft.Data.Sqlite, SQLitePCLRaw, ONNX Runtime and others): their own licenses
+   Nothing in this license restricts the rights those licenses give you.
+
+6. Earlier versions. Copies of Ayn published before this license (including earlier 1.0.x releases) remain available under the MIT License, as published with that MIT notice. This license applies to Ayn from its publication date onward.
+
+7. No warranty. Ayn is provided "AS IS", without warranty of any kind, express or implied, including but not limited to the warranties of merchantability, fitness for a particular purpose and noninfringement. In no event shall SabrWare or the copyright holders be liable for any claim, damages or other liability arising from, out of or in connection with Ayn or its use.
+
+8. Termination. This license ends automatically if you breach it. Ending it does not end the third-party licenses in section 5.

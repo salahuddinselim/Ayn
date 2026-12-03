@@ -658,7 +658,8 @@ public class NotesService : IShutdownParticipant
 				{
 					item2.AssertWriteAllowed();
 				}
-				if (!_persist(_storagePath, arg))
+				// Notes are private: the file is written encrypted (DPAPI, per Windows user).
+				if (!_persist(_storagePath, WindowsBuddy.Extras.ProtectedFile.EncryptText(arg)))
 				{
 					throw new IOException("Notes write failed; accepted edits remain in memory.");
 				}
@@ -806,10 +807,21 @@ public class NotesService : IShutdownParticipant
 	{
 		try
 		{
-			List<NoteItem> list = PersistenceHelper.ReadWithBackup(_storagePath, (string json) => NewSerializer().Deserialize<List<NoteItem>>(json));
+			string storedText = null;
+			List<NoteItem> list = PersistenceHelper.ReadWithBackup(_storagePath, (string stored) =>
+			{
+				storedText = stored;
+				return NewSerializer().Deserialize<List<NoteItem>>(WindowsBuddy.Extras.ProtectedFile.DecryptText(stored));
+			});
 			if (list == null)
 			{
 				return;
+			}
+			// A notes file from an older version was plain JSON: encrypt it now rather than waiting for an edit.
+			if (storedText != null && !WindowsBuddy.Extras.ProtectedFile.IsEncryptedText(storedText))
+			{
+				try { _persist(_storagePath, WindowsBuddy.Extras.ProtectedFile.EncryptText(storedText)); }
+				catch { }
 			}
 			lock (_notes)
 			{

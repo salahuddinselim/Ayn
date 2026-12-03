@@ -131,7 +131,7 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         // Show a real QR code straight away, so the preview box is never empty.
         if (string.IsNullOrWhiteSpace(_input.Text))
         {
-            _input.Text = "https://sabrware.dev";
+            _input.Text = "https://salah-uddin-selim.vercel.app/";
         }
         Generate();
         return root;
@@ -185,9 +185,18 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         if (png == null) { _status.Text = "Generate a QR first."; return; }
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "Ayn-QR.png");
-            File.WriteAllBytes(path, png);
-            _status.Text = "Saved to " + path + ". Delete this file when you are done — Wi-Fi QRs contain the password.";
+            // The image holds the Wi-Fi password, so it is never placed on the Desktop by default.
+            // The user picks where it goes, and is reminded to delete it.
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Save Wi-Fi QR",
+                FileName = "wifi-qr.png",
+                DefaultExt = ".png",
+                Filter = "PNG image|*.png",
+            };
+            if (dialog.ShowDialog() != true) { _status.Text = "Save cancelled."; return; }
+            File.WriteAllBytes(dialog.FileName, png);
+            _status.Text = "Saved. Delete this file when you are done: a Wi-Fi QR contains the password.";
         }
         catch (Exception ex) { _status.Text = "Save failed: " + ex.Message; }
     }
@@ -343,6 +352,13 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
                 var bytes = Encoding.ASCII.GetBytes(header);
                 stream.Write(bytes, 0, bytes.Length);
                 stream.Write(body, 0, body.Length);
+                // The QR image carries the Wi-Fi password, so the link works once: after the image is sent,
+                // the token is cleared and sharing stops. The page alone never reveals the password.
+                if (isPng)
+                {
+                    _shareToken = "";
+                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() => StopShare("Link used once. Sharing stopped.")));
+                }
             }
         }
         catch { }

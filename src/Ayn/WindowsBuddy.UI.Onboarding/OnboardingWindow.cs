@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -1415,101 +1417,170 @@ internal sealed class OnboardingWindow : Window
 		};
 	}
 
-	/// <summary>Optional, skippable: detect this PC's hardware and offer the local AI model that fits it.</summary>
-	private Page AiModelPage()
-	{
-		var hw = WindowsBuddy.Extras.AiModels.HardwareDetector.Detect();
-		var recommended = WindowsBuddy.Extras.AiModels.AiModelCatalog.Recommend(hw);
-		var stack = new StackPanel { Width = 680.0 };
-		string ram = (hw.TotalRamBytes / (1024.0 * 1024.0 * 1024.0)).ToString("0.#") + " GB";
-		stack.Children.Add(SUI.Group(
-			SUI.Row("This PC", "Graphics card and memory", SettingsTheme.Text((hw.GpuName ?? "No GPU detected") + " · " + ram + " RAM", 13.0, SettingsTheme.TextPrimary, FontWeights.Normal)),
-			SUI.Row("Recommended", "Sized to this PC", SettingsTheme.Text(recommended.Name, 13.0, SettingsTheme.TextPrimary, FontWeights.Normal))));
-		var status = SettingsTheme.Text("You can download it now or later in Settings > AI Models.", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-		status.TextWrapping = TextWrapping.Wrap;
-		var download = new SButton("Download Now", SButtonKind.Primary);
-		var later = new SButton("Skip for Later");
-		download.Click += async delegate
+		/// <summary>
+		/// Optional, skippable: this PC's hardware, every chat model with what it means for this PC, and the optional voice
+		/// downloads. The recommended model is selected first. A heavier pick shows its warning, and the button says so.
+		/// </summary>
+		private Page AiModelPage()
 		{
-			download.IsEnabled = false;
-			later.IsEnabled = false;
-			status.Text = "Downloading…";
-			try
-			{
-					var recommendedConsent = WindowsBuddy.UI.Settings.ModelConsent.Ask(System.Windows.Window.GetWindow(download), recommended);
-					if (recommendedConsent == null) { download.IsEnabled = true; later.IsEnabled = true; return; }
-					Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onRecommendedProgress = (model, p) =>
-					{
-						if (model.Id == recommended.Id) status.Dispatcher.BeginInvoke(new Action(() => status.Text = "Downloading " + (int)(p * 100) + "%"));
-					};
-					WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onRecommendedProgress;
-					try
-					{
-						await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(recommended, recommendedConsent);
-					}
-					finally
-					{
-						WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onRecommendedProgress;
-					}
-					if (!WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(recommended)) throw new InvalidOperationException("The download did not finish. Press Download to resume.");
-				AynExtrasService.Instance.Config.AiModelId = recommended.Id;
-				AynExtrasService.Instance.Config.Save();
-				status.Text = "Downloaded. Ready to use.";
-			}
-			catch (Exception ex)
-			{
-				status.Text = "Download failed: " + ex.Message;
-				download.IsEnabled = true;
-				later.IsEnabled = true;
-			}
-		};
-		later.Click += delegate { Go(_step + 1); };
-		var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0.0, 16.0, 0.0, 0.0) };
-		buttons.Children.Add(download);
-		buttons.Children.Add(later);
-		stack.Children.Add(buttons);
-		stack.Children.Add(status);
+			var hw = WindowsBuddy.Extras.AiModels.HardwareDetector.Detect();
+			var advice = WindowsBuddy.Extras.AiModels.ModelAdvisor.AdviseAll(hw);
+			var cfg = AynExtrasService.Instance.Config;
+			var chosen = advice.First(a => a.IsRecommended).Model;
+			var stack = new StackPanel { Width = 680.0 };
 
-		var speechModel = WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperTiny;
-		var speechStatus = SettingsTheme.Text(
-			WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(speechModel)
-				? "Speech to text: ready."
-				: "Speech to text (Whisper, about " + (speechModel.ExpectedBytes / 1048576) + " MB): not downloaded.",
-			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
-		speechStatus.TextWrapping = TextWrapping.Wrap;
-		var speechDownload = new SButton(WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(speechModel) ? "Downloaded" : "Download speech model");
-		speechDownload.IsEnabled = !WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(speechModel);
-		speechDownload.Click += async delegate
-		{
-			speechDownload.IsEnabled = false;
-			var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
-			Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onProgress = delegate(WindowsBuddy.Extras.AiModels.LocalModel m, double p)
+			stack.Children.Add(SUI.Group(SUI.Row("This PC", "Checked on this PC. Nothing is sent anywhere.",
+				SettingsTheme.Text(WindowsBuddy.Extras.AiModels.ModelAdvisor.Describe(hw), 13.0, SettingsTheme.TextPrimary, FontWeights.Normal))));
+
+			var picks = new WrapPanel { Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
+			var buttons = new List<(WindowsBuddy.Extras.AiModels.LocalModel Model, SButton Button)>();
+			var details = new StackPanel { Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
+			var warning = SettingsTheme.Text("", 12.5, SettingsTheme.TextPrimary, FontWeights.SemiBold);
+			warning.TextWrapping = TextWrapping.Wrap;
+			var status = SettingsTheme.Text("You can download now, or later in Settings > AI Models.", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			status.TextWrapping = TextWrapping.Wrap;
+			var download = new SButton("Download", SButtonKind.Primary);
+			var later = new SButton("Skip for Later");
+
+			void ShowChosen()
 			{
-				if (m.Id != speechModel.Id) return;
-				ui.BeginInvoke(new Action(() => speechStatus.Text = "Downloading speech model " + (int)(p * 100) + "%"));
+				var a = advice.First(x => x.Model.Id == chosen.Id);
+				details.Children.Clear();
+				details.Children.Add(SettingsTheme.Text(a.Headline + " · " + a.Model.Name, 13.0, SettingsTheme.TextPrimary, FontWeights.SemiBold));
+				foreach (var line in a.Consequences)
+				{
+					var text = SettingsTheme.Text(line, 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+					text.TextWrapping = TextWrapping.Wrap;
+					details.Children.Add(text);
+				}
+				warning.Text = a.Warning ?? "";
+				bool have = WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(chosen);
+				download.Text = have ? "Use this model" : (a.Warning == null ? "Download" : "Download anyway");
+				download.IsEnabled = true;
+				foreach (var (model, button) in buttons)
+					button.Text = (model.Id == chosen.Id ? "✓ " : "") + model.Name;
+			}
+
+			foreach (var a in advice)
+			{
+				var model = a.Model;
+				var button = new SButton(model.Name);
+				button.Click += delegate { chosen = model; status.Text = ""; ShowChosen(); };
+				buttons.Add((model, button));
+				picks.Children.Add(new Border { Margin = new Thickness(0.0, 0.0, 8.0, 8.0), Child = button });
+			}
+
+			download.Click += async delegate
+			{
+				if (WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(chosen))
+				{
+					cfg.AiModelId = chosen.Id;
+					cfg.Save();
+					status.Text = chosen.Name + " is your chat model now. You can change it in Settings > AI Models.";
+					return;
+				}
+				download.IsEnabled = false;
+				later.IsEnabled = false;
+				status.Text = "Downloading…";
+				Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onProgress = (model, p) =>
+				{
+					if (model.Id == chosen.Id) status.Dispatcher.BeginInvoke(new Action(() => status.Text = "Downloading " + (int)(p * 100) + "%"));
+				};
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onProgress;
+				try
+				{
+					var consent = WindowsBuddy.UI.Settings.ModelConsent.Ask(System.Windows.Window.GetWindow(download), chosen);
+					if (consent == null)
+					{
+						status.Text = "";
+						download.IsEnabled = true;
+						later.IsEnabled = true;
+						return;
+					}
+					await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(chosen, consent);
+					if (!WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(chosen))
+						throw new InvalidOperationException("The download did not finish. Press Download to resume.");
+					cfg.AiModelId = chosen.Id;
+					cfg.Save();
+					status.Text = "Downloaded. " + chosen.Name + " is your chat model. You can change it in Settings > AI Models.";
+					ShowChosen();
+				}
+				catch (Exception ex)
+				{
+					status.Text = "Download failed: " + ex.Message;
+					download.IsEnabled = true;
+					later.IsEnabled = true;
+				}
+				finally
+				{
+					WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onProgress;
+				}
 			};
-			WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onProgress;
-			try
+			later.Click += delegate { Go(_step + 1); };
+
+			stack.Children.Add(SUI.SectionLabel("Choose a chat model"));
+			stack.Children.Add(picks);
+			stack.Children.Add(details);
+			stack.Children.Add(warning);
+			var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
+			actions.Children.Add(download);
+			actions.Children.Add(later);
+			stack.Children.Add(actions);
+			stack.Children.Add(status);
+
+			stack.Children.Add(SUI.SectionLabel("Optional voice"));
+			stack.Children.Add(OptionalModelRow(WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperTiny,
+				"Speech to text", "Voice questions (Alt+V). Speech is processed on this PC."));
+			stack.Children.Add(OptionalModelRow(WindowsBuddy.Extras.AiModels.SpeechCatalog.KokoroVoice,
+				"Natural reply voice", "A more natural voice for spoken answers. Female or male, chosen in Settings."));
+			stack.Children.Add(OptionalModelRow(WindowsBuddy.Extras.AiModels.SpeechCatalog.BanglaVoice,
+				"Bangla voice", "Speaks Bengali replies. About 8 MB. Female or male, chosen in Settings."));
+
+			ShowChosen();
+			return new Page { View = Frame("Local AI model", "Optional. Pick what fits this PC", stack) };
+		}
+
+		/// <summary>One optional model download with its own status: used for the speech model and the natural voice.</summary>
+		private static UIElement OptionalModelRow(WindowsBuddy.Extras.AiModels.LocalModel model, string title, string note)
+		{
+			var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+			status.TextWrapping = TextWrapping.Wrap;
+			var button = new SButton("");
+			void Refresh()
 			{
-				var speechConsent = WindowsBuddy.UI.Settings.ModelConsent.Ask(System.Windows.Window.GetWindow(speechDownload), speechModel);
-				if (speechConsent == null) return;
-				await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(speechModel, speechConsent);
-				speechStatus.Text = "Speech to text: ready.";
+				bool have = WindowsBuddy.Extras.AiModels.AiModelCatalog.IsDownloaded(model);
+				button.Text = have ? "Downloaded" : "Download (" + (model.ExpectedBytes / 1048576) + " MB)";
+				button.IsEnabled = !have;
+				status.Text = have ? "Ready." : "Not downloaded.";
 			}
-			catch (Exception ex)
+			button.Click += async delegate
 			{
-				speechStatus.Text = "Speech download failed: " + ex.Message + " (details in voice.log)";
-				speechDownload.IsEnabled = true;
-			}
-			finally
-			{
-				WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onProgress;
-			}
-		};
-		stack.Children.Add(SUI.Group(SUI.Row("Speech to text", "Voice questions (Alt+V). Speech is processed on this PC", SUI.ButtonBar(speechDownload))));
-		stack.Children.Add(speechStatus);
-		return new Page { View = Frame("Local AI model", "Optional — sized to this PC", stack) };
-	}
+				button.IsEnabled = false;
+				status.Text = "Downloading…";
+				Action<WindowsBuddy.Extras.AiModels.LocalModel, double> onProgress = (m, p) =>
+				{
+					if (m.Id == model.Id) status.Dispatcher.BeginInvoke(new Action(() => status.Text = "Downloading " + (int)(p * 100) + "%"));
+				};
+				WindowsBuddy.Extras.AiModels.ModelDownloads.Progress += onProgress;
+				try
+				{
+					var consent = WindowsBuddy.UI.Settings.ModelConsent.Ask(System.Windows.Window.GetWindow(button), model);
+					if (consent == null) return;
+					await WindowsBuddy.Extras.AiModels.ModelDownloads.StartAsync(model, consent);
+				}
+				catch (Exception ex)
+				{
+					status.Text = "Download failed: " + ex.Message + " (details in voice.log)";
+				}
+				finally
+				{
+					WindowsBuddy.Extras.AiModels.ModelDownloads.Progress -= onProgress;
+					Refresh();
+				}
+			};
+			Refresh();
+			return SUI.Group(SUI.Row(title, note, SUI.ButtonBar(button)), SUI.Row("Status", "", status));
+		}
 
 	/// <summary>Optional, skippable: connect Gmail with an App Password (no OAuth).</summary>
 	private Page GmailConnectPage()
@@ -1534,9 +1605,9 @@ internal sealed class OnboardingWindow : Window
 			status.Text = "Connecting…";
 			try
 			{
-				vault.SetGmail(address.Text, password.Password);
-				password.Password = "";
-				var result = await GmailImapService.Instance.TestAsync();
+				// Saved only when Google accepts the login.
+				var result = await GmailImapService.Instance.TestAsync(address.Text, password.Password);
+				if (result.Success) password.Password = "";
 				status.Text = result.Message;
 				status.Foreground = result.Success ? SettingsTheme.Success : SettingsTheme.Danger;
 			}

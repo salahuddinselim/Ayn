@@ -1,6 +1,6 @@
 # Chat performance report (Sprint 4)
 
-Build: source revision on top of `98d0059`, installed as 2.1.1.0. Machine: Windows 11 Pro 10.0.26300 (dev build). Fresh disposable profile per run.
+Build: source revision on top of `98d0059`, installed as 1.0.9.0. Machine: Windows 11 Pro 10.0.26300 (dev build). Fresh disposable profile per run.
 
 ## Measured
 | Item | Result | Method |

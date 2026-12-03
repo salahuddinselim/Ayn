@@ -12,7 +12,7 @@
 | 7 Performance | Startup change measured. No memory reduction claimed. See `docs/CHAT-PERFORMANCE-REPORT.md`. |
 | 8 Security | Self-review only, not independent. See `docs/CHAT-SECURITY-REVIEW.md`. |
 | 9 Human testing | Partial. Journeys 1 and 4 exercised in part; the rest need a runtime or a UI pass. |
-| 10 Release | Installed build 2.1.1.0 matches the tested source; reinstalled with data backup. |
+| 10 Release | Installed build 1.0.9.0 matches the tested source; reinstalled with data backup. |
 
 ## Files changed in this sprint (source)
 - Added (agent library): `src/Ayn.Agent/LazyService.cs`, `src/Ayn.Agent/ChatStore.cs`, `src/Ayn.Agent/ChatController.cs`

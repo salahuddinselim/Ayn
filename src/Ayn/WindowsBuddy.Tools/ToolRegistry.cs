@@ -30,7 +30,7 @@ public class ToolRegistry
 	public static readonly string[] CanonicalDefaultDockOrder = new string[]
 	{
 		"home", "system", "clipboard", "notes", "timer", "todo", "shelf", "drop", "weather", "clock",
-		"breaks", "salat", "qr", "mail", "gcal", "docs", "units", "links", "screentime",
+		"breaks", "salat", "qr", "mail", "gcal", "units", "links", "screentime",
 		"calendar", "files", "aicoding"
 	};
 
@@ -198,6 +198,19 @@ public class ToolRegistry
 				SaveUserConfiguration();
 			}
 		}
+	}
+
+	private readonly System.Collections.Generic.HashSet<string> _mutedSoundCategories =
+		new System.Collections.Generic.HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>Whether one kind of notification sound plays. Off only when the master switch is on and this kind is muted.</summary>
+	public bool IsSoundCategoryOn(string category) => !_mutedSoundCategories.Contains(category ?? "");
+
+	public void SetSoundCategoryOn(string category, bool on)
+	{
+		if (string.IsNullOrEmpty(category)) return;
+		bool changed = on ? _mutedSoundCategories.Remove(category) : _mutedSoundCategories.Add(category);
+		if (changed) SaveUserConfiguration();
 	}
 
 	public int HoverDelayMs
@@ -435,6 +448,9 @@ public class ToolRegistry
 			_startWithWindows = toolConfigModel.StartWithWindows;
 			_openOn = NotchOpenTriggerRules.Normalize(toolConfigModel.OpenOn);
 			_notificationSounds = toolConfigModel.NotificationSounds;
+			_mutedSoundCategories.Clear();
+			foreach (var category in toolConfigModel.MutedSoundCategories ?? new System.Collections.Generic.List<string>())
+				if (!string.IsNullOrEmpty(category)) _mutedSoundCategories.Add(category);
 			_hoverDelayMs = 0;
 			if (toolConfigModel.HoverDelayMs != 0 || (toolConfigModel.HoverSensitivity ?? "normal") != "normal")
 			{
@@ -720,6 +736,7 @@ public class ToolRegistry
 			toolConfigModel.StartWithWindows = _startWithWindows;
 			toolConfigModel.OpenOn = _openOn;
 			toolConfigModel.NotificationSounds = _notificationSounds;
+			toolConfigModel.MutedSoundCategories = new System.Collections.Generic.List<string>(_mutedSoundCategories);
 			toolConfigModel.HoverDelayMs = _hoverDelayMs;
 			toolConfigModel.DockVersion = 2;
 			toolConfigModel.Tools = _tools.Select((IBuddyTool t) => new ToolItemConfig

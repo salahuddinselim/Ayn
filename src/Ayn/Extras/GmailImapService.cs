@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -60,6 +61,9 @@ public sealed class GmailImapService
     /// <summary>Replaceable in tests so offline cache behaviour needs no network.</summary>
     public Func<CancellationToken, Task<MailSnapshot>> LiveFetcher { get; set; }
 
+    /// <summary>Replaceable in tests: logs in with explicit credentials, so a bad password can be tested offline.</summary>
+    public Func<string, string, CancellationToken, Task<MailSnapshot>> CredentialFetcher { get; set; }
+
     public MailSnapshot Cached
     {
         get
@@ -68,7 +72,12 @@ public sealed class GmailImapService
             try
             {
                 if (File.Exists(_cachePath))
-                    _snapshot = JsonSerializer.Deserialize<MailSnapshot>(File.ReadAllText(_cachePath), Json);
+                {
+                    var (bytes, wasPlainText) = ProtectedFile.ReadAllBytes(_cachePath);
+                    _snapshot = JsonSerializer.Deserialize<MailSnapshot>(Encoding.UTF8.GetString(bytes), Json);
+                    // An older version wrote this cache as plain JSON. Encrypt it now, once.
+                    if (wasPlainText && _snapshot != null) ProtectedFile.WriteAllBytes(_cachePath, bytes);
+                }
             }
             catch { }
             return _snapshot ?? new MailSnapshot(0, Array.Empty<MailPreview>(), DateTimeOffset.MinValue, true);
@@ -143,6 +152,51 @@ public sealed class GmailImapService
         }
     }
 
+    /// <summary>
+    /// Tests a Gmail address and App Password before anything is stored. The credentials are saved only when
+    /// Google accepts them, so a mistyped password never replaces a working one and never sits in the vault.
+    /// </summary>
+    /// <summary>Removes the App Password and the cached mail from this PC. Nothing is left to show or sync.</summary>
+    public void Disconnect()
+    {
+        _vault.ClearGmail();
+        _snapshot = null;
+        try
+        {
+            if (File.Exists(_cachePath)) File.Delete(_cachePath);
+        }
+        catch (Exception ex)
+        {
+            TransactionLogger.Warn("Mail cache delete failed: " + ex.Message);
+        }
+    }
+
+    public async Task<MailConnectionTest> TestAsync(string address, string appPassword, CancellationToken ct = default)
+    {
+        var normalizedAddress = GmailRules.NormalizeAddress(address);
+        var password = GmailRules.NormalizeAppPassword(appPassword);
+        if (!normalizedAddress.Contains('@'))
+            return new MailConnectionTest(false, "Enter the full Gmail address, for example name@gmail.com.");
+        if (!GmailRules.IsWellFormedAppPassword(password))
+            return new MailConnectionTest(false, "A Google App Password is 16 letters long. Paste it as shown, spaces are fine.");
+
+        Func<string, string, CancellationToken, Task<MailSnapshot>> fetch =
+            CredentialFetcher ?? ((a, p, c) => ConnectAndFetchAsync(a, p, c));
+        try
+        {
+            var live = await fetch(normalizedAddress, password, ct);
+            _vault.SetGmail(normalizedAddress, password);
+            _snapshot = live;
+            SaveCache(live);
+            return new MailConnectionTest(true, $"Connected · {live.Unread} unread");
+        }
+        catch (Exception ex)
+        {
+            TransactionLogger.Warn("Gmail connection test failed: " + SafeMessage(ex));
+            return new MailConnectionTest(false, GmailRules.FriendlyError(ex));
+        }
+    }
+
     /// <summary>Optional SMTP send/reply. The password is read from the vault, never from settings.</summary>
     public async Task SendAsync(string to, string subject, string body, CancellationToken ct = default)
     {
@@ -164,45 +218,40 @@ public sealed class GmailImapService
     {
         var vault = _vault.Data;
         if (!vault.HasGmail) throw new InvalidOperationException("Gmail is not connected.");
+        return await ConnectAndFetchAsync(vault.GmailAddress, vault.AppPassword, ct);
+    }
+
+    /// <summary>Logs in with the given credentials and reads the inbox. Saves nothing.</summary>
+    private async Task<MailSnapshot> ConnectAndFetchAsync(string address, string appPassword, CancellationToken ct)
+    {
         using var client = new ImapClient();
         await client.ConnectAsync(ImapHost, ImapPort, SecureSocketOptions.SslOnConnect, ct);
-        await client.AuthenticateAsync(vault.GmailAddress, vault.AppPassword, ct);
+        await client.AuthenticateAsync(address, appPassword, ct);
         try
         {
             var inbox = client.Inbox;
             await inbox.OpenAsync(FolderAccess.ReadOnly, ct);
             var items = MessageSummaryItems.UniqueId | MessageSummaryItems.Envelope |
                         MessageSummaryItems.Flags | MessageSummaryItems.PreviewText;
+            // The list is the newest messages in the inbox, read or unread, so today's mail is always included.
+            // (Taking the first unread UIDs returned the oldest unread mail, which is why old messages showed up.)
+            // The unread count comes from a separate search over the whole inbox.
             int unread;
-            IList<IMessageSummary> summaries;
             try
             {
-                var unreadIds = await inbox.SearchAsync(SearchQuery.NotSeen, ct);
-                unread = unreadIds.Count;
-                summaries = unreadIds.Count > 0
-                    ? await inbox.FetchAsync(unreadIds.Take(DefaultFetchCount).ToList(), items, ct)
-                    : Array.Empty<IMessageSummary>();
+                unread = (await inbox.SearchAsync(SearchQuery.NotSeen, ct)).Count;
             }
             catch
             {
-                // Some servers reject SEARCH; fall back to the newest headers.
-                summaries = await inbox.FetchAsync(Math.Max(0, inbox.Count - DefaultFetchCount), -1, items, ct);
-                unread = summaries.Count(s => s.Flags?.HasFlag(MessageFlags.Seen) != true);
+                unread = -1; // Some servers reject SEARCH; counted from the newest headers below.
             }
-            var previews = summaries.Select(ToPreview).ToList();
-            if (previews.Count < DefaultFetchCount)
-            {
-                var existing = new HashSet<string>(previews.Select(p => p.Id));
-                var rest = await inbox.FetchAsync(Math.Max(0, inbox.Count - DefaultFetchCount), -1, items, ct);
-                foreach (var extra in rest)
-                {
-                    var preview = ToPreview(extra);
-                    if (existing.Add(preview.Id)) previews.Add(preview);
-                }
-            }
-            return new MailSnapshot(unread,
-                previews.OrderByDescending(p => p.Date).Take(DefaultFetchCount).ToList(),
-                DateTimeOffset.UtcNow);
+            var summaries = await inbox.FetchAsync(Math.Max(0, inbox.Count - DefaultFetchCount), -1, items, ct);
+            if (unread < 0) unread = summaries.Count(s => s.Flags?.HasFlag(MessageFlags.Seen) != true);
+            var previews = summaries.Select(ToPreview)
+                .OrderByDescending(p => p.Date)
+                .Take(DefaultFetchCount)
+                .ToList();
+            return new MailSnapshot(unread, previews, DateTimeOffset.UtcNow);
         }
         finally
         {
@@ -227,7 +276,8 @@ public sealed class GmailImapService
         {
             var directory = Path.GetDirectoryName(_cachePath);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            File.WriteAllText(_cachePath, JsonSerializer.Serialize(snapshot, Json));
+            // Mail subjects, senders and previews are private: encrypted with DPAPI, not plain JSON.
+            ProtectedFile.WriteAllBytes(_cachePath, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(snapshot, Json)));
         }
         catch (Exception ex) { TransactionLogger.Warn("Mail cache write failed: " + ex.Message); }
     }
