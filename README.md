@@ -1,4 +1,5 @@
 <div align="center">
+  <img src="assets/brand/ayn-lockup.svg" alt="SabrWare - Company holding all rights" width="72" height="72" />
   <img src="docs/screenshots/ayn-logo.png" alt="Ayn logo" width="72" height="72" />
   <h1>Ayn (العين)</h1>
   <p><strong>A minimalist, local-first Windows 11 notch utility and AI assistant by SabrWare.</strong></p>
