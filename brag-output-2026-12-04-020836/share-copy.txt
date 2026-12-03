@@ -1,0 +1,1 @@
+Ayn is a small notch for Windows 11: prayer times, widgets, and a local AI assistant that runs on your PC. No server, no account, no telemetry.

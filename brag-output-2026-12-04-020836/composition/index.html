@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "GeistUI";
+        src: url("assets/fonts/WindowsBuddy.Fonts.Geist-Regular.ttf") format("truetype");
+        font-weight: 400;
+      }
+      @font-face {
+        font-family: "GeistUI";
+        src: url("assets/fonts/WindowsBuddy.Fonts.Geist-Medium.ttf") format("truetype");
+        font-weight: 500;
+      }
+      @font-face {
+        font-family: "GeistUI";
+        src: url("assets/fonts/WindowsBuddy.Fonts.Geist-SemiBold.ttf") format("truetype");
+        font-weight: 600;
+      }
+      :root {
+        --ground: #000000;
+        --ink: #f2f2f2;
+        --muted: #b9c2bf;
+        --sage: #829d94;
+        --font-display: "GeistUI", sans-serif;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-display);
+        color: var(--ink);
+      }
+      .abs {
+        position: absolute;
+      }
+      .center {
+        left: 0;
+        width: 1920px;
+        text-align: center;
+      }
+      /* Scene 1: the notch */
+      #notch {
+        left: 780px;
+        top: 0;
+        width: 360px;
+        height: 56px;
+        background: #000;
+        border-radius: 0 0 28px 28px;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+      }
+      #hook {
+        top: 430px;
+        font-size: 60px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      /* Scene 2: the mark */
+      #mark {
+        left: 875px;
+        top: 300px;
+        width: 170px;
+        height: 170px;
+        border-radius: 40px;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
+      }
+      #wordmark {
+        top: 500px;
+        font-size: 120px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        line-height: 1;
+      }
+      #tagline {
+        top: 662px;
+        font-size: 34px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      /* Scene 3: the real Salat panel */
+      #shot {
+        left: 260px;
+        top: 340px;
+        width: 752px;
+        height: 352px;
+        border-radius: 18px;
+        border: 1px solid rgba(130, 157, 148, 0.5);
+        overflow: hidden;
+      }
+      #shot img {
+        display: block;
+        width: 752px;
+        height: 352px;
+      }
+      #shot-caption {
+        left: 1100px;
+        top: 380px;
+        width: 640px;
+        font-size: 56px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+      }
+      #shot-sub {
+        left: 1100px;
+        top: 600px;
+        width: 640px;
+        font-size: 30px;
+        font-weight: 400;
+        color: var(--sage);
+      }
+      /* Scene 4: local AI */
+      #ai-1 {
+        top: 400px;
+        font-size: 72px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+      }
+      #ai-2 {
+        top: 530px;
+        font-size: 56px;
+        font-weight: 500;
+        color: var(--sage);
+      }
+      /* Scene 5: privacy */
+      .claim {
+        font-size: 96px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+      }
+      #claim-1 {
+        top: 300px;
+      }
+      #claim-2 {
+        top: 440px;
+      }
+      #claim-3 {
+        top: 580px;
+      }
+      /* Scene 6: outro */
+      #logo {
+        left: 810px;
+        top: 230px;
+        width: 300px;
+        height: auto;
+      }
+      #rights {
+        top: 500px;
+        font-size: 46px;
+        font-weight: 500;
+      }
+      #noncommercial {
+        top: 580px;
+        font-size: 30px;
+        font-weight: 400;
+        color: var(--sage);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="23"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- Scene 1: hook (0.0–3.6s) -->
+      <div id="notch" class="abs clip" data-start="0" data-duration="3.6" data-track-index="1"></div>
+      <div id="hook" class="abs center clip" data-start="0.3" data-duration="3.3" data-track-index="2">
+        A small notch at the top of your screen.
+      </div>
+
+      <!-- Scene 2: reveal (3.6–8.2s) -->
+      <img
+        id="mark"
+        class="abs clip"
+        src="assets/img/ayn-mark.svg"
+        alt="Ayn mark"
+        data-start="3.6"
+        data-duration="4.6"
+        data-track-index="3"
+      />
+      <div id="wordmark" class="abs center clip" data-start="4.0" data-duration="4.2" data-track-index="4">
+        Ayn
+      </div>
+      <div id="tagline" class="abs center clip" data-start="4.4" data-duration="3.8" data-track-index="5">
+        A minimalist, local-first Windows 11 notch utility and AI assistant.
+      </div>
+
+      <!-- Scene 3: show the thing (8.2–13.0s) -->
+      <div id="shot" class="abs clip" data-start="8.2" data-duration="4.8" data-track-index="6">
+        <img src="assets/img/salat.png" alt="Ayn Salat times panel" />
+      </div>
+      <div id="shot-caption" class="abs clip" data-start="9.0" data-duration="4.0" data-track-index="7">
+        Prayer times, computed on your device.
+      </div>
+      <div id="shot-sub" class="abs clip" data-start="9.6" data-duration="3.4" data-track-index="8">
+        From solar position. No web API.
+      </div>
+
+      <!-- Scene 4: local AI (13.0–16.4s) -->
+      <div id="ai-1" class="abs center clip" data-start="13.2" data-duration="3.2" data-track-index="9">
+        Local AI chat and voice.
+      </div>
+      <div id="ai-2" class="abs center clip" data-start="14.0" data-duration="2.4" data-track-index="10">
+        Push-to-talk: Alt + V.
+      </div>
+
+      <!-- Scene 5: privacy (16.4–19.6s) -->
+      <div id="claim-1" class="abs center claim clip" data-start="16.6" data-duration="3.0" data-track-index="11">
+        No Ayn server.
+      </div>
+      <div id="claim-2" class="abs center claim clip" data-start="17.2" data-duration="2.4" data-track-index="12">
+        No account.
+      </div>
+      <div id="claim-3" class="abs center claim clip" data-start="17.8" data-duration="1.8" data-track-index="13">
+        No telemetry.
+      </div>
+
+      <!-- Scene 6: outro (19.6–23.0s) -->
+      <img
+        id="logo"
+        class="abs clip"
+        src="assets/img/sabrware-logo.png"
+        alt="SabrWare logo"
+        data-start="19.6"
+        data-duration="3.4"
+        data-track-index="14"
+      />
+      <div id="rights" class="abs center clip" data-start="20.2" data-duration="2.8" data-track-index="15">
+        Ayn is by SabrWare. All rights reserved.
+      </div>
+      <div id="noncommercial" class="abs center clip" data-start="20.7" data-duration="2.3" data-track-index="16">
+        Non-commercial use only.
+      </div>
+
+      <!-- Music bed: fades in, stays low, fades out under the logo -->
+      <audio
+        id="bed"
+        data-start="0"
+        data-duration="23"
+        data-track-index="0"
+        data-volume="0.35"
+        data-fade-in="0.5"
+        data-fade-out="1.5"
+        src="assets/music/bed.mp3"
+      ></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = { opacity: 0, y: 16 };
+      const show = { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" };
+      const fadeOut = (sel, at) => tl.to(sel, { opacity: 0, duration: 0.35, ease: "power2.in" }, at);
+
+      // Scene 1
+      tl.fromTo("#notch", { y: -70 }, { y: 0, duration: 0.8, ease: "power3.out" }, 0);
+      tl.fromTo("#hook", rise, show, 0.3);
+      fadeOut("#hook", 3.0);
+      fadeOut("#notch", 3.25);
+
+      // Scene 2
+      tl.fromTo("#mark", { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power3.out" }, 3.6);
+      tl.fromTo("#wordmark", rise, show, 4.0);
+      tl.fromTo("#tagline", rise, show, 4.4);
+      fadeOut("#mark", 7.85);
+      fadeOut("#wordmark", 7.85);
+      fadeOut("#tagline", 7.85);
+
+      // Scene 3
+      tl.fromTo("#shot", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 8.2);
+      tl.fromTo("#shot-caption", rise, show, 9.0);
+      tl.fromTo("#shot-sub", rise, show, 9.6);
+      fadeOut("#shot", 12.65);
+      fadeOut("#shot-caption", 12.65);
+      fadeOut("#shot-sub", 12.65);
+
+      // Scene 4
+      tl.fromTo("#ai-1", rise, show, 13.2);
+      tl.fromTo("#ai-2", rise, show, 14.0);
+      fadeOut("#ai-1", 16.05);
+      fadeOut("#ai-2", 16.05);
+
+      // Scene 5
+      tl.fromTo("#claim-1", rise, show, 16.6);
+      tl.fromTo("#claim-2", rise, show, 17.2);
+      tl.fromTo("#claim-3", rise, show, 17.8);
+      fadeOut("#claim-1", 19.25);
+      fadeOut("#claim-2", 19.25);
+      fadeOut("#claim-3", 19.25);
+
+      // Scene 6
+      tl.fromTo("#logo", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" }, 19.6);
+      tl.fromTo("#rights", rise, show, 20.2);
+      tl.fromTo("#noncommercial", rise, show, 20.7);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

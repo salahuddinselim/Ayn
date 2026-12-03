@@ -2131,6 +2131,9 @@ internal static class SettingsPages
 		frameworkElement5.Margin = new Thickness(0.0, 24.0, 0.0, 12.0);
 		stackPanel2.Children.Add(frameworkElement5);
 		stackPanel2.Children.Add(SUI.Group(LicenseRow("Inter", "Typeface by Rasmus Andersson · SIL Open Font License 1.1", "Ayn.Licenses.Inter-OFL.txt"), LicenseRow("Geist", "Typeface by Vercel · SIL Open Font License 1.1", "Ayn.Licenses.Geist-OFL.txt"), LicenseRow("Microsoft Fluent Emoji", "Color notch illustrations · MIT License", "Ayn.Licenses.FluentEmoji-MIT.txt"), LicenseRow("Fluent UI System Icons", "Filled notch vectors by Microsoft · MIT License", "Ayn.Licenses.FluentSystemIcons-MIT.txt")));
+		System.Windows.Controls.Image sabrWareLogo = SabrWareLogo(150.0);
+		sabrWareLogo.Margin = new Thickness(0.0, 32.0, 0.0, 0.0);
+		stackPanel2.Children.Add(sabrWareLogo);
 		TextBlock textBlock5 = SettingsTheme.Text("© " + DateTime.Now.Year + " SabrWare. All rights reserved.", 13.5, SettingsTheme.TextLabel, FontWeights.Normal);
 		textBlock5.HorizontalAlignment = System.Windows.HorizontalAlignment.Center;
 		textBlock5.Margin = new Thickness(0.0, 24.0, 0.0, 8.0);
@@ -2143,6 +2146,29 @@ internal static class SettingsPages
 		textBlock6.Margin = new Thickness(0.0, 0.0, 0.0, 40.0);
 		stackPanel2.Children.Add(textBlock6);
 		return stackPanel2;
+	}
+
+	private static System.Windows.Controls.Image SabrWareLogo(double width)
+	{
+		using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Ayn.Brand.sabrware-logo.png");
+		if (stream == null)
+		{
+			throw new InvalidOperationException("Missing SabrWare logo asset.");
+		}
+		System.Windows.Media.Imaging.BitmapImage bitmapImage = new System.Windows.Media.Imaging.BitmapImage();
+		bitmapImage.BeginInit();
+		bitmapImage.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+		bitmapImage.StreamSource = stream;
+		bitmapImage.EndInit();
+		bitmapImage.Freeze();
+		return new System.Windows.Controls.Image
+		{
+			Source = bitmapImage,
+			Width = width,
+			Stretch = Stretch.Uniform,
+			HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+			ToolTip = "SabrWare"
+		};
 	}
 
 	private static UIElement LicenseRow(string title, string desc, string resource)

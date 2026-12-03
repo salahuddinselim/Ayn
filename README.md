@@ -1,5 +1,6 @@
 <div align="center">
-  <img src="assets/brand/ayn-lockup.svg" alt="SabrWare - Company holding all rights" width="72" height="72" />
+  <img src="assets/brand/sabrware-logo.png" alt="SabrWare logo. SabrWare owns all rights to Ayn." width="150" />
+  <br />
   <img src="docs/screenshots/ayn-logo.png" alt="Ayn logo" width="72" height="72" />
   <h1>Ayn (العين)</h1>
   <p><strong>A minimalist, local-first Windows 11 notch utility and AI assistant by SabrWare.</strong></p>
@@ -31,8 +32,19 @@ There is no Ayn server, no account, no telemetry, and no cloud AI. The only outb
 
 > **License and commercial use restriction.** Ayn (العين) by SabrWare is licensed for **personal, educational and other non-commercial use only**. It **may not be used, distributed, hosted, or sold for commercial purposes**. This includes commercial use, commercial distribution, commercial SaaS or hosting, and bundling Ayn in a product or service that is sold. Any commercial use requires **prior written permission from SabrWare** (contact@modistudio.online). The full terms are in [`LICENSE`](LICENSE) and in the app's Terms and Conditions. Third-party components keep their own licences, listed below.
 
+## Watch the video
+
+A 23-second overview of Ayn, made with the [`/brag`](https://latent-spaces.github.io/brag/) skill. Click the poster to play it.
+
+[![Ayn overview video](docs/media/ayn-brag.jpg)](docs/media/ayn-brag.mp4)
+
+Video file: [`docs/media/ayn-brag.mp4`](docs/media/ayn-brag.mp4). Copyright SabrWare.
+
+---
+
 ## Contents
 
+- [Watch the video](#watch-the-video)
 - [Architecture](#architecture)
 - [Features](#features)
 - [Security and privacy model](#security-and-privacy-model)
@@ -286,6 +298,12 @@ Ayn's own code is licensed for non-commercial use only (see [`LICENSE`](LICENSE)
 ## License
 
 Ayn is published by SabrWare under the **Ayn License: Non-Commercial Use Only**. See [`LICENSE`](LICENSE). Copyright (c) 2026 SabrWare.
+
+<p align="center">
+  <img src="assets/brand/sabrware-logo.png" alt="SabrWare logo" width="150" />
+</p>
+
+**Ownership.** SabrWare owns all rights to Ayn (العين), including its source code, binaries, documentation, design, name and logo. The SabrWare logo above is SabrWare's trademark and may not be used to imply endorsement of, or affiliation with, any other product without written permission. The logo file is in [`assets/brand/sabrware-logo.png`](assets/brand/sabrware-logo.png). The same logo appears in the app's Settings screen. Contact: contact@modistudio.online.
 
 - **Permitted:** personal, educational and other non-commercial use, and sharing unmodified copies with this notice.
 - **Prohibited without prior written permission from SabrWare:** commercial use, commercial distribution, selling Ayn, commercial hosting or SaaS, and bundling Ayn in a product or service that is sold.
