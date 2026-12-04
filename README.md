@@ -13,6 +13,9 @@
     <a href="https://github.com/salahuddinselim/Ayn/releases">
       <img src="https://img.shields.io/badge/GitHub-Latest_Release-222222?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" />
     </a>
+    <a href="https://github.com/salahuddinselim/Ayn/issues/new?template=bug_report.md">
+      <img src="https://img.shields.io/badge/Report_a_Bug-Issues-B00020?style=for-the-badge&logo=github&logoColor=white" alt="Report a bug" />
+    </a>
   </p>
 
   <p>
@@ -40,31 +43,15 @@
 
 <a id="demo-video"></a>
 
-A 52-second launch video for **Ayn (العين) v1.0.9.0** (made with the [`/brag`](https://latent-spaces.github.io/brag/) workflow). It highlights the local-first notch UI, Bangla/Banglish/local AI features, privacy-first architecture, and builder credits (Claude + OpenCode). Click the poster to open/play the video file:
+A 52-second launch video for **Ayn (العين) v1.0.9.0** (made with the [`/brag`](https://latent-spaces.github.io/brag/) workflow). It highlights the local-first notch UI, Bangla/Banglish/local AI features, privacy-first architecture, and builder credits (Claude + OpenCode).
 
-[![Ayn v1.0.9.0 launch video — click to play](docs/media/ayn-brag.jpg)](docs/media/ayn-brag.mp4)
+The preview below plays automatically right here on this page (no clicking or folder browsing needed). Click it to open the full video with sound:
 
-**Video file in this workspace:** [`docs/media/ayn-brag.mp4`](docs/media/ayn-brag.mp4) (render output also saved at `brag-output-2026-12-04-222147/brag.mp4`).
+[![Ayn v1.0.9.0 launch video preview — click for full video with sound](docs/media/ayn-brag-preview.gif)](docs/media/ayn-brag.mp4)
 
-<details>
-<summary><strong>Make the video play inline on GitHub (no folder browsing)</strong></summary>
+Full video file: [`docs/media/ayn-brag.mp4`](docs/media/ayn-brag.mp4)
 
-GitHub renders a native inline video player when a video is attached through GitHub's web editor (it becomes a `user-attachments/...` URL). To enable that:
-
-1. Open this `README.md` on GitHub and click **Edit**.
-2. Drag-and-drop `docs/media/ayn-brag.mp4` into the editor (or paste/upload it).
-3. GitHub will insert a real `https://github.com/user-attachments/...` URL.
-4. Replace the poster link above with a `<video controls>` tag that uses that real uploaded URL, for example:
-
-```html
-<video controls width="100%" src="https://github.com/user-attachments/assets/<real-upload-id>">
-  Your browser does not support the video tag. See docs/media/ayn-brag.mp4.
-</video>
-```
-
-Do not invent/guess the `user-attachments` URL — use the one GitHub generates. Avoid committing large media binaries into git history unless that is intentional.
-
-</details>
+> **Why the video did not play in the README before:** GitHub's README renderer strips the HTML `<video>` tag, and a plain link to an `.mp4` only opens the file page. The animated preview above is the part GitHub renders inline on its own.
 
 ## Overview
 
