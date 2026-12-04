@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="assets/vendor/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "GeistUI"; src: url("assets/fonts/WindowsBuddy.Fonts.Geist-Regular.ttf") format("truetype"); font-weight: 400; }
+      @font-face { font-family: "GeistUI"; src: url("assets/fonts/WindowsBuddy.Fonts.Geist-Medium.ttf") format("truetype"); font-weight: 500; }
+      @font-face { font-family: "GeistUI"; src: url("assets/fonts/WindowsBuddy.Fonts.Geist-SemiBold.ttf") format("truetype"); font-weight: 600; }
+      :root {
+        --bg: #000000;
+        --ink: #f5f5f5;
+        --muted: #b8b8b8;
+        --sage: #8fa79e;
+        --glass: rgba(255,255,255,0.06);
+        --glass-border: rgba(255,255,255,0.14);
+        --font: "GeistUI", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(ellipse 1200px 500px at 50% -10%, rgba(143,167,158,0.16), transparent 70%), #000; font-family: var(--font); color: var(--ink); }
+      .abs { position: absolute; }
+      .center { left: 0; width: 1920px; text-align: center; }
+      .glass { background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(8px); }
+      .chip { display: inline-block; padding: 14px 26px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.16); font-size: 28px; font-weight: 500; color: #f5f5f5; }
+      .label { font-size: 24px; color: var(--sage); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+      .h1 { font-size: 84px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.05; }
+      .h2 { font-size: 58px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; }
+      .body { font-size: 32px; font-weight: 400; color: var(--muted); line-height: 1.4; }
+      /* Scene 1 */
+      #notch { left: 760px; top: 0; width: 400px; height: 62px; background: #050505; border-radius: 0 0 31px 31px; box-shadow: 0 0 0 1px rgba(255,255,255,0.10), 0 10px 40px rgba(0,0,0,0.6); }
+      #aynMark { left: 860px; top: 250px; width: 200px; height: 200px; border-radius: 44px; box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+      #title { top: 490px; font-size: 108px; font-weight: 600; letter-spacing: -0.03em; }
+      #version { top: 620px; font-size: 34px; color: var(--sage); font-weight: 500; }
+      #subtitle { top: 700px; font-size: 40px; color: var(--muted); font-weight: 400; }
+      #sabrTop { left: 1760px; top: 54px; width: 88px; height: 88px; border-radius: 22px; object-fit: cover; border: 1px solid rgba(255,255,255,0.14); }
+      #sabrTopText { left: 1490px; top: 82px; width: 250px; text-align: right; font-size: 22px; color: #cfcfcf; font-weight: 500; }
+      /* Scene 2 */
+      #s2label { top: 150px; }
+      #s2title { top: 210px; }
+      #dock { left: 360px; top: 360px; width: 1200px; height: 220px; border-radius: 34px; }
+      #dockNotch { left: 810px; top: 360px; width: 300px; height: 54px; background: #060606; border-radius: 0 0 24px 24px; border: 1px solid rgba(255,255,255,0.10); border-top: none; }
+      .dockItem { top: 455px; width: 150px; text-align: center; font-size: 26px; color: #f2f2f2; font-weight: 500; }
+      .dockIcon { top: 400px; width: 48px; height: 48px; border-radius: 14px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); }
+      #cmd1 { left: 430px; top: 660px; width: 500px; padding: 24px 28px; border-radius: 20px; }
+      #cmd2 { left: 990px; top: 660px; width: 500px; padding: 24px 28px; border-radius: 20px; }
+      .cmdText { font-size: 34px; font-weight: 500; color: #ffffff; }
+      .cmdSub { margin-top: 10px; font-size: 22px; color: #bdbdbd; }
+      /* Scene 3 */
+      #s3label { top: 130px; }
+      #s3title { top: 190px; }
+      #aiCard { left: 180px; top: 340px; width: 480px; height: 360px; border-radius: 28px; padding: 34px; }
+      #voiceCard { left: 720px; top: 340px; width: 480px; height: 360px; border-radius: 28px; padding: 34px; }
+      #langCard { left: 1260px; top: 340px; width: 480px; height: 360px; border-radius: 28px; padding: 34px; }
+      .cardTitle { font-size: 40px; font-weight: 600; line-height: 1.2; margin-bottom: 18px; }
+      .cardBody { font-size: 24px; color: #d0d0d0; line-height: 1.55; }
+      .cardCode { margin-top: 18px; font-size: 22px; color: var(--sage); line-height: 1.7; font-weight: 500; }
+      #banglishRow { left: 0; top: 790px; width: 1920px; text-align: center; }
+      /* Scene 4 */
+      #s4label { top: 130px; }
+      #s4title { top: 190px; }
+      #priv1 { left: 220px; top: 350px; width: 430px; height: 250px; border-radius: 28px; padding: 30px; }
+      #priv2 { left: 745px; top: 350px; width: 430px; height: 250px; border-radius: 28px; padding: 30px; }
+      #priv3 { left: 1270px; top: 350px; width: 430px; height: 250px; border-radius: 28px; padding: 30px; }
+      #privacyLine { top: 700px; font-size: 44px; font-weight: 600; }
+      #privacySub { top: 780px; font-size: 28px; color: #cfcfcf; }
+      /* Scene 5 */
+      #s5label { top: 180px; }
+      #creditTitle { top: 260px; font-size: 76px; font-weight: 600; letter-spacing: -0.02em; }
+      #creditBy { top: 390px; font-size: 40px; color: #e8e8e8; }
+      #creditTools { left: 360px; top: 520px; width: 1200px; padding: 34px 40px; border-radius: 28px; text-align: center; }
+      #creditToolsMain { font-size: 44px; font-weight: 600; color: #ffffff; line-height: 1.3; }
+      #creditToolsSub { margin-top: 14px; font-size: 24px; color: #cfcfcf; }
+      /* Scene 6 */
+      #endAyn { left: 700px; top: 170px; width: 170px; height: 170px; border-radius: 38px; box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
+      #endSabr { left: 930px; top: 185px; width: 290px; height: 140px; object-fit: contain; border-radius: 18px; }
+      #endName { top: 390px; font-size: 72px; font-weight: 600; letter-spacing: -0.02em; }
+      #endLinks { top: 500px; font-size: 34px; color: #f0f0f0; line-height: 1.7; }
+      #endLicense { left: 220px; top: 700px; width: 1480px; font-size: 24px; color: #d2d2d2; line-height: 1.7; text-align: center; }
+      #endThird { left: 220px; top: 820px; width: 1480px; font-size: 20px; color: #bcbcbc; line-height: 1.7; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="52" data-width="1920" data-height="1080">
+
+      <!-- Scene 1: Cold open & identity (0-6) -->
+      <div id="notch" class="abs clip" data-start="0" data-duration="6" data-track-index="1"></div>
+      <img id="aynMark" class="abs clip" src="assets/img/ayn-256.png" alt="Ayn logo" data-start="0.2" data-duration="5.8" data-track-index="2" />
+      <div id="title" class="abs center clip" data-start="0.7" data-duration="5.3" data-track-index="3">Ayn <span style="color:#d8d8d8">(العين)</span></div>
+      <div id="version" class="abs center clip" data-start="1.2" data-duration="4.8" data-track-index="4">v1.0.9.0</div>
+      <div id="subtitle" class="abs center clip" data-start="1.8" data-duration="4.2" data-track-index="5">Local-first Windows notch utility &amp; AI companion.</div>
+      <div id="sabrTopText" class="abs clip" data-start="2.0" data-duration="4.0" data-track-index="6">by SabrWare</div>
+      <img id="sabrTop" class="abs clip" src="assets/img/sabrware-brand.jpg" alt="SabrWare logo" data-start="2.0" data-duration="4.0" data-track-index="7" />
+
+      <!-- Scene 2: Notch dock & quick actions (6-15) -->
+      <div id="s2label" class="abs center label clip" data-start="6.2" data-duration="8.8" data-track-index="8">Notch dock &amp; quick actions</div>
+      <div id="s2title" class="abs center h2 clip" data-start="6.6" data-duration="8.4" data-track-index="9">A small notch. Fast control.</div>
+      <div id="dock" class="abs glass clip" data-start="6.8" data-duration="8.2" data-track-index="10"></div>
+      <div id="dockNotch" class="abs clip" data-start="6.8" data-duration="8.2" data-track-index="11"></div>
+      <div class="abs dockIcon clip" style="left:520px" data-start="7.2" data-duration="7.8" data-track-index="12"></div>
+      <div class="abs dockIcon clip" style="left:700px" data-start="7.3" data-duration="7.7" data-track-index="13"></div>
+      <div class="abs dockIcon clip" style="left:1170px" data-start="7.4" data-duration="7.6" data-track-index="14"></div>
+      <div class="abs dockIcon clip" style="left:1350px" data-start="7.5" data-duration="7.5" data-track-index="15"></div>
+      <div class="abs dockItem clip" style="left:470px" data-start="7.2" data-duration="7.8" data-track-index="16">Notes</div>
+      <div class="abs dockItem clip" style="left:650px" data-start="7.3" data-duration="7.7" data-track-index="17">To‑Do</div>
+      <div class="abs dockItem clip" style="left:1110px" data-start="7.4" data-duration="7.6" data-track-index="18">Salat times</div>
+      <div class="abs dockItem clip" style="left:1300px" data-start="7.5" data-duration="7.5" data-track-index="19">Breaks</div>
+      <div id="cmd1" class="abs glass clip" data-start="8.8" data-duration="6.2" data-track-index="20">
+        <div class="cmdText">“whatsapp kholo”</div>
+        <div class="cmdSub">Open apps with natural command routing.</div>
+      </div>
+      <div id="cmd2" class="abs glass clip" data-start="10.2" data-duration="4.8" data-track-index="21">
+        <div class="cmdText">Close safely</div>
+        <div class="cmdSub">Normal close behavior — no force-kill.</div>
+      </div>
+
+      <!-- Scene 3: Local AI, voice & Bangla/Banglish (15-24) -->
+      <div id="s3label" class="abs center label clip" data-start="15.2" data-duration="8.8" data-track-index="22">Local AI, voice &amp; Bangla / Banglish</div>
+      <div id="s3title" class="abs center h2 clip" data-start="15.6" data-duration="8.4" data-track-index="23">On-device intelligence. Your language.</div>
+      <div id="aiCard" class="abs glass clip" data-start="16.0" data-duration="8.0" data-track-index="24">
+        <div class="cardTitle">Local inference</div>
+        <div class="cardBody">Out-of-process local runtime for chat and agent actions.</div>
+        <div class="cardCode">llama-server.exe<br/>127.0.0.1 (local only)</div>
+      </div>
+      <div id="voiceCard" class="abs glass clip" data-start="16.5" data-duration="7.5" data-track-index="25">
+        <div class="cardTitle">Offline voice</div>
+        <div class="cardBody">Local speech and Bangla TTS components.</div>
+        <div class="cardCode">tiny-swara<br/>espeak-ng.exe</div>
+      </div>
+      <div id="langCard" class="abs glass clip" data-start="17.0" data-duration="7.0" data-track-index="26">
+        <div class="cardTitle">English · বাংলা · Banglish</div>
+        <div class="cardBody">Natural commands and chat across scripts and styles.</div>
+        <div class="cardCode">mone rekho<br/>bhul jao</div>
+      </div>
+      <div id="banglishRow" class="abs clip" data-start="20.2" data-duration="3.8" data-track-index="27">
+        <span class="chip">calendar</span>
+        <span style="display:inline-block;width:18px"></span>
+        <span class="chip">structured email digests</span>
+        <span style="display:inline-block;width:18px"></span>
+        <span class="chip">local voice</span>
+      </div>
+
+      <!-- Scene 4: Privacy-first architecture (24-32) -->
+      <div id="s4label" class="abs center label clip" data-start="24.2" data-duration="7.8" data-track-index="28">Privacy-first architecture</div>
+      <div id="s4title" class="abs center h2 clip" data-start="24.6" data-duration="7.4" data-track-index="29">Local-first by design.</div>
+      <div id="priv1" class="abs glass clip" data-start="25.0" data-duration="7.0" data-track-index="30">
+        <div class="cardTitle">Local storage</div>
+        <div class="cardBody">%LOCALAPPDATA%\SabrWare\Ayn\<br/><br/>Memory stays on this PC.</div>
+      </div>
+      <div id="priv2" class="abs glass clip" data-start="25.5" data-duration="6.5" data-track-index="31">
+        <div class="cardTitle">DPAPI protected</div>
+        <div class="cardBody">Secrets stored in local vault.<br/><br/><span style="color:#8fa79e">vault.dat</span></div>
+      </div>
+      <div id="priv3" class="abs glass clip" data-start="26.0" data-duration="6.0" data-track-index="32">
+        <div class="cardTitle">Masked secrets</div>
+        <div class="cardBody">Sensitive values are handled with care and kept out of plain settings/logs.</div>
+      </div>
+      <div id="shotWrap" class="abs glass clip" data-start="25.0" data-duration="3.0" data-track-index="33" style="left:1360px;top:640px;width:340px;height:160px;border-radius:16px;overflow:hidden;">
+        <img src="assets/img/salat.png" alt="Ayn Salat panel" style="width:340px;height:160px;object-fit:cover;display:block;" />
+      </div>
+      <div id="shotCap" class="abs clip" data-start="25.3" data-duration="2.7" data-track-index="34" style="left:1360px;top:810px;width:340px;font-size:18px;color:#bdbdbd;text-align:center;">Real in-app Salat panel</div>
+      <div id="privacyLine" class="abs center clip" data-start="28.2" data-duration="3.8" data-track-index="45">No Ayn server. No account. No telemetry.</div>
+      <div id="privacySub" class="abs center clip" data-start="29.2" data-duration="2.8" data-track-index="46">Release build verified for v1.0.9.0.</div>
+
+      <!-- Scene 5: Builder credits (32-38) -->
+      <div id="s5label" class="abs center label clip" data-start="32.2" data-duration="5.8" data-track-index="35">Builder credits</div>
+      <div id="creditTitle" class="abs center clip" data-start="32.6" data-duration="5.4" data-track-index="36">Built with craft.</div>
+      <div id="creditBy" class="abs center clip" data-start="33.2" data-duration="4.8" data-track-index="37">Ayn (العين) by SabrWare · Salah Uddin Selim</div>
+      <div id="creditTools" class="abs glass clip" data-start="34.0" data-duration="4.0" data-track-index="38">
+        <div id="creditToolsMain">Full credit to Claude and OpenCode for helping with the coding and implementation.</div>
+        <div id="creditToolsSub">AI-assisted coding, reviewed and shipped as a local-first Windows product.</div>
+      </div>
+
+      <!-- Scene 6: End card, links & license (38-52) -->
+      <img id="endAyn" class="abs clip" src="assets/img/ayn-256.png" alt="Ayn logo" data-start="38.2" data-duration="13.8" data-track-index="39" />
+      <img id="endSabr" class="abs clip" src="assets/img/sabrware-brand.jpg" alt="SabrWare logo" data-start="38.2" data-duration="13.8" data-track-index="40" />
+      <div id="endName" class="abs center clip" data-start="39.0" data-duration="13.0" data-track-index="41">Ayn <span style="color:#d8d8d8">(العين)</span> by SabrWare</div>
+      <div id="endLinks" class="abs center clip" data-start="40.0" data-duration="12.0" data-track-index="42">
+        github.com/salahuddinselim/Ayn<br/>
+        <span style="color:#8fa79e">salah-uddin-selim.vercel.app</span>
+      </div>
+      <div id="endLicense" class="abs clip" data-start="41.5" data-duration="10.5" data-track-index="43">
+        Non-Commercial Use Only EULA (v2.1). Clause 6 preserves prior MIT release rights.
+      </div>
+      <div id="endThird" class="abs clip" data-start="43.0" data-duration="9.0" data-track-index="44">
+        Third-party components: llama.cpp (MIT) · Qwen2.5 / tiny-swara (Apache-2.0) · espeak-ng (GPL-3.0)
+      </div>
+
+      <audio id="bed" data-start="0" data-duration="52" data-track-index="0" data-volume="0.22" data-fade-in="0.5" data-fade-out="2.0" src="assets/music/bed.mp3"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const rise = { opacity: 0, y: 18 };
+      const show = { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" };
+      const quick = { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" };
+      const fadeOut = (sel, at, d = 0.35) => tl.to(sel, { opacity: 0, duration: d, ease: "power2.in" }, at);
+
+      // Scene 1
+      tl.fromTo('#notch', { y: -70, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out' }, 0);
+      tl.fromTo('#aynMark', { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.8, ease: 'power3.out' }, 0.2);
+      tl.fromTo('#title', rise, show, 0.7);
+      tl.fromTo('#version', rise, quick, 1.2);
+      tl.fromTo('#subtitle', rise, show, 1.8);
+      tl.fromTo('#sabrTopText', { opacity: 0 }, { opacity: 1, duration: 0.5 }, 2.0);
+      tl.fromTo('#sabrTop', { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 2.0);
+      ['#notch','#aynMark','#title','#version','#subtitle','#sabrTopText','#sabrTop'].forEach(s => fadeOut(s, 5.5, 0.45));
+
+      // Scene 2
+      tl.fromTo('#s2label', rise, quick, 6.2);
+      tl.fromTo('#s2title', rise, show, 6.6);
+      tl.fromTo('#dock', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 6.8);
+      tl.fromTo('#dockNotch', { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 6.9);
+      tl.fromTo('.dockIcon', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.1 }, 7.2);
+      tl.fromTo('.dockItem', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.1 }, 7.2);
+      tl.fromTo('#cmd1', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 8.8);
+      tl.fromTo('#cmd2', { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 10.2);
+      ['#s2label','#s2title','#dock','#dockNotch','#cmd1','#cmd2'].forEach(s => fadeOut(s, 14.4, 0.45));
+      tl.to('.dockIcon', { opacity: 0, duration: 0.35 }, 14.4);
+      tl.to('.dockItem', { opacity: 0, duration: 0.35 }, 14.4);
+
+      // Scene 3
+      tl.fromTo('#s3label', rise, quick, 15.2);
+      tl.fromTo('#s3title', rise, show, 15.6);
+      tl.fromTo('#aiCard', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.65, ease: 'power3.out' }, 16.0);
+      tl.fromTo('#voiceCard', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.65, ease: 'power3.out' }, 16.5);
+      tl.fromTo('#langCard', { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.65, ease: 'power3.out' }, 17.0);
+      tl.fromTo('#banglishRow', { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.55, ease: 'power3.out' }, 20.2);
+      ['#s3label','#s3title','#aiCard','#voiceCard','#langCard','#banglishRow'].forEach(s => fadeOut(s, 23.4, 0.45));
+
+      // Scene 4
+      tl.fromTo('#s4label', rise, quick, 24.2);
+      tl.fromTo('#s4title', rise, show, 24.6);
+      tl.fromTo('#priv1', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 25.0);
+      tl.fromTo('#priv2', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 25.5);
+      tl.fromTo('#priv3', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 26.0);
+      tl.fromTo('#shotWrap', { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.5, ease: 'power3.out' }, 25.0);
+      tl.fromTo('#shotCap', { opacity: 0 }, { opacity: 1, duration: 0.4 }, 25.3);
+      tl.fromTo('#privacyLine', rise, show, 28.2);
+      tl.fromTo('#privacySub', rise, quick, 29.2);
+      ['#s4label','#s4title','#priv1','#priv2','#priv3','#shotWrap','#shotCap','#privacyLine','#privacySub'].forEach(s => fadeOut(s, 31.4, 0.45));
+
+      // Scene 5
+      tl.fromTo('#s5label', rise, quick, 32.2);
+      tl.fromTo('#creditTitle', rise, show, 32.6);
+      tl.fromTo('#creditBy', rise, show, 33.2);
+      tl.fromTo('#creditTools', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 34.0);
+      ['#s5label','#creditTitle','#creditBy','#creditTools'].forEach(s => fadeOut(s, 37.4, 0.45));
+
+      // Scene 6
+      tl.fromTo('#endAyn', { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.7, ease: 'power3.out' }, 38.2);
+      tl.fromTo('#endSabr', { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 38.4);
+      tl.fromTo('#endName', rise, show, 39.0);
+      tl.fromTo('#endLinks', rise, show, 40.0);
+      tl.fromTo('#endLicense', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 41.5);
+      tl.fromTo('#endThird', { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out' }, 43.0);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

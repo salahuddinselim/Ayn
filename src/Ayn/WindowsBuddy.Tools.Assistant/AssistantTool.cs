@@ -10,6 +10,7 @@ using Ayn.Agent;
 using WindowsBuddy.BuddyCapsule.Renderer;
 using WindowsBuddy.BuddyCapsule.UI;
 using WindowsBuddy.Extras;
+using WindowsBuddy.Extras.AiModels;
 using WindowsBuddy.Core;
 using WindowsBuddy.BuddyCapsule.Theme;
 using WindowsBuddy.Services;
@@ -27,6 +28,7 @@ public sealed class AssistantTool : IBuddyTool
     private static readonly string[] Suggestions =
     {
         "What's on my calendar today?",
+        "amar kalendar ki ace?",   // Banglish: "what is on my calendar?"
         "Summarize my latest mail",
         "How long was my screen time today?",
     };
@@ -79,7 +81,8 @@ public sealed class AssistantTool : IBuddyTool
     public double DesiredHeight => 352.0;
 
     public CollapsedBadgeData GetCollapsedBadge() => null;
-    public UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("chat", size, stroke, filled: false);
+    // The dock and Modules page already call this module "bot": it is a local AI assistant, not a chat room.
+    public UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("bot", size, stroke, filled: false);
     public UIElement GetHeaderActions() => null;
 
     public void Initialize()
@@ -120,7 +123,9 @@ public sealed class AssistantTool : IBuddyTool
         if (_root is not null) return _root;
         _ui = Dispatcher.CurrentDispatcher;
 
-        _root = new Grid { Margin = new Thickness(12, 10, 12, 10) };
+        // This view scrolls its own parts (the chat list and the thread). Without this tag the notch wraps the whole
+        // grid in an outer scroller, so New chat and the chat list scroll away with a long conversation.
+        _root = new Grid { Margin = new Thickness(12, 10, 12, 10), Tag = "NoOuterScroll" };
         _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(176) });
         _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
         _root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -217,7 +222,7 @@ public sealed class AssistantTool : IBuddyTool
         field.Children.Add(_input);
         _placeholder = new TextBlock
         {
-            Text = "Ask about your PC, mail, calendar…",
+            Text = "English, Bangla or Banglish — ask about your PC, mail, calendar…",
             FontSize = 13,
             Foreground = ThemeTokens.Text3,
             Margin = new Thickness(13, 9, 12, 0),
@@ -294,15 +299,36 @@ public sealed class AssistantTool : IBuddyTool
         var text = _input.Text;
         if (string.IsNullOrWhiteSpace(text)) return;
         _input.Clear();
-        RunAsync(_chat.SendAsync(text));
+
+        _confirmingDelete = false;
+        RunAsync(SendOrRunCommandAsync(text));
     }
 
-    /// <summary>Sends a starter question, starting a chat first if there is none open.</summary>
+    /// <summary>
+    /// Commands first, then the chat model. The same router serves typed and spoken text, so a command in English,
+    /// Bangla or Banglish ("whatsapp kholo", "amar nam likho", "pc lock koro") is carried out here and its reply is
+    /// recorded in the chat. Only ordinary messages reach the model, so a command never gets a made-up answer.
+    /// </summary>
+    private async Task<bool> SendOrRunCommandAsync(string text)
+    {
+        var reply = await AssistantRequestRouter.TryRunAsync(text, UserMemoryService.Store,
+            WindowsPcActions.Instance, NotesNoteWriter.Instance);
+
+        if (reply is null) return await _chat.SendAsync(text);
+        if (_chat.RecordExchange(text, reply)) return true;
+        _ui?.BeginInvoke(new Action(() => _status.Text = reply));
+        return false;
+    }
+
+    /// <summary>
+    /// Sends a starter question through the same router as typed input, so even a suggestion that names a
+    /// tool is answered from real data rather than guessed by the model.
+    /// </summary>
     private void SendSuggestion(string text)
     {
         EnsureChat();
         if (_chat.CurrentConversationId is null) _chat.NewConversation();
-        RunAsync(_chat.SendAsync(text));
+        RunAsync(SendOrRunCommandAsync(text));
         Refresh();
     }
 

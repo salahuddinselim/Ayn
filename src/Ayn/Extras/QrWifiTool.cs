@@ -32,10 +32,19 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
     private bool _sharing;
     private string _shareToken = "";
     private string _expectedHost = "";
+    // 0 until one client claims the one-time QR image. Set with Interlocked so two requests cannot both get it.
+    private int _pngClaimed;
     private DateTime _shareDeadline;
     private readonly SemaphoreSlim _clientSlots = new(8);
     private readonly object _pngLock = new();
     private readonly DispatcherTimer _shareTimer;
+
+    /// <summary>True for exactly one caller until the flag is reset to 0. Used so a one-time link is handed out once.</summary>
+    public static bool TryClaimOnce(ref int flag) => Interlocked.CompareExchange(ref flag, 1, 0) == 0;
+
+    /// <summary>Shown wherever the LAN share is offered. The link is not encrypted, so it is only for networks the user trusts.</summary>
+    public const string HttpNotice =
+        "Share on LAN uses unencrypted HTTP. Anyone on this network who can see the traffic could read the Wi-Fi password. Share only on a network you trust.";
 
     public override string Id => "qr";
     public override string DisplayName => "QR & Wi-Fi Share";
@@ -54,7 +63,8 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         };
     }
 
-    public override UIElement CreateIcon(double size, Brush stroke) => VectorIcons.CreateGridMenuIcon(size, stroke);
+    // QR & Wi-Fi share — show a QR code, not a generic grid menu.
+    public override UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("qr_code", size, stroke, filled: false);
 
 
     protected override FrameworkElement BuildView()
@@ -99,7 +109,16 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         wifiRow.Children.Add(BreaksTool.ActionButton("Share on LAN", ToggleShare));
         left.Children.Add(wifiRow);
 
-        _status = new TextBlock { Foreground = ThemeTokens.Text2, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
+        // The share link is plain HTTP. The QR image carries the Wi-Fi password, so this must be visible before the user shares.
+        left.Children.Add(new TextBlock
+        {
+            Text = HttpNotice,
+            Foreground = ThemeTokens.Warning,
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 10, 0, 0),
+        });
+        _status = new TextBlock { Foreground = ThemeTokens.Text2, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         left.Children.Add(_status);
         Grid.SetColumn(left, 0);
         root.Children.Add(left);
@@ -275,6 +294,7 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
         try
         {
             _shareToken = Guid.NewGuid().ToString("N");
+            Interlocked.Exchange(ref _pngClaimed, 0);
             _shareDeadline = DateTime.Now.AddMinutes(5);
             // Bind only to the selected private LAN adapter, never to 0.0.0.0.
             var lanAddress = LocalAddress();
@@ -285,7 +305,7 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
             _sharing = true;
             _shareTimer.Start();
             _ = Task.Run(ServeLoop);
-            _status.Text = $"Share this for 5 minutes: http://{LocalIp()}:8787/{_shareToken}  (one-time link, keep it private)";
+            _status.Text = $"Share this for 5 minutes: http://{LocalIp()}:8787/{_shareToken}  (one-time link, keep it private). " + HttpNotice;
         }
         catch (Exception ex) { _status.Text = "Share failed: " + ex.Message; }
     }
@@ -342,6 +362,8 @@ public sealed class QrWifiTool : AynPersonalToolBase, IDisposable
                 byte[] png;
                 lock (_pngLock) png = _qrPng;
                 var isPng = path.EndsWith("/qr.png", StringComparison.OrdinalIgnoreCase);
+                // The QR image is the one-time item. Claim it before writing, so a second request cannot also receive it.
+                if (isPng && !TryClaimOnce(ref _pngClaimed)) return;
                 var body = isPng ? (png ?? []) : Encoding.UTF8.GetBytes(
                     "<!doctype html><html><head><meta charset='utf-8'><title>Ayn Wi-Fi</title></head>" +
                     "<body style='background:#0b0b0c;color:#fff;font-family:Arial;padding:40px'>" +

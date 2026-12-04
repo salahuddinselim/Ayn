@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Speech.Recognition;
@@ -23,17 +24,44 @@ public static class SystemSpeechFallback
             ?? installed.FirstOrDefault();
     }
 
-    /// <summary>Listens for up to <paramref name="seconds"/> and returns the recognized text, or "" if nothing was heard.</summary>
+    /// <summary>
+    /// Listens for up to <paramref name="seconds"/> and returns the recognized text, or "" if nothing was heard.
+    /// Recognizers are tried in <see cref="SpeechDiagnostics.RecognizerOrder"/>: the UI language first, then Bangla,
+    /// so Bengali speech is still recognized when Windows runs in English. Every empty result is logged to voice.log
+    /// with the audio level, so a silent microphone and a recognition miss look different.
+    /// </summary>
     public static Task<string> RecognizeAsync(int seconds, CancellationToken ct = default) => Task.Run(() =>
     {
-        var info = FindRecognizer() ?? throw new InvalidOperationException(
-            "No Windows speech recognizer is installed. Download the speech model in Settings > AI Models, " +
-            "or install a speech language pack in Windows Settings > Time & language > Speech.");
-        using var engine = new SpeechRecognitionEngine(info);
-        engine.LoadGrammar(new DictationGrammar());
-        engine.SetInputToDefaultAudioDevice();
-        ct.ThrowIfCancellationRequested();
-        var result = engine.Recognize(TimeSpan.FromSeconds(seconds));
-        return result?.Text ?? "";
+        var installed = SpeechRecognitionEngine.InstalledRecognizers().ToList();
+        if (installed.Count == 0)
+        {
+            VoiceLog.Warn("Windows speech: no recognizer is installed.");
+            throw new InvalidOperationException(
+                "No Windows speech recognizer is installed. Download the speech model in Settings > AI Models, " +
+                "or install a speech language pack in Windows Settings > Time & language > Speech.");
+        }
+
+        var order = SpeechDiagnostics.RecognizerOrder(CultureInfo.CurrentUICulture.Name,
+            installed.Select(r => r.Culture.Name));
+        var tried = new List<string>();
+        foreach (var culture in order)
+        {
+            ct.ThrowIfCancellationRequested();
+            var info = installed.First(r => string.Equals(r.Culture.Name, culture, StringComparison.OrdinalIgnoreCase));
+            tried.Add(culture);
+            using var engine = new SpeechRecognitionEngine(info);
+            engine.LoadGrammar(new DictationGrammar());
+            engine.SetInputToDefaultAudioDevice();
+            var result = engine.Recognize(TimeSpan.FromSeconds(seconds));
+            var text = result?.Text?.Trim() ?? "";
+            if (text.Length > 0)
+            {
+                VoiceLog.Info("Windows speech (" + culture + ") recognized " + text.Length + " characters.");
+                return text;
+            }
+        }
+        VoiceLog.Warn("Windows speech returned no text after " + seconds + " s (tried " + string.Join(", ", tried) +
+            "). Speak closer to the microphone, or check the input device in Windows Sound settings.");
+        return "";
     }, ct);
 }

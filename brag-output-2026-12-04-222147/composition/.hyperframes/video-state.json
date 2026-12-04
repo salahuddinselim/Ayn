@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "historyId": "ce4d158d-49d3-44de-af46-497daadcdb5f",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "89da2e4c359b2122512956245134c2f98e61ed9fd5d0fc302d71c6eadc74598c",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\89\\89da2e4c359b2122512956245134c2f98e61ed9fd5d0fc302d71c6eadc74598c"
+    },
+    "CLAUDE.md": {
+      "hash": "89da2e4c359b2122512956245134c2f98e61ed9fd5d0fc302d71c6eadc74598c",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\89\\89da2e4c359b2122512956245134c2f98e61ed9fd5d0fc302d71c6eadc74598c"
+    },
+    "assets/fonts/WindowsBuddy.Fonts.Geist-Medium.ttf": {
+      "hash": "0090e004725f6f64b841715b4167920580f883fcf9b67fc6d744089103fec101",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\00\\0090e004725f6f64b841715b4167920580f883fcf9b67fc6d744089103fec101"
+    },
+    "assets/fonts/WindowsBuddy.Fonts.Geist-Regular.ttf": {
+      "hash": "5c8968eafb98a4c4f47033daf29e38e284a6f2a82eb017d171ab040fe7c4b615",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\5c\\5c8968eafb98a4c4f47033daf29e38e284a6f2a82eb017d171ab040fe7c4b615"
+    },
+    "assets/fonts/WindowsBuddy.Fonts.Geist-SemiBold.ttf": {
+      "hash": "612ec98df33935354f39e81e54101656961ab6e5549f64b63eb57868ba7bab8d",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\61\\612ec98df33935354f39e81e54101656961ab6e5549f64b63eb57868ba7bab8d"
+    },
+    "assets/img/ayn-256.png": {
+      "hash": "2f8b94cd4eb3cf98fc2fcbbe6c174259d6f49d26dc6d43623f7def1809c192c0",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\2f\\2f8b94cd4eb3cf98fc2fcbbe6c174259d6f49d26dc6d43623f7def1809c192c0"
+    },
+    "assets/img/ayn-mark.svg": {
+      "hash": "3f923fd12784ff3dfca147937ae240010db5c051b0640af28f8927dd1ddaf09d",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\3f\\3f923fd12784ff3dfca147937ae240010db5c051b0640af28f8927dd1ddaf09d"
+    },
+    "assets/img/sabrware-logo.png": {
+      "hash": "93f9ce7c0871c78ff8fb052f9b6da1b0cfa4213e53d28bc233b48cf1e5a7004c",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\93\\93f9ce7c0871c78ff8fb052f9b6da1b0cfa4213e53d28bc233b48cf1e5a7004c"
+    },
+    "assets/img/salat.png": {
+      "hash": "a02bfbc5b3bbf80fdcc645d0cdb8f80bf08746d692dd808b75c90d19a051be41",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\a0\\a02bfbc5b3bbf80fdcc645d0cdb8f80bf08746d692dd808b75c90d19a051be41"
+    },
+    "assets/vendor/gsap.min.js": {
+      "hash": "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\92\\92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "46513a82f01e2218b174f3a8f35bdac29845e74b20178cc38ce114cdc18332e9",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\46\\46513a82f01e2218b174f3a8f35bdac29845e74b20178cc38ce114cdc18332e9"
+    },
+    "meta.json": {
+      "hash": "0eb2b1de2797ba3caa462ec37eeed9cd7b640a9ba6dbe8dbb7bc2c27b3d252b6",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\0e\\0eb2b1de2797ba3caa462ec37eeed9cd7b640a9ba6dbe8dbb7bc2c27b3d252b6"
+    },
+    "package.json": {
+      "hash": "d6eb4cfb38675ea3ed0789709818266cb0fbc45c12449e3f9a1b4719f64f69ba",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\d6\\d6eb4cfb38675ea3ed0789709818266cb0fbc45c12449e3f9a1b4719f64f69ba"
+    },
+    "assets/img/sabrware-brand.jpg": {
+      "hash": "655cd00a4228bf013170781ab1721c5e71572e0fb8937149d7bed16bf87b7fee",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\65\\655cd00a4228bf013170781ab1721c5e71572e0fb8937149d7bed16bf87b7fee"
+    },
+    "assets/music/bed.mp3": {
+      "hash": "aa56ab1cdcbef6b05566c6a7c114323078580ccf6a740a9e6c6b6c4b40b4389f",
+      "content": "C:\\Users\\User\\.cache\\hyperframes\\history\\ce4d158d-49d3-44de-af46-497daadcdb5f\\blobs\\aa\\aa56ab1cdcbef6b05566c6a7c114323078580ccf6a740a9e6c6b6c4b40b4389f"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": {
+      "revision": null,
+      "id": "38219551-aa91-4bad-924c-b7900df6d534"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "id": "38219551-aa91-4bad-924c-b7900df6d534",
+        "scope": "project",
+        "report": "C:\\Users\\User\\Desktop\\Ayn\\Ayn\\brag-output-2026-12-04-222147\\composition\\.hyperframes\\artifacts\\checks\\38219551-aa91-4bad-924c-b7900df6d534.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796401546861,
+        "contentHash": "b95dd438bf78f52fb61ee67d34013231fd766d53a17a8e1826db0225d00e2c0f",
+        "revision": null,
+        "inputFingerprint": "abf50b77cc6840d0595e22b0a8162f18d73ad5b790e5b315c8609e3cbf544aef",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "0ed40b24-ba32-4ab7-9bb5-85157678bb7d",
+      "completedAt": 1796401623781,
+      "output": "C:\\Users\\User\\Desktop\\Ayn\\Ayn\\brag-output-2026-12-04-222147\\brag.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

@@ -41,7 +41,11 @@ public sealed class CredentialVaultService
 
     public CredentialVaultService(string path) => _path = path;
 
-    public static CredentialVaultService ForUser => new(Path.Combine(AppPaths.DataDir, "vault.dat"));
+    // One shared instance. A new instance per access kept its own cached copy, so a connection saved in Settings
+    // was invisible to the Gmail service and the dock ("Gmail is not connected" while Settings showed connected).
+    private static readonly Lazy<CredentialVaultService> UserVault = new(() => new(Path.Combine(AppPaths.DataDir, "vault.dat")));
+
+    public static CredentialVaultService ForUser => UserVault.Value;
 
     public string VaultPath => _path;
 
@@ -155,5 +159,21 @@ public sealed class CredentialVaultService
         var at = address.IndexOf('@');
         if (at <= 1) return "***";
         return address.Substring(0, 1) + "***" + address.Substring(at);
+    }
+}
+
+/// <summary>Shows a secret calendar link without its secret part: "https://host/…/basic.ics".</summary>
+public static class CalendarLinkMask
+{
+    public static string Mask(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return "";
+        var trimmed = url.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || string.IsNullOrEmpty(uri.Host))
+        {
+            return "Saved calendar address (hidden)";
+        }
+        var file = uri.Segments.Length > 0 ? uri.Segments[^1].Trim('/') : "";
+        return uri.Scheme + "://" + uri.Host + "/…/" + (file.Length > 0 ? file : "calendar");
     }
 }

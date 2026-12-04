@@ -85,7 +85,8 @@ public sealed class BreaksTool : AynPersonalToolBase
     public override string Id => "breaks";
     public override string DisplayName => "Breaks & Meals";
 
-    public override UIElement CreateIcon(double size, Brush stroke) => VectorIcons.CreateBellIcon(size, stroke);
+    // Breaks & meals pause work — a pause/rest cue, not a generic notification bell.
+    public override UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("pause", size, stroke, filled: false);
 
     protected override FrameworkElement BuildView()
     {
@@ -336,7 +337,8 @@ public sealed class SalatTool : AynPersonalToolBase
     public override string Id => "salat";
     public override string DisplayName => "Salat Times";
 
-    public override UIElement CreateIcon(double size, Brush stroke) => VectorIcons.CreateClockIcon(size, stroke);
+    // Salat times follow the lunar/prayer calendar — crescent moon, not a generic clock.
+    public override UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("weather_moon", size, stroke, filled: false);
 
     protected override FrameworkElement BuildView()
     {

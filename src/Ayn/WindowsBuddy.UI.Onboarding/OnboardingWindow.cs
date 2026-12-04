@@ -1641,13 +1641,16 @@ internal sealed class OnboardingWindow : Window
 	{
 		var vault = CredentialVaultService.ForUser;
 		var stack = new StackPanel { Width = 680.0 };
-		var ics = OnboardingField(vault.Data.CalendarIcsUrl, "https://calendar.google.com/calendar/ical/.../basic.ics", 480.0);
+		// A saved secret is shown masked and read-only, as in Settings. "Change address" makes it editable again.
+		bool hasSaved = vault.Data.HasCalendar;
+		var ics = OnboardingField(hasSaved ? WindowsBuddy.Extras.CalendarLinkMask.Mask(vault.Data.CalendarIcsUrl) : "", "https://calendar.google.com/calendar/ical/.../basic.ics", 480.0);
+		ics.IsReadOnly = hasSaved;
 		var status = SettingsTheme.Text(vault.Data.HasCalendar ? "Calendar connected on this PC." : "Optional — you can do this later in Settings.",
 			12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
 		var sync = new SButton("Sync Calendar", SButtonKind.Primary);
 		sync.Click += async delegate
 		{
-			var link = ics.Text.Trim();
+			var link = (ics.IsReadOnly ? vault.Data.CalendarIcsUrl : ics.Text).Trim();
 			if (!link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
 				|| (!link.Contains(".ics", StringComparison.OrdinalIgnoreCase) && !link.Contains("/ical/", StringComparison.OrdinalIgnoreCase)))
 			{
@@ -1658,7 +1661,12 @@ internal sealed class OnboardingWindow : Window
 			status.Text = "Syncing…";
 			try
 			{
-				vault.SetCalendar(link);
+				if (!ics.IsReadOnly)
+				{
+					vault.SetCalendar(link);
+					ics.Text = WindowsBuddy.Extras.CalendarLinkMask.Mask(link);
+					ics.IsReadOnly = true;
+				}
 				var result = await GoogleIcsCalendarService.Instance.SyncNowAsync();
 				status.Text = result.FromCache ? "Saved, but offline — showing cached events." : "Connected · " + result.Events.Count + " events";
 				status.Foreground = result.FromCache ? SettingsTheme.TextSecondary : SettingsTheme.Success;
@@ -1669,9 +1677,19 @@ internal sealed class OnboardingWindow : Window
 				status.Foreground = SettingsTheme.Danger;
 			}
 		};
+		var change = new SButton("Change address");
+		change.Click += delegate
+		{
+			ics.IsReadOnly = false;
+			ics.Text = "";
+			ics.Focus();
+			status.Text = "Paste the new secret iCal address, then Sync Calendar.";
+			status.Foreground = SettingsTheme.TextSecondary;
+		};
 		stack.Children.Add(SUI.Group(
-			SUI.Row("Secret iCal address", "Google Calendar → Settings → Integrate calendar", WithHint(ics, "https://calendar.google.com/…/basic.ics", 480.0)),
-			SUI.Row("Sync", "Encrypted with DPAPI on this PC", sync),
+			SUI.Row("Secret iCal address", "Encrypted with DPAPI on this PC. Shown masked", WithHint(ics, "https://calendar.google.com/…/basic.ics", 480.0)),
+			SUI.Row("Change address", "Replace the saved secret address", change),
+			SUI.Row("Sync", "Fetches now and caches for offline use", sync),
 			SUI.Row("Status", "", status)));
 		var icsNote = SUI.Note("Open Google Calendar → Settings → your calendar → Integrate calendar → copy \"Secret address in iCal format\". No OAuth or client ID is needed. Skip if you want to do this later.");
 		icsNote.LineHeight = 18.0;

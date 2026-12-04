@@ -1,0 +1,8 @@
+Ayn (العين) v1.0.9.0 — a local-first Windows notch utility & AI companion by SabrWare.
+
+Local AI chat/voice, English/বাংলা/Banglish commands, routines, and privacy-first storage. No Ayn server. No account. No telemetry.
+
+Built by SabrWare. Full credit to Claude and OpenCode for helping with the coding and implementation.
+
+GitHub: https://github.com/salahuddinselim/Ayn
+Portfolio: https://salah-uddin-selim.vercel.app/

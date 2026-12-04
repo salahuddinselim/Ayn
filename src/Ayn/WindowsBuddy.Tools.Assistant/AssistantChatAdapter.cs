@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Ayn.Agent;
@@ -22,8 +23,11 @@ internal sealed class AssistantChatAdapter : IChatAgent
     public async Task<string> RunAsync(string conversationId, string text, Action<string> onToken,
         bool recordUserTurn, CancellationToken ct)
     {
-        // No clipboard or notes context: the chat sends only what the user typed in this conversation.
-        var turn = await _agent.RunAsync(conversationId, text, null, ct, onToken, recordUserTurn).ConfigureAwait(false);
+        // No clipboard or notes context. The only extra context is the user's own saved facts, and only while
+        // "learn what you tell Ayn" is on (BuildSummary returns null when it is paused or empty).
+        var memory = UserMemoryService.Store.BuildSummary();
+        IReadOnlyList<string> context = memory is null ? null : new[] { memory };
+        var turn = await _agent.RunAsync(conversationId, text, context, ct, onToken, recordUserTurn).ConfigureAwait(false);
         return turn.Text;
     }
 }

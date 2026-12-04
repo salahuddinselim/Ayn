@@ -124,7 +124,7 @@ public class DropHostTests : IDisposable
     public void Upload_WithoutContentLength_IsRefused()
     {
         var session = Start(Receive(), new ConcurrentQueue<IDictionary<string, object>>());
-        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: " + session.ExpectedHost + "\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
 
         var (status, _, _) = RawHttp(session.Port, raw);
 
@@ -135,7 +135,7 @@ public class DropHostTests : IDisposable
     public void Upload_LargerThanTheLimit_IsRefusedBeforeAnyBodyIsRead()
     {
         var session = Start(Receive(), new ConcurrentQueue<IDictionary<string, object>>());
-        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: x\r\nContent-Length: "
+        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: " + session.ExpectedHost + "\r\nContent-Length: "
             + (DropHostSession.MaxFileBytes + 1) + "\r\nConnection: close\r\n\r\n";
 
         var (status, _, _) = RawHttp(session.Port, raw);
@@ -149,7 +149,7 @@ public class DropHostTests : IDisposable
         var events = new ConcurrentQueue<IDictionary<string, object>>();
         var session = Start(Receive(), events);
         // Promise 1000 bytes, send 10, then close the connection.
-        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\nX-Name: half.bin\r\nConnection: close\r\n\r\n0123456789";
+        var raw = "POST " + PathOf(session) + "upload HTTP/1.1\r\nHost: " + session.ExpectedHost + "\r\nContent-Length: 1000\r\nX-Name: half.bin\r\nConnection: close\r\n\r\n0123456789";
 
         // The host drops a truncated upload without a reply, so only the side effects are checked.
         SendRawIgnoringReply(session.Port, raw);
@@ -182,6 +182,57 @@ public class DropHostTests : IDisposable
         var error = WaitFor(events, "error");
         Assert.Contains("Too many wrong PIN", (string)error["message"]);
         Assert.False(File.Exists(Path.Combine(_folder, "p.txt")));
+    }
+
+    [Fact]
+    public void Pin_SpacedDigitsAreNormalised_AndAccepted()
+    {
+        var events = new ConcurrentQueue<IDictionary<string, object>>();
+        var config = Receive();
+        config.UsePin = true;
+        var session = Start(config, events);
+
+        // The PC shows the PIN with spaces between digits; a phone keyboard or paste can carry them too.
+        var spaced = string.Join(" ", session.Pin.ToCharArray());
+        var (status, _, body) = Http(session.Port, "POST", PathOf(session) + "upload", Encoding.UTF8.GetBytes("ok"),
+            new Dictionary<string, string> { { "X-Name", "spaced.txt" }, { "X-Pin", " " + spaced + " " } });
+
+        Assert.Equal(200, status);
+        WaitFor(events, "received");
+    }
+
+    [Fact]
+    public void Pin_MissingPinIsRefusedWithAClearReason()
+    {
+        var events = new ConcurrentQueue<IDictionary<string, object>>();
+        var config = Receive();
+        config.UsePin = true;
+        var session = Start(config, events);
+
+        var (status, _, body) = Http(session.Port, "POST", PathOf(session) + "upload", Encoding.UTF8.GetBytes("x"),
+            new Dictionary<string, string> { { "X-Name", "nopin.txt" } });
+
+        Assert.Equal(403, status);
+        Assert.Contains("PIN is required", Encoding.UTF8.GetString(body));
+        Assert.False(File.Exists(Path.Combine(_folder, "nopin.txt")));
+    }
+
+    [Fact]
+    public void Pin_WrongPinTellsThePcHowManyTriesAreLeft()
+    {
+        var events = new ConcurrentQueue<IDictionary<string, object>>();
+        var config = Receive();
+        config.UsePin = true;
+        var session = Start(config, events);
+        var wrong = session.Pin == "0000" ? "1111" : "0000";
+
+        var (status, _, body) = Http(session.Port, "POST", PathOf(session) + "upload", Encoding.UTF8.GetBytes("x"),
+            new Dictionary<string, string> { { "X-Name", "w.txt" }, { "X-Pin", wrong } });
+
+        Assert.Equal(403, status);
+        Assert.Contains("Wrong PIN", Encoding.UTF8.GetString(body));
+        WaitUntil(() => events.Any(e => (string)e["kind"] == "status" && ((string)e["message"]).Contains("1 of 5")));
+        Assert.False(session.Finished);
     }
 
     [Fact]
@@ -297,7 +348,7 @@ public class DropHostTests : IDisposable
         byte[] body = null, Dictionary<string, string> headers = null)
     {
         var sb = new StringBuilder();
-        sb.Append(method).Append(' ').Append(path).Append(" HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
+        sb.Append(method).Append(' ').Append(path).Append(" HTTP/1.1\r\nHost: 127.0.0.1:").Append(port).Append("\r\nConnection: close\r\n");
         if (body != null) sb.Append("Content-Length: ").Append(body.Length).Append("\r\n");
         foreach (var h in headers ?? new Dictionary<string, string>())
         {
@@ -361,5 +412,21 @@ public class DropHostTests : IDisposable
         var headerText = Encoding.ASCII.GetString(data, 0, split);
         int status = int.Parse(headerText.Split(' ')[1]);
         return (status, headerText, data.Skip(split + 4).ToArray());
+    }
+}
+
+/// <summary>The Drop server answers only the host the QR link names, so a rebinding page or a proxy gets nothing.</summary>
+public class DropHostHeaderTests
+{
+    [Theory]
+    [InlineData("192.168.1.5:50123", "192.168.1.5:50123", true)]
+    [InlineData("192.168.1.5:50123", "192.168.1.5:50124", false)]
+    [InlineData("attacker.example:50123", "192.168.1.5:50123", false)]
+    [InlineData("", "192.168.1.5:50123", false)]
+    [InlineData(null, "192.168.1.5:50123", false)]
+    [InlineData("192.168.1.5:50123", "", false)]
+    public void HostHeader_MustNameTheExpectedHost(string header, string expected, bool allowed)
+    {
+        Assert.Equal(allowed, DropHostSession.HostHeaderMatches(header, expected));
     }
 }

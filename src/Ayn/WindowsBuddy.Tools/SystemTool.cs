@@ -471,7 +471,8 @@ public class SystemTool : IBuddyTool
 
 	public UIElement CreateIcon(double size, Brush stroke)
 	{
-		return FluentIcons.Create("developer_board", size, stroke ?? BuddyTheme.Text100, filled: false);
+		// System is live health/usage stats (CPU, memory, disk, battery) — a gauge, not a dev board.
+		return FluentIcons.Create("gauge", size, stroke ?? BuddyTheme.Text100, filled: false);
 	}
 
 	public UIElement GetHeaderActions()

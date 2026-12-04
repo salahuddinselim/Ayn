@@ -40,6 +40,12 @@ public static class CrashDiagnostics
 		public string[] Types { get; set; }
 
 		public string[] Frames { get; set; }
+
+		/// <summary>The exception message and each inner message, so the cause is readable without a debugger.</summary>
+		public string[] Messages { get; set; }
+
+		/// <summary>Full ex.ToString() including inner exceptions and stack traces, cut to the record size limit.</summary>
+		public string Detail { get; set; }
 	}
 
 	public enum PreviousExit
@@ -251,8 +257,26 @@ public static class CrashDiagnostics
 		}
 	}
 
+	private static string SafeDetail(Exception error)
+	{
+		try
+		{
+			return error?.ToString() ?? "";
+		}
+		catch
+		{
+			return "(exception text unavailable)";
+		}
+	}
+
+	private static string Cap(string text, int max)
+	{
+		return text == null || text.Length <= max ? text : text.Substring(0, max) + " ...(truncated)";
+	}
+
 	private static Report Capture(CrashBoundary boundary, Exception error)
 	{
+		Exception rootError = error;
 		List<string> list = new List<string>();
 		List<string> list2 = new List<string>();
 		int num = 0;
@@ -282,7 +306,14 @@ public static class CrashDiagnostics
 			num++;
 			error = error.InnerException;
 		}
+		List<string> messages = new List<string>();
+		for (Exception e = rootError; e != null && messages.Count < 6; e = e.InnerException)
+		{
+			messages.Add(SafeType(e.GetType().FullName) + ": " + (e.Message ?? ""));
+		}
 		Report report = new Report();
+		report.Messages = messages.ToArray();
+		report.Detail = Cap(SafeDetail(rootError), 12000);
 		report.TimeUtc = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture);
 		report.Version = typeof(CrashDiagnostics).Assembly.GetName().Version.ToString();
 		report.Build = BuildNumber();
@@ -312,7 +343,7 @@ public static class CrashDiagnostics
 				}
 				string s = new JavaScriptSerializer().Serialize(Capture(boundary, error));
 				byte[] bytes = Encoding.UTF8.GetBytes(s);
-				if (bytes.Length > 16384)
+				if (bytes.Length > 65536)
 				{
 					return;
 				}

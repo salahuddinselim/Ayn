@@ -242,6 +242,7 @@ internal static class SettingsPages
 			"calendar" => CalendarPage(), 
 			"mail" => MailPage(), 
 			"aimodels" => AiModelsPage(), 
+			"memory" => UserMemorySettingsPage.Build(ctx),
 
 			"todo" => PersonalToolPage(ctx, "todo"), 
 			"wifi" => PersonalToolPage(ctx, "wifi"),
@@ -1520,6 +1521,11 @@ internal static class SettingsPages
 				return dictionary;
 			}).ContinueWith(delegate(Task<Dictionary<string, long>> t)
 			{
+				if (t.IsFaulted)
+				{
+					TransactionLogger.Warn("Storage size check failed: " + (t.Exception?.GetBaseException().Message ?? "unknown"));
+					return;
+				}
 				if (alive && t.Result != null)
 				{
 					Dictionary<string, long> result = t.Result;
@@ -1529,7 +1535,10 @@ internal static class SettingsPages
 					}
 					if (clipSizeText != null)
 					{
-						clipSizeText.Text = clip.GetTotalSizeFormatted();
+						WindowsBuddy.Services.UiAsync.Run("Clipboard size label", delegate
+						{
+							clipSizeText.Text = clip.GetTotalSizeFormatted();
+						});
 					}
 				}
 			}, TaskScheduler.FromCurrentSynchronizationContext());
@@ -1612,8 +1621,10 @@ internal static class SettingsPages
 		stackPanel.Children.Add(SUI.SectionLabel("Your settings"));
 		SButton export = new SButton("Export…");
 		export.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-		export.Click += async delegate
+		export.Click += delegate
 		{
+			_ = WindowsBuddy.Services.UiAsync.RunAsync("Export settings", async () =>
+			{
 			Microsoft.Win32.SaveFileDialog dlg = new Microsoft.Win32.SaveFileDialog
 			{
 				Filter = "Ayn settings (*.json)|*.json",
@@ -1657,6 +1668,7 @@ internal static class SettingsPages
 					ctx.Window.IsEnabled = wasEnabled;
 				}
 			}
+			});
 		};
 		SButton sButton3 = new SButton("Import…");
 		sButton3.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
@@ -2347,7 +2359,19 @@ internal static class SettingsPages
 			page.Children.Add(SUI.Note("File share is not available in this build."));
 			return page;
 		}
-		var panel = drop.CreateSettingsPanel();
+		UIElement panel;
+		try
+		{
+			panel = drop.CreateSettingsPanel();
+		}
+		catch (Exception ex)
+		{
+			// Keep the rest of the page usable; the details go to the log.
+			TransactionLogger.Error("File share panel could not be shown: " + ex.Message, ex);
+			page.Children.Add(SUI.Note("Sharing could not be shown on this page. Restart Ayn and try again."));
+			DropSection(page, ctx);
+			return page;
+		}
 		var host = new Border
 		{
 			Margin = new Thickness(0, 6, 0, 14),
@@ -3219,15 +3243,18 @@ internal static class SettingsPages
 	{
 		var vault = CredentialVaultService.ForUser;
 		var page = Page("calendar");
-		var ics = ConnectField(vault.Data.CalendarIcsUrl, 360);
-		var pill = NewStatusPill(vault.Data.HasCalendar ? "Calendar link saved" : "Paste your secret iCal address, then sync.");
+		// A saved secret is shown masked and read-only. Only "Change" makes the field editable, so the raw link is not on screen.
+		bool hasSaved = vault.Data.HasCalendar;
+		var ics = ConnectField(hasSaved ? WindowsBuddy.Extras.CalendarLinkMask.Mask(vault.Data.CalendarIcsUrl) : "", 360);
+		ics.IsReadOnly = hasSaved;
+		var pill = NewStatusPill(hasSaved ? "Calendar link saved" : "Paste your secret iCal address, then sync.");
 		var today = new StackPanel();
 		var upcoming = new StackPanel();
 
 		var sync = new SButton("Sync Calendar");
 		sync.Click += async delegate
 		{
-			var link = ics.Text.Trim();
+			var link = (ics.IsReadOnly ? vault.Data.CalendarIcsUrl : ics.Text).Trim();
 			bool looksRight = link.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
 				&& (link.Contains(".ics", StringComparison.OrdinalIgnoreCase) || link.Contains("/ical/", StringComparison.OrdinalIgnoreCase));
 			if (!looksRight)
@@ -3235,8 +3262,13 @@ internal static class SettingsPages
 				SetStatus(pill.Text, "That is not a calendar link. It starts with https:// and ends with .ics", warn: true);
 				return;
 			}
-			try { vault.SetCalendar(link); }
-			catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); return; }
+			if (!ics.IsReadOnly)
+			{
+				try { vault.SetCalendar(link); }
+				catch (Exception ex) { SetStatus(pill.Text, ex.Message, warn: true); return; }
+				ics.Text = WindowsBuddy.Extras.CalendarLinkMask.Mask(link);
+				ics.IsReadOnly = true;
+			}
 			SetStatus(pill.Text, "Syncing…");
 			_ = LoadCalendarAsync(today, upcoming, pill.Text);
 		};
@@ -3244,18 +3276,28 @@ internal static class SettingsPages
 		disconnect.Click += delegate
 		{
 			vault.ClearCalendar();
+			ics.IsReadOnly = false;
 			ics.Text = "";
 			today.Children.Clear();
 			upcoming.Children.Clear();
 			SetStatus(pill.Text, "Disconnected. The calendar link was removed from this PC.");
 		};
 		var holidays = new SButton("Use Bangladesh holidays");
-		holidays.Click += delegate { ics.Text = BangladeshHolidayIcs; };
+		holidays.Click += delegate { ics.IsReadOnly = false; ics.Text = BangladeshHolidayIcs; };
+		var change = new SButton("Change address");
+		change.Click += delegate
+		{
+			ics.IsReadOnly = false;
+			ics.Text = "";
+			ics.Focus();
+			SetStatus(pill.Text, "Paste the new secret iCal address, then Sync Calendar.");
+		};
 
 		page.Children.Add(SUI.SectionLabel("Connect your calendar in 3 steps"));
 		page.Children.Add(SUI.Note("1. On calendar.google.com, open Settings for your calendar.\n2. Scroll to \"Integrate calendar\" and copy \"Secret address in iCal format\".\n3. Paste it below and click Sync Calendar. No Google sign-in or client ID is needed."));
 		page.Children.Add(SUI.Group(
-			SUI.Row("Secret iCal address", "Encrypted with DPAPI on this PC; never shown in logs", ics),
+			SUI.Row("Secret iCal address", "Encrypted with DPAPI on this PC. Shown masked; never shown in logs", ics),
+			SUI.Row("Change address", "Replace the saved secret address", change),
 			SUI.Row("Sync", "Fetches now and caches for offline use", sync),
 			SUI.Row("Disconnect", "Forgets the address on this PC", disconnect),
 			SUI.Row("Status", "", pill.Pill)));
@@ -3559,11 +3601,27 @@ internal static class SettingsPages
 	        status.Text = "Playing a sample.";
 	    };
 
+	    // Speech language. Auto can hear Bangla as Latin text, so a person who speaks Bangla should pick Bangla.
+	    var langAuto = new SButton("Auto");
+	    var langEn = new SButton("English");
+	    var langBn = new SButton("Bangla");
+	    Action refreshLang = delegate
+	    {
+	        langAuto.IsEnabled = cfg.VoiceLanguage != "auto";
+	        langEn.IsEnabled = cfg.VoiceLanguage != "en";
+	        langBn.IsEnabled = cfg.VoiceLanguage != "bn";
+	    };
+	    langAuto.Click += delegate { cfg.VoiceLanguage = "auto"; cfg.Save(); refreshLang(); };
+	    langEn.Click += delegate { cfg.VoiceLanguage = "en"; cfg.Save(); refreshLang(); };
+	    langBn.Click += delegate { cfg.VoiceLanguage = "bn"; cfg.Save(); refreshLang(); };
+
 	    card.Children.Add(SUI.Group(
 	        SUI.Row("Reply voice", "Used when you talk to Ayn and it answers aloud", SUI.ButtonBar(female, male)),
+	        SUI.Row("Speech language", "Pick Bangla or English to fix the language. Auto may hear Bangla as Latin text.", SUI.ButtonBar(langAuto, langEn, langBn)),
 	        SUI.Row("Sample", "", SUI.ButtonBar(sample)),
 	        SUI.Row("Status", "", status)));
 	    refresh();
+	    refreshLang();
 	    return card;
 	}
 
@@ -3774,7 +3832,7 @@ internal static class SettingsPages
 		var password = ConnectorKit.CleanPasswordBox();
 		password.Width = 280;
 		password.Height = 34;
-		var pill = NewStatusPill(vault.Data.HasGmail ? "Connected" : "Not connected");
+		var pill = NewStatusPill(WindowsBuddy.Extras.GmailStatusText.Pill(vault.Data.HasGmail));
 		var latest = new StackPanel();
 
 		var connect = new SButton("Test & Connect", SButtonKind.Primary);
@@ -3812,6 +3870,8 @@ internal static class SettingsPages
 			SetStatus(pill.Text, "Disconnected. The App Password and cached mail were removed from this PC.");
 		};
 		var summarize = new SButton("Summarize");
+		// A floor on the width so the label is never cut off, even in a narrow Settings window.
+		summarize.MinWidth = 120;
 		summarize.Click += async delegate
 		{
 			if (!GmailImapService.Instance.IsConfigured)

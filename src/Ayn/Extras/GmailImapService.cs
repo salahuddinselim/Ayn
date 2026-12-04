@@ -201,7 +201,7 @@ public sealed class GmailImapService
     public async Task SendAsync(string to, string subject, string body, CancellationToken ct = default)
     {
         var vault = _vault.Data;
-        if (!vault.HasGmail) throw new InvalidOperationException("Gmail is not connected.");
+        if (!vault.HasGmail) throw new InvalidOperationException(GmailStatusText.NotConnectedShort);
         using var smtp = new SmtpClient();
         await smtp.ConnectAsync(SmtpHost, SmtpPort, SecureSocketOptions.StartTls, ct);
         await smtp.AuthenticateAsync(vault.GmailAddress, vault.AppPassword, ct);
@@ -217,7 +217,7 @@ public sealed class GmailImapService
     private async Task<MailSnapshot> FetchLiveAsync(CancellationToken ct)
     {
         var vault = _vault.Data;
-        if (!vault.HasGmail) throw new InvalidOperationException("Gmail is not connected.");
+        if (!vault.HasGmail) throw new InvalidOperationException(GmailStatusText.NotConnectedShort);
         return await ConnectAndFetchAsync(vault.GmailAddress, vault.AppPassword, ct);
     }
 
@@ -287,4 +287,19 @@ public sealed class GmailImapService
         var text = ex.Message;
         return text.Length > 180 ? text.Substring(0, 180) + "…" : text;
     }
+}
+
+/// <summary>
+/// The one set of Gmail status words, so the Mail tab, the chat and the Settings pill never disagree about whether
+/// Gmail is connected. Whether it is connected comes from <see cref="CredentialVaultService.ForUser"/>, which every
+/// caller shares.
+/// </summary>
+public static class GmailStatusText
+{
+    public const string NotConnected = "Gmail is not connected. Add your address and App Password in Settings → Mail.";
+
+    public const string NotConnectedShort = "Gmail is not connected.";
+
+    /// <summary>The Settings pill: "Connected" only when the address and App Password are both saved.</summary>
+    public static string Pill(bool configured) => configured ? "Connected" : "Not connected";
 }

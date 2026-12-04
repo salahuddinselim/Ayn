@@ -181,7 +181,7 @@ public class BuddyToolLauncher : Border
 		};
 		Grid.SetRow(element2, 1);
 		grid.Children.Add(element2);
-		noticeText = BuddyTheme.Text("Your dock is full. Remove a tool to add another.", 12.0, ThemeTokens.Text, FontWeights.Medium);
+		noticeText = BuddyTheme.Text(DockFullText, 12.0, ThemeTokens.Text, FontWeights.Medium);
 		noticeText.TextWrapping = TextWrapping.Wrap;
 		noticeText.VerticalAlignment = VerticalAlignment.Center;
 		Ellipse element3 = new Ellipse
@@ -207,7 +207,7 @@ public class BuddyToolLauncher : Border
 			RenderTransform = noticeRise,
 			Tag = "dock-full-notice"
 		};
-		AutomationProperties.SetName(notice, "Your dock is full. Remove a tool to add another.");
+		AutomationProperties.SetName(notice, DockFullText);
 		AutomationProperties.SetLiveSetting(notice, AutomationLiveSetting.Polite);
 		Grid.SetRow(notice, 2);
 		grid.Children.Add(notice);
@@ -285,9 +285,11 @@ public class BuddyToolLauncher : Border
 		return ToolRegistry.Instance.DockTools.Count + " of " + 14 + " · full";
 	}
 
+	private const string DockFullText = "Your dock is full. Click Remove next to a tool to make room.";
+
 	private void ShowDockFull()
 	{
-		noticeText.Text = "Your dock is full. Remove a tool to add another.";
+		noticeText.Text = DockFullText;
 		bool flag = notice.Visibility == Visibility.Visible;
 		notice.Visibility = Visibility.Visible;
 		if (!flag)
@@ -303,6 +305,14 @@ public class BuddyToolLauncher : Border
 			notice.Opacity = 0.45;
 			CapsuleMotion.AnimateDouble(notice, UIElement.OpacityProperty, 1.0, 0.24, CapsuleMotion.EaseOutCubic);
 		}
+	}
+
+	private void ShowDockFullStatic()
+	{
+		noticeText.Text = DockFullText;
+		notice.BeginAnimation(UIElement.OpacityProperty, null);
+		notice.Opacity = 1.0;
+		notice.Visibility = Visibility.Visible;
 	}
 
 	private void HideNotice()
@@ -349,7 +359,11 @@ public class BuddyToolLauncher : Border
 		bool dockFull = ToolRegistry.Instance.DockFull;
 		capacity.Text = DockCount();
 		capacity.Visibility = ((!dockFull) ? Visibility.Collapsed : Visibility.Visible);
-		if (!dockFull)
+		if (dockFull)
+		{
+			ShowDockFullStatic();
+		}
+		else
 		{
 			HideNotice();
 		}
@@ -442,6 +456,31 @@ public class BuddyToolLauncher : Border
 					VerticalAlignment = VerticalAlignment.Center
 				};
 				Border border3 = border2;
+				bool canRemove = !widgets && dockFull && present && id != "home";
+				if (canRemove)
+				{
+					border3.Width = 74.0;
+					border3.Background = ThemeTokens.Surface2;
+					border3.Opacity = 1.0;
+					border3.Cursor = Cursors.Hand;
+					border3.Tag = "remove";
+					border3.Child = new TextBlock
+					{
+						Text = "Remove",
+						FontFamily = BuddyTokens.FontText,
+						FontSize = 11.5,
+						FontWeight = FontWeights.SemiBold,
+						Foreground = ThemeTokens.Danger,
+						HorizontalAlignment = HorizontalAlignment.Center,
+						VerticalAlignment = VerticalAlignment.Center
+					};
+					AutomationProperties.SetName(border3, "Remove " + Name(id) + " from the dock");
+					border3.ToolTip = BuddyTooltip.Create("Remove " + Name(id) + " from the dock to make room");
+				}
+				else if (present && id == "home")
+				{
+					border3.ToolTip = BuddyTooltip.Create("Home is always in your dock");
+				}
 				AutomationProperties.SetName(border3, (present ? "Already added " : (dockFull ? "Dock full, can’t add " : "Add ")) + Name(id));
 				if (!present && dockFull)
 				{
@@ -467,7 +506,11 @@ public class BuddyToolLauncher : Border
 				};
 				border3.MouseLeftButtonUp += delegate(object s, MouseButtonEventArgs e)
 				{
-					if (!present)
+					if (canRemove)
+					{
+						RemoveFromDock(id);
+					}
+					else if (!present)
 					{
 						Add(id);
 					}
@@ -668,6 +711,16 @@ public class BuddyToolLauncher : Border
 		{
 			choices[selected].BringIntoView();
 		}
+	}
+
+	private void RemoveFromDock(string id)
+	{
+		if (id == "home")
+		{
+			return;
+		}
+		ToolRegistry.Instance.SetToolEnabled(id, enabled: false);
+		PopulateTools();
 	}
 
 	private void Add(string id)

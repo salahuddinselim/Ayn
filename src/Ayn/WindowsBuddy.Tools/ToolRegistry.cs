@@ -705,16 +705,10 @@ public class ToolRegistry
 
 	private void NotifyToolsUpdated()
 	{
-		if (this.ToolsUpdated != null)
+		ToolEventDispatch.InvokeEach(this.ToolsUpdated, this, delegate(Exception ex)
 		{
-			try
-			{
-				this.ToolsUpdated(this, EventArgs.Empty);
-			}
-			catch
-			{
-			}
-		}
+			TransactionLogger.Error("Module list listener failed; other listeners were still updated: " + ex.Message, ex);
+		});
 	}
 
 	public void SaveUserConfiguration()
@@ -907,5 +901,31 @@ public class ToolRegistry
 		}
 		_tools.Clear();
 		_activeTool = null;
+	}
+}
+
+/// <summary>
+/// Calls each subscriber of a module-list event on its own. A listener that throws is reported and the rest still run,
+/// so one failing listener cannot leave the dock or the Modules page showing an old list.
+/// </summary>
+public static class ToolEventDispatch
+{
+	public static void InvokeEach(EventHandler handler, object sender, Action<Exception> onError)
+	{
+		if (handler == null)
+		{
+			return;
+		}
+		foreach (Delegate single in handler.GetInvocationList())
+		{
+			try
+			{
+				((EventHandler)single)(sender, EventArgs.Empty);
+			}
+			catch (Exception ex)
+			{
+				onError?.Invoke(ex);
+			}
+		}
 	}
 }

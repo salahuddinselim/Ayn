@@ -49,6 +49,9 @@ public sealed class AynExtrasConfig
     /// <summary>Voice for spoken replies: "female" (af_heart) or "male" (am_michael).</summary>
     public string ReplyVoice { get; set; } = "female";
 
+    /// <summary>The language for speech input: "auto", "en" or "bn". Set in Settings, Reply voice.</summary>
+    public string VoiceLanguage { get; set; } = "auto";
+
     /// <summary>The voice for Bengali replies: "female" (BF) or "male" (BM).</summary>
     public string BanglaVoice { get; set; } = "female";
     /// <summary>GPU choice for the local model: auto, cpu, cuda or vulkan. Auto picks the best installed backend.</summary>
@@ -99,6 +102,7 @@ public sealed class AynExtrasConfig
         SettingsTransparency = Math.Clamp(SettingsTransparency, 0, 100);
         NotchTransparency = Math.Clamp(NotchTransparency, 0, 100);
         if (ReplyVoice != "male") ReplyVoice = "female";
+        VoiceLanguage = WindowsBuddy.Extras.AiModels.VoiceLanguageRules.Normalize(VoiceLanguage);
         if (BanglaVoice != "male") BanglaVoice = "female";
     }
 

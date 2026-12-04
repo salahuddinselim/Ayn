@@ -96,25 +96,13 @@ public class NotchConfig
 	{
 		get
 		{
-			if (_model.SizeScale > 0.0)
-			{
-				return _model.SizeScale;
-			}
-			if (_model.Size == "Small")
-			{
-				return 0.9;
-			}
-			if (_model.Size == "Large")
-			{
-				return 1.1;
-			}
-			return 1.0;
+			return NotchSizing.ResolveScale(_model.SizeScale, _model.Size);
 		}
 		set
 		{
 			lock (_saveLock)
 			{
-				double num = Math.Max(0.9, Math.Min(1.2, Math.Round(value, 2)));
+				double num = NotchSizing.ClampScale(Math.Round(value, 2));
 				if (Math.Abs(_model.SizeScale - num) > 0.001)
 				{
 					_model.SizeScale = num;
@@ -1166,76 +1154,16 @@ public class NotchConfig
 		}
 	}
 
+	/// <summary>The resting width. Sizes come from <see cref="NotchSizing"/>, the one place the bounds are enforced.</summary>
 	public double GetCollapsedWidth()
 	{
-		double num;
-		switch (_model.Style)
-		{
-		case "Compact":
-			num = 210.0;
-			break;
-		case "Wide":
-			num = 320.0;
-			break;
-		case "Circular":
-			num = 255.0;
-			break;
-		case "Minimal":
-		case "SquareMinimal":
-			num = 240.0;
-			break;
-		case "Dynamic":
-			num = 270.0;
-			break;
-		case "Line":
-			num = 236.0;
-			break;
-		case "Island":
-			num = 240.0;
-			break;
-		default:
-			num = 228.0;
-			break;
-		}
-		return Math.Round(num * SizeScale);
+		return NotchSizing.CollapsedWidth(_model.Style, SizeScale);
 	}
 
+	/// <summary>The resting height. Sizes come from <see cref="NotchSizing"/>, the one place the bounds are enforced.</summary>
 	public double GetCollapsedHeight()
 	{
-		double num;
-		switch (_model.Style)
-		{
-		case "Compact":
-			num = 30.0;
-			break;
-		case "Wide":
-			num = 36.0;
-			break;
-		case "Circular":
-			num = 35.0;
-			break;
-		case "Minimal":
-		case "SquareMinimal":
-			num = 32.0;
-			break;
-		case "Dynamic":
-			num = 35.0;
-			break;
-		case "Line":
-			num = 26.0;
-			break;
-		case "Island":
-			num = 40.0;
-			break;
-		default:
-			num = 35.0;
-			break;
-		}
-		if (string.Equals(_model.Style, "Island", StringComparison.OrdinalIgnoreCase))
-		{
-			return Math.Round((num - 5.0) * SizeScale) + 5.0;
-		}
-		return Math.Round(num * SizeScale);
+		return NotchSizing.CollapsedHeight(_model.Style, SizeScale);
 	}
 
 	public Brush GetAccentBrush()

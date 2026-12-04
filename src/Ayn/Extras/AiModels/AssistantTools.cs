@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Ayn.Agent;
 using WindowsBuddy.Tools.Personal;
 using WindowsBuddy.Tools.ScreenTime;
 using WindowsBuddy.Tools.Weather;
@@ -43,7 +44,12 @@ public static class AssistantRouter
     private static readonly string[] SalatWords = { "salat", "salah", "prayer", "prayers", "namaz", "সালাত", "নামাজ" };
     private static readonly string[] WeatherWords = { "weather", "আবহাওয়া" };
     private static readonly string[] ScreenTimeWords = { "screen time", "screentime", "স্ক্রিন টাইম" };
-    private static readonly string[] AddTaskPrefixes = { "add task ", "add todo ", "add to-do ", "new task " };
+    private static readonly string[] AddTaskPrefixes =
+    {
+        "add task ", "add todo ", "add to-do ", "new task ",
+        // Banglish: "kaj add dudh kino", "task add dudh kino", "add kaj dudh kino".
+        "task add ", "todo add ", "kaj add ", "add kaj ",
+    };
 
     /// <summary>Words that show the question is about the user's own data, not a general question.</summary>
     private static readonly Regex PersonalCue = new(
@@ -62,10 +68,15 @@ public static class AssistantRouter
         AssistantIntent.TodayEvents, AssistantIntent.OpenTasks, AssistantIntent.MorningBriefing, AssistantIntent.ScreenTime,
     };
 
+    /// <summary>
+    /// Chooses a tool in English, Bangla script or Banglish. Banglish keywords are canonicalised first
+    /// ("kalendar ki ace" → "calendar what ace", "kaj add …" → "add task …"), then the existing
+    /// keyword rules apply. The original text is still what the tools and the chat model receive.
+    /// </summary>
     public static AssistantIntent Route(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return AssistantIntent.Chat;
-        var lower = text.Trim().ToLowerInvariant();
+        var lower = BanglishNormalizer.NormalizeForRouting(text);
         if (AddTaskPrefixes.Any(p => lower.StartsWith(p, StringComparison.Ordinal))) return AssistantIntent.AddTask;
 
         var intent = RouteByKeyword(lower);
@@ -121,7 +132,7 @@ public static class AssistantTools
             case AssistantIntent.UnreadMail:
                 return await UnreadMailAsync(ct: ct);
             case AssistantIntent.SummarizeInbox:
-                return await SummarizeInboxAsync(ct);
+                return await SummarizeInboxAsync(ct, RecentMailCount(text));
             case AssistantIntent.TodayEvents:
                 return await TodayEventsAsync(ct);
             case AssistantIntent.OpenTasks:
@@ -146,7 +157,7 @@ public static class AssistantTools
     public static async Task<string> UnreadMailAsync(int limit = 5, CancellationToken ct = default)
     {
         if (!GmailImapService.Instance.IsConfigured)
-            return "Gmail is not connected. Add your address and App Password in Settings → Mail.";
+            return GmailStatusText.NotConnected;
         var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
         var latest = snapshot.Latest.Take(Math.Max(1, limit)).ToList();
         if (latest.Count == 0) return "No unread mail.";
@@ -158,12 +169,25 @@ public static class AssistantTools
     }
 
     /// <summary>The inbox briefing: unread count, what needs you (with deadlines), security notices, and what can wait.</summary>
-    public static async Task<string> SummarizeInboxAsync(CancellationToken ct = default)
+    private static readonly System.Text.RegularExpressions.Regex RecentCountPattern = new(
+        @"\b(?:last|latest|recent|past)\s+(\d{1,2})\b|\b(\d{1,2})\s+(?:latest|recent|last|new|unread)?\s*(?:emails?|mails?|messages?)\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>How many recent emails the request asks for: "last 10 emails" → 10. Defaults to 10 when no number is given.</summary>
+    public static int RecentMailCount(string text)
+    {
+        var m = RecentCountPattern.Match(text ?? "");
+        if (!m.Success) return 10;
+        var digits = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+        return int.TryParse(digits, out var n) ? Math.Clamp(n, 1, 25) : 10;
+    }
+
+    public static async Task<string> SummarizeInboxAsync(CancellationToken ct = default, int count = 10)
     {
         if (!GmailImapService.Instance.IsConfigured)
-            return "Gmail is not connected yet. Add your App Password in Settings → Mail.";
+            return GmailStatusText.NotConnected;
         var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
-        var briefing = MailBriefing.Build(snapshot);
+        var briefing = MailBriefing.BuildRecent(snapshot, count);
         return snapshot.FromCache ? briefing + "\nThis is cached mail; the live sync failed." : briefing;
     }
 
@@ -212,7 +236,7 @@ public static class AssistantTools
     public static async Task<string> EmailAgendaAsync(CancellationToken ct = default)
     {
         if (!GmailImapService.Instance.IsConfigured)
-            return "Gmail is not connected. Add your address and App Password in Settings → Mail.";
+            return GmailStatusText.NotConnected;
         var snapshot = await GmailImapService.Instance.SyncAsync(force: false, ct: ct);
         return MailBriefing.Build(snapshot);
     }

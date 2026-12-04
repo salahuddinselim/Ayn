@@ -490,22 +490,25 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 	public UIElement CreateSettingsPanel()
 	{
 		var view = CreateView();
-		if (view is FrameworkElement unloadWatch)
+		if (view is FrameworkElement element)
 		{
-			unloadWatch.Unloaded += (_, _) => ReleaseSettingsPanel();
-		}
-		if (view is FrameworkElement element && element.Parent is System.Windows.Controls.Panel parentPanel)
-		{
-			parentPanel.Children.Remove(element);
-		}
-		else if (view is FrameworkElement contentElement && contentElement.Parent is System.Windows.Controls.ContentControl content)
-		{
-			content.Content = null;
+			// The panel is shared: the notch tab, or an earlier File share page, may still hold it. Take it out of
+			// whatever holds it (Panel, ContentControl, Decorator, Viewbox...). A plain Parent check missed Decorators,
+			// and WPF then threw "already the logical child of another element" and the page could not be shown.
+			ToolRouter.DetachFromParent(element);
+			if (!_settingsUnloadWired)
+			{
+				_settingsUnloadWired = true;
+				element.Unloaded += (_, _) => ReleaseSettingsPanel();
+			}
 		}
 		_settingsHosted = true;
 		OnActivated();
 		return view;
 	}
+
+	/// <summary>Set once the shared panel reports when it leaves the tree, so repeated page builds do not stack handlers.</summary>
+	private bool _settingsUnloadWired;
 
 	/// <summary>Called when the File share page closes. Sharing stops unless the notch tab is still using it.</summary>
 	public void ReleaseSettingsPanel()
@@ -1071,6 +1074,29 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		ApplyZoneState(animate: true);
 	}
 
+	/// <summary>
+	/// The PIN the phone must send, with the reminder to keep it. Used on the QR screen and on the connected and
+	/// transfer screens, so the PIN does not disappear once the phone has scanned the code.
+	/// </summary>
+	private UIElement BuildPinBlock()
+	{
+		var block = new StackPanel { Margin = new Thickness(0.0, 12.0, 0.0, 0.0) };
+		var row = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+		var label = BuddyTheme.Text("PIN", 11.0, BuddyTheme.Text50, AynType.Medium);
+		label.VerticalAlignment = VerticalAlignment.Center;
+		row.Children.Add(label);
+		var digits = BuddyTheme.Text(DropPinDisplay.Spaced(pin), 20.0, BuddyTheme.Text100, AynType.Semibold);
+		AynType.Tabular(digits);
+		digits.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
+		row.Children.Add(digits);
+		block.Children.Add(row);
+		var reminder = BuddyTheme.Text(DropPinDisplay.Reminder, 11.0, BuddyTheme.Text50, FontWeights.Normal);
+		reminder.TextWrapping = TextWrapping.Wrap;
+		reminder.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
+		block.Children.Add(reminder);
+		return block;
+	}
+
 	private void ShowQr(BitmapSource image)
 	{
 		SetStage(Stage.Waiting);
@@ -1127,20 +1153,9 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		textBlock2.TextTrimming = TextTrimming.None;
 		textBlock2.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
 		stackPanel.Children.Add(textBlock2);
-		if (pin.Length > 0)
+		if (DropPinDisplay.ShouldShow(pin))
 		{
-			StackPanel stackPanel2 = new StackPanel();
-			stackPanel2.Orientation = System.Windows.Controls.Orientation.Horizontal;
-			stackPanel2.Margin = new Thickness(0.0, 12.0, 0.0, 0.0);
-			StackPanel stackPanel3 = stackPanel2;
-			TextBlock textBlock3 = BuddyTheme.Text("PIN", 11.0, BuddyTheme.Text50, AynType.Medium);
-			textBlock3.VerticalAlignment = VerticalAlignment.Center;
-			stackPanel3.Children.Add(textBlock3);
-			TextBlock textBlock4 = BuddyTheme.Text(string.Join(" ", pin.Select((char c) => c.ToString()).ToArray()), 20.0, BuddyTheme.Text100, AynType.Semibold);
-			AynType.Tabular(textBlock4);
-			textBlock4.Margin = new Thickness(8.0, 0.0, 0.0, 0.0);
-			stackPanel3.Children.Add(textBlock4);
-			stackPanel.Children.Add(stackPanel3);
+			stackPanel.Children.Add(BuildPinBlock());
 		}
 		grid3.Children.Add(stackPanel);
 		Grid grid4 = new Grid();
@@ -1229,6 +1244,11 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 			AynType.Tabular(progressMeta);
 			progressMeta.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
 			stackPanel.Children.Add(progressMeta);
+			// Keep the PIN visible after the phone connects, with the reminder to save it.
+			if (DropPinDisplay.ShouldShow(pin))
+			{
+				stackPanel.Children.Add(BuildPinBlock());
+			}
 			Border border = BuddyKit.TextButton("Cancel", Cancel);
 			border.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
 			border.Margin = new Thickness(0.0, 0.0, -10.0, -6.0);

@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -91,7 +92,13 @@ public sealed class GoogleIcsCalendarService
             try
             {
                 if (File.Exists(_cachePath))
-                    _snapshot = JsonSerializer.Deserialize<CalendarSnapshot>(File.ReadAllText(_cachePath), Json);
+                {
+                    // Event titles, places and links are private: the cache is DPAPI-encrypted, as the mail cache is.
+                    var (bytes, wasPlainText) = ProtectedFile.ReadAllBytes(_cachePath);
+                    _snapshot = JsonSerializer.Deserialize<CalendarSnapshot>(Encoding.UTF8.GetString(bytes), Json);
+                    // An older version wrote this cache as plain JSON. Encrypt it now, once.
+                    if (wasPlainText && _snapshot != null) ProtectedFile.WriteAllBytes(_cachePath, bytes);
+                }
             }
             catch { }
             return _snapshot ?? new CalendarSnapshot(Array.Empty<CalendarOccurrence>(), DateTimeOffset.MinValue, true);
@@ -238,7 +245,7 @@ public sealed class GoogleIcsCalendarService
         {
             var directory = Path.GetDirectoryName(_cachePath);
             if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-            File.WriteAllText(_cachePath, JsonSerializer.Serialize(snapshot, Json));
+            ProtectedFile.WriteAllBytes(_cachePath, Encoding.UTF8.GetBytes(JsonSerializer.Serialize(snapshot, Json)));
         }
         catch (Exception ex) { TransactionLogger.Warn("Calendar cache write failed: " + ex.Message); }
     }

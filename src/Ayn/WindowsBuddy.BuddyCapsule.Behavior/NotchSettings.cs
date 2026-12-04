@@ -190,7 +190,7 @@ public sealed class NotchSettings
 
 	public double ScaledProfileWidth(double profileWidth)
 	{
-		return Math.Round(profileWidth * Look.GetCollapsedWidth() / 228.0);
+		return NotchSizing.ScaleProfileWidth(profileWidth, Look.GetCollapsedWidth());
 	}
 
 	private void Raise(NotchSettingsArea area)

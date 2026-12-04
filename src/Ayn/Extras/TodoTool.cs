@@ -81,7 +81,8 @@ public sealed class TodoTool : AynPersonalToolBase
     public override double DesiredWidth => 560.0;
     public override double DesiredHeight => 440.0;
 
-    public override UIElement CreateIcon(double size, Brush stroke) => VectorIcons.CreateClipboardIcon(size, stroke);
+    // To-do list — a checked task, not a clipboard.
+    public override UIElement CreateIcon(double size, Brush stroke) => FluentIcons.Create("checkbox_checked", size, stroke, filled: false);
 
     protected override FrameworkElement BuildView()
     {

@@ -257,8 +257,26 @@ public sealed class DropHostSession : IDisposable
         }
     }
 
+    /// <summary>The host the QR link uses: this PC's address and the session port. A request must name exactly this host.</summary>
+    public string ExpectedHost => (_config?.Address ?? "") + ":" + Port.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// True when a Host header names the expected host. A DNS-rebinding page or a proxy sends another host name, and
+    /// the Wi-Fi share server already rejects those. Pure, so it is unit-tested.
+    /// </summary>
+    public static bool HostHeaderMatches(string hostHeader, string expectedHost) =>
+        !string.IsNullOrEmpty(hostHeader) && !string.IsNullOrEmpty(expectedHost)
+        && string.Equals(hostHeader.Trim(), expectedHost, StringComparison.OrdinalIgnoreCase);
+
     private async Task RouteAsync(RequestHead head, Stream stream)
     {
+        head.Headers.TryGetValue("Host", out var hostHeader);
+        if (!HostHeaderMatches(hostHeader, ExpectedHost))
+        {
+            await WriteTextAsync(stream, 404, "Not Found", "Not found.").ConfigureAwait(false);
+            return;
+        }
+
         var segments = head.Target.Split('?')[0].Split('/');
         // Expected: "", token, rest...
         if (segments.Length < 2 || segments[0].Length != 0 || !TokenMatches(segments[1]))
@@ -330,7 +348,8 @@ public sealed class DropHostSession : IDisposable
             + "var log=document.getElementById('log');"
             + "document.getElementById('go').onclick=async function(){"
             + "var files=document.getElementById('files').files;var pinEl=document.getElementById('pin');"
-            + "var pin=pinEl?pinEl.value:'';"
+            + "var pin=pinEl?pinEl.value.replace(/\\D/g,''):'';"
+            + "if(pinEl&&pin.length!==4){var no=document.createElement('li');no.textContent='Enter the 4-digit PIN shown on your PC first.';log.appendChild(no);return;}"
             + "for(var i=0;i<files.length;i++){var f=files[i];var li=document.createElement('li');"
             + "li.textContent=f.name+' ... sending';log.appendChild(li);"
             + "try{var r=await fetch(base+'upload',{method:'POST',headers:{'X-Name':encodeURIComponent(f.name),'X-Pin':pin},body:f});"
@@ -398,12 +417,15 @@ public sealed class DropHostSession : IDisposable
         if (_config.UsePin)
         {
             head.Headers.TryGetValue("X-Pin", out var givenPin);
-            if (!FixedEquals(givenPin ?? "", _pin))
+            string given = NormalizePin(givenPin);
+            if (!FixedEquals(given, _pin))
             {
+                int wrong;
                 bool locked;
                 lock (_gate)
                 {
                     _wrongPins++;
+                    wrong = _wrongPins;
                     locked = _wrongPins >= MaxPinAttempts;
                 }
                 if (locked)
@@ -416,7 +438,15 @@ public sealed class DropHostSession : IDisposable
                 // Read and discard the body first. Answering before the client has finished sending makes the
                 // socket reset, so the phone would never see the reason.
                 await DiscardBodyAsync(stream, head).ConfigureAwait(false);
-                await WriteTextAsync(stream, 403, "Forbidden", "Wrong PIN").ConfigureAwait(false);
+                string reason = given.Length == 0
+                    ? "A PIN is required. Enter the 4-digit PIN shown on your PC."
+                    : "Wrong PIN. Check the 4-digit PIN shown on your PC.";
+                _emit(new Dictionary<string, object>
+                {
+                    { "kind", "status" },
+                    { "message", "Wrong PIN (" + wrong.ToString(CultureInfo.InvariantCulture) + " of " + MaxPinAttempts.ToString(CultureInfo.InvariantCulture) + " used)" },
+                });
+                await WriteTextAsync(stream, 403, "Forbidden", reason).ConfigureAwait(false);
                 return;
             }
         }
@@ -702,6 +732,21 @@ public sealed class DropHostSession : IDisposable
         sb.Append("Connection: close\r\n\r\n");
         var head = Encoding.ASCII.GetBytes(sb.ToString());
         await stream.WriteAsync(head, 0, head.Length).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Keeps only the digits of a typed PIN, so "1 2 3 4", " 1234 " and "1234" are the same code. Letters and
+    /// symbols are dropped, so a PIN typed with them is judged on its digits alone.
+    /// </summary>
+    internal static string NormalizePin(string raw)
+    {
+        if (string.IsNullOrEmpty(raw)) return "";
+        var sb = new StringBuilder(raw.Length);
+        foreach (char c in raw)
+        {
+            if (c >= '0' && c <= '9') sb.Append(c);
+        }
+        return sb.ToString();
     }
 
     private static bool FixedEquals(string a, string b)

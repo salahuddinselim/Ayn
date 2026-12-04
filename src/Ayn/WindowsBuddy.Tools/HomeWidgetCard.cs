@@ -102,7 +102,7 @@ public sealed class HomeWidgetCard : WidgetCard
 	}
 
 	public HomeWidgetCard(string id)
-		: base((id == "music") ? "play" : ((id == "water") ? "drop" : ((id == "stopwatch") ? "timer" : (BuddyToolIcons.FluentName(id) ?? "home"))), Name(id), id)
+		: base((id == "music") ? "play" : ((id == "water") ? "drop" : ((id == "stopwatch") ? "stopwatch" : (BuddyToolIcons.FluentName(id) ?? "home"))), Name(id), id)
 	{
 		HomeWidgetCard homeWidgetCard = this;
 		WidgetId = id;

@@ -75,29 +75,29 @@ public static class BuddyToolIcons
 		return (id ?? string.Empty).ToLowerInvariant() switch
 		{
 			"home" => "home", 
-			"system" => "developer_board", 
+			"system" => "gauge", // system health/stats, not a circuit board
 			"clipboard" => "clipboard_text_ltr", 
-			"notes" => "note", 
+			"notes" => "note_edit", 
 			"timer" => "timer", 
 			"shelf" => "folder", 
 			"drop" => "phone_arrow_up", 
 			"calendar" => "calendar_ltr", 
 			"clock" => "clock", 
 			"weather" => "weather_partly_cloudy_day", 
-			"files" => "arrow_swap", 
+			"files" => "document_arrow_right", 
 			"network" => "wifi_1", 
 			"links" => "link", 
-			"units" => "ruler", 
+			"units" => "arrow_swap", // convert, not just measure length
 			"message" => "slide_text", 
-			"screentime" => "data_bar_vertical", 
-			"aicoding" => "bot", "assistant" => "chat", 
-			"breaks" => "hourglass", 
+			"screentime" => "data_bar_vertical", // usage breakdown, not a waiting hourglass
+			"aicoding" => "code", "assistant" => "bot", 
+			"breaks" => "pause", // a break pauses work
 			"salat" => "weather_moon", 
-			"qr" => "wifi_1", 
+			"qr" => "qr_code", "emoji" => "emoji", 
 			"docs" => "document_arrow_right", 
 			"todo" => "checkbox_checked", 
 			"mail" => "mail", 
-			"gcal" => "document_text", 
+			"gcal" => "calendar_ltr", // a calendar source, not a generic globe
 			"settings" => "settings", 
 			"notch_customization" => "rectangle_landscape", 
 			_ => null, 
@@ -224,7 +224,7 @@ public static class BuddyToolIcons
 			element = VectorIcons.CreateStyleContourIcon(size, stroke2);
 			break;
 		case "system":
-			element = VectorIcons.CreateSlidersIcon(size, stroke2);
+			element = VectorIcons.CreateStatsIcon(size, stroke2);
 			break;
 		case "focus":
 			element = VectorIcons.CreateFocusIcon(size, stroke2);

@@ -47,15 +47,18 @@ public sealed class MailTool : AynPersonalToolBase
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        var header = new DockPanel { LastChildFill = true };
-        _pillHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
-        DockPanel.SetDock(_pillHost, Dock.Right);
-        header.Children.Add(_pillHost);
+        // Two rows: the status line on top, the status pill and the action button below it. A button in the same row as
+        // the status text had its label cut off in a narrow panel, so the action gets a row of its own.
+        var header = new Grid();
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        header.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _pillHost = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         _extract = new Button
         {
             Content = "Extract Email Agenda",
-            Padding = new Thickness(10, 3, 10, 3),
-            Margin = new Thickness(8, 0, 0, 0),
+            Padding = new Thickness(12, 4, 12, 4),
+            MinWidth = 150,
+            Margin = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
             // The same accent pair the app's primary buttons use, which the theme check keeps readable in every theme.
             Background = ThemeTokens.AccentStrong,
@@ -65,9 +68,12 @@ public sealed class MailTool : AynPersonalToolBase
             Cursor = System.Windows.Input.Cursors.Hand,
         };
         _extract.Click += async delegate { await ExtractAgendaAsync(); };
+        var actions = new DockPanel { LastChildFill = false, HorizontalAlignment = HorizontalAlignment.Right };
+        DockPanel.SetDock(_pillHost, Dock.Left);
         DockPanel.SetDock(_extract, Dock.Right);
-        header.Children.Add(_extract);
-        // The status line fills the left of the header: unread count and sync time.
+        actions.Children.Add(_pillHost);
+        actions.Children.Add(_extract);
+        // The status line fills the top row: unread count and sync time.
         _status = new TextBlock
         {
             FontSize = 13,
@@ -75,8 +81,12 @@ public sealed class MailTool : AynPersonalToolBase
             Foreground = ThemeTokens.Text,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, 0, 6),
         };
+        Grid.SetRow(_status, 0);
         header.Children.Add(_status);
+        Grid.SetRow(actions, 1);
+        header.Children.Add(actions);
         Grid.SetRow(header, 0);
         root.Children.Add(header);
 
@@ -100,7 +110,7 @@ public sealed class MailTool : AynPersonalToolBase
         if (_body == null) return;
         if (!GmailImapService.Instance.IsConfigured)
         {
-            _status.Text = "Gmail is not connected. Add your address and App Password in Settings → Mail.";
+            _status.Text = GmailStatusText.NotConnected;
             _body.Children.Clear();
             _pillHost.Content = null;
             _extract.IsEnabled = false;
