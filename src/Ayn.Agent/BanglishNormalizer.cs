@@ -115,6 +115,35 @@ public static class BanglishNormalizer
         return false;
     }
 
+    // Everyday Bengali words as they are written in Latin script. None of them is a common English word, so a hit
+    // means the text is Banglish rather than English.
+    private static readonly System.Collections.Generic.HashSet<string> BanglishWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ami", "amar", "amake", "amra", "amader", "tumi", "tomar", "tomake", "apni", "apnar", "apnake",
+        "ki", "kemon", "keno", "kothay", "kobe", "koto", "kokhon", "kivabe", "kibhabe", "ke", "kar",
+        "ache", "acho", "achen", "achi", "nai", "nei", "na", "hobe", "hoy", "hoyeche", "hoise", "holo",
+        "korbo", "koro", "kori", "korte", "kore", "korchi", "korcho", "korun", "ekta", "ekti", "aj", "ajke",
+        "kalke", "ekhon", "bolo", "bolun", "dao", "jabo", "jai", "valo", "bhalo", "kichu", "shob", "sob",
+        "kintu", "jodi", "mone", "kaj", "shokal", "sokal", "bikel", "dupur", "kholo", "dekhao", "likho",
+        "pani", "onek", "khub", "thik", "accha", "achha", "hae", "hya", "jani", "janina", "bujhi", "bujhlam",
+        "dhonnobad", "shuno", "shunun", "kemne", "ekhane", "okhane", "tumar", "amr", "tmr", "kno",
+    };
+
+    /// <summary>
+    /// True when Latin-script text reads as Bengali (Banglish) rather than English: at least two everyday Bengali
+    /// words, or one in a very short phrase. Bangla script and plain English return false.
+    /// </summary>
+    public static bool IsLikelyBanglish(string text)
+    {
+        if (!LooksLikeBanglish(text)) return false;
+        var words = Regex.Matches(text, "[A-Za-z]+");
+        if (words.Count == 0) return false;
+        int hits = 0;
+        foreach (Match word in words)
+            if (BanglishWords.Contains(word.Value)) hits++;
+        return hits >= 2 || (hits == 1 && words.Count <= 3);
+    }
+
     private static string Canonicalize(string text, bool routing)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";

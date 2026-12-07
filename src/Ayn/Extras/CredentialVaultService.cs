@@ -107,9 +107,7 @@ public sealed class CredentialVaultService
     public void SetCalendar(string secretIcsUrl)
     {
         var url = (secretIcsUrl ?? "").Trim();
-        if (url.Length > 0 &&
-            !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) &&
-            !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+        if (url.Length > 0 && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("The calendar address must be an https:// URL.", nameof(secretIcsUrl));
         Data.CalendarIcsUrl = url;
         Save();

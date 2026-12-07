@@ -909,7 +909,7 @@ public sealed class CalendarService
 		{
 			if (done != null)
 			{
-				done(arg1: false, string.IsNullOrWhiteSpace(link) ? "Paste a calendar link first" : "That isn't a valid link — it should start with https://, http:// or webcal://");
+				done(arg1: false, string.IsNullOrWhiteSpace(link) ? "Paste a calendar link first" : "That isn't a valid link — it should start with https:// or webcal://");
 			}
 			return null;
 		}

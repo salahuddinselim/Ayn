@@ -7,8 +7,8 @@
   <p>A small "eye" at the top of your screen: widgets, routines, private LAN phone transfer, and local AI chat/voice — with no Ayn server, no account, and no telemetry.</p>
 
   <p>
-    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.0.9.msi">
-      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.0.9_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
+    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.0.msi">
+      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.1.0_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
     </a>
     <a href="https://github.com/salahuddinselim/Ayn/releases">
       <img src="https://img.shields.io/badge/GitHub-Latest_Release-222222?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" />
@@ -21,7 +21,7 @@
   <p>
     <img src="https://img.shields.io/badge/.NET-8.0_WPF-111111?style=flat-square" alt=".NET 8 WPF" />
     <img src="https://img.shields.io/badge/Platform-Windows_10_%2F_11_(x64)-111111?style=flat-square" alt="Windows 10 and 11, x64" />
-    <img src="https://img.shields.io/badge/Version-1.0.9.0-111111?style=flat-square" alt="Version 1.0.9.0" />
+    <img src="https://img.shields.io/badge/Version-1.1.0.0-111111?style=flat-square" alt="Version 1.1.0.0" />
     <img src="https://img.shields.io/badge/License-Non--Commercial_Only-111111?style=flat-square" alt="Non-commercial use only" />
   </p>
 
@@ -63,15 +63,26 @@ Full video file: [`docs/media/ayn-brag.mp4`](docs/media/ayn-brag.mp4)
 
 | Area | What Ayn does |
 |---|---|
-| **Notch UI** | Monochrome/glass WPF notch (`#000000` / `#FFFFFF` / Glass theme options), hover/click to expand, tappable notifications, Home grid (up to six widgets you arrange). |
-| **Assistant** | Sticky left chat rail, local AI chat, push-to-talk voice (`Alt + V`), deterministic voice commands (open pages, log water, start/skip break) that work without any model, grounded/read-only agent tools with notch approval for the command tool. |
+| **Notch UI** | Monochrome/glass WPF notch (`#000000` / `#FFFFFF` / Glass theme options), hover/click to expand, alerts shown on the notch pill (tap to open the right page; a Windows notification only when the notch can't show it), Home grid (up to six widgets you arrange). |
+| **Assistant** | Sticky left chat rail, local AI chat, push-to-talk voice (`Alt + V`) in English and Bangla (on Auto, a Bangla or Banglish request gets a Bengali reply read by the Bangla voice), deterministic voice commands (open pages, log water, start/skip break) that work without any model, grounded/read-only agent tools with notch approval for the command tool. |
 | **Routines** | Break timer (presets 2/5/10/15 min; 1–120 min), water log (default 2500 ml target), lunch/dinner reminders, Salat times computed on-device (no web API). |
 | **Productivity** | Clipboard history, Notes, To-Do, Clock/Weather, Shelf, Links, Units, Screen Time, System, Files, QR & Wi‑Fi sharing, AI Coding launcher. |
 | **Phone transfer (Drop)** | LAN Drop (`Ayn.exe --drop-host`) for sending files from a phone on the same private network via QR + 4-digit PIN (runs only while active). |
 | **Local-first memory** | User memory is stored locally (`%LOCALAPPDATA%\Ayn\memory\user-memory.json`) and is only saved when the user states/edits it. |
-| **Install/deploy** | Per-user MSI, no admin rights required. Silent deploy supported: `msiexec /i Ayn-Setup-v1.0.9.msi /qn /norestart DISABLEROLLBACK=1`. |
+| **Install/deploy** | Per-user MSI, no admin rights required. Silent deploy supported: `msiexec /i Ayn-Setup-v1.1.0.msi /qn /norestart DISABLEROLLBACK=1`. |
 
 **Network use (only when used/enabled):** weather (Open-Meteo, wttr.in fallback), model/runtime downloads (with consent), Gmail/calendar sync, and Drop while running. No Ayn server, no account, no telemetry, no cloud AI.
+
+### What's new in 1.1.0
+
+- **Notifications stay on the notch.** Break, voice and reminder alerts no longer open the whole widget panel; they show on the notch pill.
+- **Bangla voice.** Banglish requests get Bengali replies spoken by the Bangla voice instead of the English one; temperatures are read as words; Ayn tells you once if the Bangla voice isn't downloaded.
+- **Setup tour.** The AI model, Gmail and Calendar steps scroll, so their download buttons (including the Bangla voice) are reachable; the Gmail "Test & Connect" button is shown in full.
+- **System widget.** On PCs without a battery the power card shows just "AC power".
+- **Security hardening.** Twelve audit findings fixed: stricter agent sandbox, a per-launch key for the local AI server, a hardened Drop host, encrypted calendar caches, safer backups and more.
+- **Behaviour changes.** Calendar links must be `https://` or `webcal://`; backups leave out clipboard text unless you turn it on; received programs and scripts are shown in Explorer instead of run.
+
+Full notes: [`1.1.0.md`](1.1.0.md).
 
 ## Architecture (at a glance)
 
@@ -146,8 +157,11 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 | **Local-first processing** | No Ayn server, no account, no telemetry, no cloud AI. AI chat/voice runs locally (with optional model/runtime downloads by consent). |
 | **Secrets at rest** | Credentials/tokens are DPAPI-encrypted (`CurrentUser`) in `%LOCALAPPDATA%\Ayn\vault.dat` (not written to settings/logs). |
 | **Child process safety** | `AynProcessWrapper`/validated start info: allowed `.exe` roots, no shell, no NUL/line-break args, secret-like env vars removed, output capped, timeout kill tree. |
-| **Local AI runtime** | `llama-server.exe` binds to `127.0.0.1` on a free port and is tied to Ayn's lifetime. |
-| **Drop (LAN transfer)** | Runs only while active; private-network checks, 4-digit PIN, transfer limits/lockout protections; host runs as `Ayn.exe --drop-host`. |
+| **Local AI runtime** | `llama-server.exe` binds to `127.0.0.1` on a free port, needs a random API key created at each launch (only Ayn can call it), and is tied to Ayn's lifetime. |
+| **Agent tools** | Sandboxed PowerShell allows only read-only commands with exact parameters. After a tool reads outside data (mail, calendar, notes), tools that change something are refused for the rest of that turn. |
+| **Calendar feeds** | Feed addresses must be `https://` (or `webcal://`); cached events are DPAPI-encrypted; downloads are capped at 8 MB. |
+| **Backups** | Clipboard text history is left out unless you turn it on (backups are not encrypted). A backup whose shelf points at network shares or device paths is refused. |
+| **Drop (LAN transfer)** | Runs only while active; private-network checks, 4-digit PIN, the session locks to the first phone that connects, stalled connections are dropped, 16 GB per session and a 1 GB free-space reserve, received files are marked as from another device (Mark-of-the-Web) and programs are shown in Explorer instead of run. Transfers use plain HTTP on your LAN: use Drop only on Wi-Fi you trust. Host runs as `Ayn.exe --drop-host`. |
 | **User memory** | Stored locally at `%LOCALAPPDATA%\Ayn\memory\user-memory.json`; saved only when user explicitly asks/edits; sensitive-data filtering applies. |
 | **Voice/commands** | Voice audio is processed locally (Whisper/System.Speech paths as configured). Deterministic commands do not require a model. |
 
@@ -155,14 +169,14 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 
 ## Install
 
-1. Download the latest MSI: [Ayn-Setup-v1.0.9.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.0.9.msi).
+1. Download the latest MSI: [Ayn-Setup-v1.1.0.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.0.msi).
 2. Run it (per-user install, no admin required).
 3. Launch Ayn from the Start Menu.
 
 Silent install:
 
 ```powershell
-msiexec /i Ayn-Setup-v1.0.9.msi /qn /norestart DISABLEROLLBACK=1
+msiexec /i Ayn-Setup-v1.1.0.msi /qn /norestart DISABLEROLLBACK=1
 ```
 
 ## Build / Installer / Storage / CLI

@@ -50,8 +50,14 @@ public sealed class DropHostSession : IDisposable
     public const int MaxHeaderBytes = 8192;
 
     private const int MaxConcurrentConnections = 8;
+    // One address may hold only half the slots, so a single LAN device cannot lock the phone out.
+    private const int MaxConnectionsPerAddress = 4;
+    // Received files in one session, together, and the free space always left on the save drive.
+    public const long MaxSessionBytes = 16L * 1024 * 1024 * 1024;
+    public const long MinFreeBytesAfterUpload = 1L * 1024 * 1024 * 1024;
     private const int CopyBufferBytes = 81920;
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan HeaderTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan SentGrace = TimeSpan.FromMilliseconds(1500);
     private static readonly HashSet<string> ReservedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
@@ -74,6 +80,11 @@ public sealed class DropHostSession : IDisposable
     private string _pin = "";
     private int _wrongPins;
     private int _uploads;
+    private long _receivedBytes;
+    private readonly Dictionary<IPAddress, int> _perAddress = new Dictionary<IPAddress, int>();
+    // The first device that presents the token. Later requests from any other address are refused, so a token
+    // (and PIN) read off the network cannot be replayed from a second device.
+    private IPAddress _client;
     private bool _connected;
     private bool _finished;
 
@@ -231,29 +242,76 @@ public sealed class DropHostSession : IDisposable
     {
         using (client)
         {
-            if (!_connections.Wait(0)) return;
+            var remote = (client.Client.RemoteEndPoint as IPEndPoint)?.Address;
+            if (remote == null || !TryEnterAddress(remote)) return;
             try
             {
-                var stream = client.GetStream();
-                stream.ReadTimeout = (int)IdleTimeout.TotalMilliseconds;
-                stream.WriteTimeout = (int)IdleTimeout.TotalMilliseconds;
-                var head = await ReadHeadAsync(stream).ConfigureAwait(false);
-                if (head == null)
+                if (!_connections.Wait(0)) return;
+                // NetworkStream.ReadTimeout only applies to synchronous reads, so every async read gets a deadline.
+                using var idle = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                try
                 {
-                    await WriteTextAsync(stream, 400, "Bad Request", "Bad request.").ConfigureAwait(false);
-                    return;
+                    var stream = client.GetStream();
+                    stream.WriteTimeout = (int)IdleTimeout.TotalMilliseconds;
+                    idle.CancelAfter(HeaderTimeout);
+                    var head = await ReadHeadAsync(stream, idle.Token).ConfigureAwait(false);
+                    if (head == null)
+                    {
+                        await WriteTextAsync(stream, 400, "Bad Request", "Bad request.").ConfigureAwait(false);
+                        return;
+                    }
+                    head.Remote = remote;
+                    head.Idle = idle;
+                    await RouteAsync(head, stream).ConfigureAwait(false);
+                    await DrainAsync(stream, head).ConfigureAwait(false);
                 }
-                await RouteAsync(head, stream).ConfigureAwait(false);
-                await DrainAsync(stream, head).ConfigureAwait(false);
-            }
-            catch (Exception)
-            {
-                // A dropped phone connection is normal; nothing to report to the user.
+                catch (Exception)
+                {
+                    // A dropped or stalled phone connection is normal; nothing to report to the user.
+                }
+                finally
+                {
+                    _connections.Release();
+                }
             }
             finally
             {
-                _connections.Release();
+                LeaveAddress(remote);
             }
+        }
+    }
+
+    private bool TryEnterAddress(IPAddress remote)
+    {
+        lock (_gate)
+        {
+            if (_client != null && !_client.Equals(remote)) return false;
+            _perAddress.TryGetValue(remote, out int count);
+            if (count >= MaxConnectionsPerAddress) return false;
+            _perAddress[remote] = count + 1;
+            return true;
+        }
+    }
+
+    private void LeaveAddress(IPAddress remote)
+    {
+        lock (_gate)
+        {
+            if (_perAddress.TryGetValue(remote, out int count))
+            {
+                if (count <= 1) _perAddress.Remove(remote);
+                else _perAddress[remote] = count - 1;
+            }
+        }
+    }
+
+    /// <summary>Binds the session to the first address with a valid token. False when another device already holds it.</summary>
+    private bool BindClient(IPAddress remote)
+    {
+        lock (_gate)
+        {
+            if (_client == null) _client = remote;
+            return _client.Equals(remote);
         }
     }
 
@@ -279,7 +337,7 @@ public sealed class DropHostSession : IDisposable
 
         var segments = head.Target.Split('?')[0].Split('/');
         // Expected: "", token, rest...
-        if (segments.Length < 2 || segments[0].Length != 0 || !TokenMatches(segments[1]))
+        if (segments.Length < 2 || segments[0].Length != 0 || !TokenMatches(segments[1]) || !BindClient(head.Remote))
         {
             await WriteTextAsync(stream, 404, "Not Found", "Not found.").ConfigureAwait(false);
             return;
@@ -418,6 +476,17 @@ public sealed class DropHostSession : IDisposable
         {
             head.Headers.TryGetValue("X-Pin", out var givenPin);
             string given = NormalizePin(givenPin);
+            bool alreadyLocked;
+            lock (_gate)
+            {
+                alreadyLocked = _wrongPins >= MaxPinAttempts;
+            }
+            // After the last allowed try no PIN is compared at all, so requests racing the shutdown cannot keep guessing.
+            if (alreadyLocked)
+            {
+                await WriteTextAsync(stream, 403, "Forbidden", "Too many wrong PINs. Start Drop again on your PC.").ConfigureAwait(false);
+                return;
+            }
             if (!FixedEquals(given, _pin))
             {
                 int wrong;
@@ -430,9 +499,10 @@ public sealed class DropHostSession : IDisposable
                 }
                 if (locked)
                 {
+                    // End the session first: the body discard below can take seconds.
+                    Finish("error", "Too many wrong PIN attempts. Start Drop again.");
                     await DiscardBodyAsync(stream, head).ConfigureAwait(false);
                     await WriteTextAsync(stream, 403, "Forbidden", "Too many wrong PINs. Start Drop again on your PC.").ConfigureAwait(false);
-                    Finish("error", "Too many wrong PIN attempts. Start Drop again.");
                     return;
                 }
                 // Read and discard the body first. Answering before the client has finished sending makes the
@@ -462,6 +532,11 @@ public sealed class DropHostSession : IDisposable
             await WriteTextAsync(stream, 413, "Payload Too Large", "File is too large for Drop.").ConfigureAwait(false);
             return;
         }
+        if (!ReserveSpace(length))
+        {
+            await WriteTextAsync(stream, 507, "Insufficient Storage", "Not enough free space on the PC for this file.").ConfigureAwait(false);
+            return;
+        }
 
         head.Headers.TryGetValue("X-Name", out var rawName);
         string name = SafeFileName(Uri.UnescapeDataString(rawName ?? ""));
@@ -480,11 +555,12 @@ public sealed class DropHostSession : IDisposable
         {
             using (var fs = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferBytes, FileOptions.Asynchronous))
             {
-                await CopyBodyAsync(stream, fs, length, name, index).ConfigureAwait(false);
+                await CopyBodyAsync(stream, fs, length, name, index, head.Idle).ConfigureAwait(false);
                 head.BodyRead = length;
             }
             string finalPath = MoveToUniquePath(temp, folder, name);
             saved = true;
+            MarkFromPhone(finalPath);
             _emit(new Dictionary<string, object> { { "kind", "received" }, { "path", finalPath } });
             await WriteTextAsync(stream, 200, "OK", "Saved.").ConfigureAwait(false);
         }
@@ -493,11 +569,51 @@ public sealed class DropHostSession : IDisposable
             if (!saved)
             {
                 TryDelete(temp);
+                lock (_gate)
+                {
+                    _receivedBytes -= length;
+                }
             }
         }
     }
 
-    private async Task CopyBodyAsync(Stream source, Stream target, long length, string name, int index)
+    /// <summary>Counts an upload against the session limit and checks the drive keeps a free-space reserve.</summary>
+    private bool ReserveSpace(long length)
+    {
+        long free;
+        try
+        {
+            free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(_config.SaveFolder))).AvailableFreeSpace;
+        }
+        catch (Exception)
+        {
+            free = long.MaxValue;
+        }
+        lock (_gate)
+        {
+            if (_receivedBytes + length > MaxSessionBytes) return false;
+            if (free - length < MinFreeBytesAfterUpload) return false;
+            _receivedBytes += length;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Marks a received file as coming from another device (Mark-of-the-Web, internet zone), so SmartScreen and
+    /// Office Protected View check it before it runs. Drives without alternate data streams (FAT, exFAT) are skipped.
+    /// </summary>
+    internal static void MarkFromPhone(string path)
+    {
+        try
+        {
+            File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n");
+        }
+        catch (Exception)
+        {
+        }
+    }
+
+    private async Task CopyBodyAsync(Stream source, Stream target, long length, string name, int index, CancellationTokenSource idle)
     {
         var buffer = new byte[CopyBufferBytes];
         var clock = Stopwatch.StartNew();
@@ -507,7 +623,8 @@ public sealed class DropHostSession : IDisposable
         int lastPercent = -1;
         while (remaining > 0)
         {
-            int read = await source.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining)).ConfigureAwait(false);
+            idle?.CancelAfter(IdleTimeout);
+            int read = await source.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining), idle?.Token ?? CancellationToken.None).ConfigureAwait(false);
             if (read == 0) throw new EndOfStreamException("The phone stopped sending early.");
             await target.WriteAsync(buffer, 0, read).ConfigureAwait(false);
             remaining -= read;
@@ -587,7 +704,9 @@ public sealed class DropHostSession : IDisposable
         var sb = new StringBuilder(name.Length);
         foreach (char c in name)
         {
-            sb.Append(c < ' ' || Array.IndexOf(invalid, c) >= 0 ? '_' : c);
+            // Format characters (right-to-left override, zero-width) can make "x\u202Efdp.exe" display as "xexe.pdf".
+            bool hidden = char.GetUnicodeCategory(c) == UnicodeCategory.Format;
+            sb.Append(c < ' ' || hidden || Array.IndexOf(invalid, c) >= 0 ? '_' : c);
         }
         name = sb.ToString().Trim().TrimEnd('.');
         if (name.Length == 0) name = "file";
@@ -597,7 +716,7 @@ public sealed class DropHostSession : IDisposable
             if (ext.Length > 20) ext = "";
             name = name.Substring(0, 150 - ext.Length) + ext;
         }
-        if (ReservedNames.Contains(Path.GetFileNameWithoutExtension(name)))
+        if (ReservedNames.Contains(Path.GetFileNameWithoutExtension(name).TrimEnd(' ', '.')))
         {
             name = "_" + name;
         }
@@ -639,19 +758,20 @@ public sealed class DropHostSession : IDisposable
         var buffer = new byte[8192];
         while (remaining > 0)
         {
-            int read = await stream.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining)).ConfigureAwait(false);
+            head.Idle?.CancelAfter(IdleTimeout);
+            int read = await stream.ReadAsync(buffer, 0, (int)Math.Min(buffer.Length, remaining), head.Idle?.Token ?? CancellationToken.None).ConfigureAwait(false);
             if (read == 0) break;
             remaining -= read;
         }
     }
 
-    private static async Task<RequestHead> ReadHeadAsync(Stream stream)
+    private static async Task<RequestHead> ReadHeadAsync(Stream stream, CancellationToken ct)
     {
         var bytes = new List<byte>(512);
         var one = new byte[1];
         while (true)
         {
-            int read = await stream.ReadAsync(one, 0, 1).ConfigureAwait(false);
+            int read = await stream.ReadAsync(one, 0, 1, ct).ConfigureAwait(false);
             if (read == 0) return null;
             bytes.Add(one[0]);
             if (bytes.Count > MaxHeaderBytes) return null;
@@ -784,6 +904,9 @@ public sealed class DropHostSession : IDisposable
         public Dictionary<string, string> Headers { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         /// <summary>Bytes of the request body already read; the rest is drained before the connection closes.</summary>
         public long BodyRead { get; set; }
+        public IPAddress Remote { get; set; }
+        /// <summary>Deadline for the next read; restarted before each read of the body.</summary>
+        public CancellationTokenSource Idle { get; set; }
     }
 
     /// <summary>

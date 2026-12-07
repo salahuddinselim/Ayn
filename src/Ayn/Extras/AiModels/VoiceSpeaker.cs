@@ -38,6 +38,8 @@ public static class VoiceSpeaker
     /// <summary>The Kokoro voice for replies, from the Reply voice setting.</summary>
     public static string VoiceName => AynExtrasService.Instance.Config.ReplyVoice == "male" ? "am_michael" : "af_heart";
 
+    private static int _toldBanglaMissing;
+
     public static void Speak(string text)
     {
         if (string.IsNullOrWhiteSpace(text) || IsMuted()) return;
@@ -73,6 +75,11 @@ public static class VoiceSpeaker
                 if (!SpeakWithWindowsVoice(spoken, "bn"))
                 {
                     VoiceLog.Info("Reply is in Bengali and the Bangla voice is not downloaded. Download it in Settings > AI Models.");
+                    // Say it once per run, on the notch: a reply that is silently not spoken looks like a broken voice.
+                    if (System.Threading.Interlocked.Exchange(ref _toldBanglaMissing, 1) == 0)
+                    {
+                        CapsuleWindow.ShowToast("Bangla voice not installed", "Download it in Settings > AI Models to hear Bangla replies.");
+                    }
                 }
                 return;
             }

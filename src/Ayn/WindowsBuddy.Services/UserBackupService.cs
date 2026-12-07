@@ -237,7 +237,7 @@ public static class UserBackupService
 		return "VAYLI-CLIP-DPAPI1:" + Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text), null, DataProtectionScope.CurrentUser));
 	}
 
-	public static Bundle Capture(bool images, bool shelfFiles)
+	public static Bundle Capture(bool images, bool shelfFiles, bool clipboardText = false)
 	{
 		Bundle bundle = new Bundle();
 		List<string> list = new List<string>(ContentFiles);
@@ -265,7 +265,8 @@ public static class UserBackupService
 			if (item == "clipboard\\history.json")
 			{
 				List<ClipboardItem> source = Json().Deserialize<List<ClipboardItem>>(DecodeClipboard(text2));
-				source = source.Where((ClipboardItem c) => c != null && (images || c.ItemType != "image")).ToList();
+				// The backup is not encrypted, so copied text (which can hold passwords and codes) is only included on request.
+				source = source.Where((ClipboardItem c) => c != null && (c.ItemType == "image" ? images : clipboardText)).ToList();
 				foreach (ClipboardItem item2 in source)
 				{
 					if (item2.ItemType == "image")
@@ -317,13 +318,13 @@ public static class UserBackupService
 		return bundle;
 	}
 
-	public static long Export(string destination, bool images, bool shelfFiles)
+	public static long Export(string destination, bool images, bool shelfFiles, bool clipboardText = false)
 	{
 		if (!PersistenceHelper.FlushForExit())
 		{
 			throw new IOException("Pending data could not be saved. Backup cancelled.");
 		}
-		Bundle bundle = Capture(images, shelfFiles);
+		Bundle bundle = Capture(images, shelfFiles, clipboardText);
 		string text = destination + ".tmp-" + Guid.NewGuid().ToString("N");
 		try
 		{
@@ -491,6 +492,15 @@ public static class UserBackupService
 		}
 	}
 
+	/// <summary>True for a fully qualified local drive path ("C:\...") that is not a program, script or shortcut.</summary>
+	internal static bool IsSafeRestoredShelfPath(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path) || path.Length < 3) return false;
+		if (!char.IsAsciiLetter(path[0]) || path[1] != ':' || (path[2] != '\\' && path[2] != '/')) return false;
+		if (path.IndexOf(':', 2) >= 0 || path.Contains("..", StringComparison.Ordinal)) return false;
+		return !UntrustedFiles.IsRunnable(path);
+	}
+
 	public static void ValidateData(string path, string text, bool storedData = false)
 	{
 		if (!IsDataFile(path) || text == null || (long)text.Length > 67108864L)
@@ -539,6 +549,12 @@ public static class UserBackupService
 			if (shelfStorageDto.Version > 2 || shelfStorageDto.Shelves == null || shelfStorageDto.Shelves.Count == 0 || shelfStorageDto.Shelves.Any((ShelfTabDto t) => t == null || (t.Items == null && t.Paths == null) || (t.Items != null && t.Items.Any((ShelfItemDto i) => i == null || string.IsNullOrWhiteSpace(i.Id) || string.IsNullOrWhiteSpace(i.Path)))) || (shelfStorageDto.Copies != null && shelfStorageDto.Copies.Count > 0))
 			{
 				throw new InvalidDataException("Invalid shelf data.");
+			}
+			// A backup can come from someone else. Shelf entries that point outside Ayn's own copies must be plain local
+			// paths, and never programs or scripts, because the shelf opens an entry with one click.
+			if (!storedData && shelfStorageDto.Shelves.Any((ShelfTabDto t) => (t.Items != null && t.Items.Any((ShelfItemDto i) => !i.Owned && !IsSafeRestoredShelfPath(i.Path))) || (t.Paths != null && t.Paths.Any((string p) => !IsSafeRestoredShelfPath(p)))))
+			{
+				throw new InvalidDataException("The backup's shelf points to network, device or program files.");
 			}
 			break;
 		}

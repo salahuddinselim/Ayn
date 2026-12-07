@@ -14,7 +14,7 @@ public sealed class LlamaCppInferenceProvider : IInferenceProvider, IDisposable
     private readonly HttpClient _http;
     private readonly string _modelId;
 
-    public LlamaCppInferenceProvider(Uri baseAddress, string modelId, HttpMessageHandler? handler = null)
+    public LlamaCppInferenceProvider(Uri baseAddress, string modelId, HttpMessageHandler? handler = null, string? apiKey = null)
     {
         if (baseAddress.Host != "127.0.0.1")
         {
@@ -24,6 +24,10 @@ public sealed class LlamaCppInferenceProvider : IInferenceProvider, IDisposable
         _http = handler == null
             ? new HttpClient { BaseAddress = baseAddress, Timeout = Timeout.InfiniteTimeSpan }
             : new HttpClient(handler, disposeHandler: false) { BaseAddress = baseAddress, Timeout = Timeout.InfiniteTimeSpan };
+        if (!string.IsNullOrEmpty(apiKey))
+        {
+            _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        }
     }
 
     public async IAsyncEnumerable<string> StreamChatAsync(

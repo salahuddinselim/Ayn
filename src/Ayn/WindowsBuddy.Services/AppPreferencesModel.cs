@@ -42,6 +42,9 @@ public class AppPreferencesModel
 
 	public bool BackupIncludeClipboardImages { get; set; }
 
+	/// <summary>Off by default: backups are not encrypted, and copied text can include passwords and codes.</summary>
+	public bool BackupIncludeClipboardHistory { get; set; }
+
 	public bool BackupIncludeShelfFiles { get; set; }
 
 	public double WindowLeft { get; set; }

@@ -119,14 +119,14 @@ public sealed class AynAgentHost : IDisposable
                 if (action == "list") return Task.FromResult(File.Exists(TodoPath) ? File.ReadAllText(TodoPath) : "[]");
                 AddTodo(ReadString(args, "text"));
                 return Task.FromResult("ok");
-            });
+            }, hasSideEffects: true);
         Register("notes_capture", "Append a note", "{\"type\":\"object\",\"properties\":{\"text\":{\"type\":\"string\"}}}",
             (args, _) =>
             {
                 var text = ReadString(args, "text");
                 File.AppendAllText(Path.Combine(_dataDir, "notes.md"), SensitiveDataGate.SanitizeForContext(text) + Environment.NewLine);
                 return Task.FromResult("ok");
-            });
+            }, hasSideEffects: true);
         Register("notes_search", "Search local notes", "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"}}}",
             (args, _) =>
             {
@@ -196,14 +196,14 @@ public sealed class AynAgentHost : IDisposable
                 psi.ArgumentList.Add(command);
                 var ok = SafeProcessRunner.Run(psi, 5000, out var stdout, out var stderr);
                 return Task.FromResult(ok ? SensitiveDataGate.SanitizeForContext(stdout) : "{\"error\":\"timeout\"}");
-            });
+            }, hasSideEffects: true);
     }
 
     private void Register(string name, string description, string schema,
-        Func<JsonElement, CancellationToken, Task<string>> invoke)
+        Func<JsonElement, CancellationToken, Task<string>> invoke, bool hasSideEffects = false)
     {
         using var doc = JsonDocument.Parse(schema);
-        _tools.Register(new AynTool(name, description, doc.RootElement.Clone(), invoke));
+        _tools.Register(new AynTool(name, description, doc.RootElement.Clone(), invoke, hasSideEffects));
     }
 
     private static string ReadString(JsonElement args, string name)

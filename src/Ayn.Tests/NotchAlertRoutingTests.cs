@@ -33,6 +33,27 @@ public class NotchAlertRoutingTests
     }
 
     [Fact]
+    public void GenericAlert_GoesThroughTheNotchRouting_AndFallsBackToAWindowsNotificationOnce()
+    {
+        // ShowToast used to open the whole widget for every alert. It now goes through ReminderDelivery like
+        // mail and calendar: the notch pill when it can show, otherwise one Windows notification.
+        var calls = new System.Collections.Generic.List<string>();
+        var previous = ReminderDelivery.ToastSink;
+        ReminderDelivery.ToastSink = (title, body, _) => calls.Add(title + "|" + body);
+        try
+        {
+            WindowsBuddy.BuddyCapsule.Core.CapsuleWindow.ShowToast("Focus complete", "Time to take a break.",
+                null, ActivityType.BreakReminder, "clock");
+        }
+        finally
+        {
+            ReminderDelivery.ToastSink = previous;
+        }
+        Assert.Equal(new[] { "Focus complete|Time to take a break." }, calls);
+        Assert.StartsWith("windows", ReminderDelivery.LastDecision);
+    }
+
+    [Fact]
     public void MailTap_OpensTheMailDockTab()
     {
         var tool = AynNudgeRouting.ToolFor(ActivityType.MailAlert);

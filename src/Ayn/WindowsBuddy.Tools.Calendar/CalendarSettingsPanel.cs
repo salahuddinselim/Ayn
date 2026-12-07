@@ -275,7 +275,7 @@ internal sealed class CalendarSettingsPanel : Grid
 		border.Margin = new Thickness(0.0, -4.0, 0.0, -4.0);
 		grid3.Children.Add(border);
 		grid.Children.Add(grid3);
-		TextBlock textBlock = BuddyTheme.Text("Add a Google Calendar, Outlook or iCloud link (https://, http:// or webcal://). Read-only · refreshes every 30 minutes · works offline from the last sync.", 11.5, BuddyTheme.Text50, FontWeights.Normal);
+		TextBlock textBlock = BuddyTheme.Text("Add a Google Calendar, Outlook or iCloud link (https:// or webcal://). Read-only · refreshes every 30 minutes · works offline from the last sync.", 11.5, BuddyTheme.Text50, FontWeights.Normal);
 		textBlock.TextWrapping = TextWrapping.Wrap;
 		textBlock.Margin = new Thickness(0.0, 0.0, 0.0, 8.0);
 		Grid.SetRow(textBlock, 1);

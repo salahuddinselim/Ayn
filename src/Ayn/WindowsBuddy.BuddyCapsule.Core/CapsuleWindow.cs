@@ -1723,32 +1723,25 @@ public class CapsuleWindow : Window, INotchSurface
 		});
 	}
 
-	private DispatcherTimer _alertCollapse;
-
 	/// <summary>
-	/// Shows an alert on the Ayn card itself: the notch opens, the message shows, then it closes again after 8 seconds.
-	/// This does not depend on Windows notification settings, so alerts are seen even when notifications are off.
+	/// A notice while the panel is already open. It never opens the panel: alerts belong on the notch pill
+	/// (<see cref="ShowToast"/>), and expanding the widget for every alert hid the notch and stole focus.
 	/// </summary>
-	private void ShowNotchAlert(string title, string message)
+	private void ShowInlineNoticeIfOpen(string title, string message)
 	{
-		if (_editUndo == null) return;
+		if (_editUndo == null || Machine == null || !Machine.IsOpenOrOpening) return;
 		_editUndo.ShowNotice(string.IsNullOrEmpty(title) ? message : title + "  ·  " + message);
-		RequestExpand("Ayn alert");
-		_alertCollapse?.Stop();
-		_alertCollapse = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
-		_alertCollapse.Tick += delegate
-		{
-			_alertCollapse.Stop();
-			RequestCollapse("Ayn alert");
-		};
-		_alertCollapse.Start();
 	}
 
+	/// <summary>
+	/// The Windows notification (tray balloon). Used only as the fallback when the notch cannot show an alert
+	/// (notch off, full-screen app, panel open) or when the user chose Notch + Windows.
+	/// </summary>
 	public void ShowToastNotification(string title, string message, Action onClick = null)
 	{
 		try
 		{
-			ShowNotchAlert(title, message);
+			ShowInlineNoticeIfOpen(title, message);
 			if (_notifyIcon == null)
 			{
 				return;
@@ -1783,7 +1776,8 @@ public class CapsuleWindow : Window, INotchSurface
 		}
 	}
 
-	public static void ShowToast(string title, string message, Action onClick = null)
+	/// <summary>Shows only the Windows notification. <see cref="ReminderDelivery"/> uses it as its fallback.</summary>
+	public static void ShowWindowsNotification(string title, string message, Action onClick = null)
 	{
 		CapsuleWindow inst = Instance;
 		if (inst != null)
@@ -1793,6 +1787,22 @@ public class CapsuleWindow : Window, INotchSurface
 				inst.ShowToastNotification(title, message, onClick);
 			});
 		}
+	}
+
+	/// <summary>
+	/// Shows an alert on the resting notch pill, like mail and calendar alerts. Tapping it opens
+	/// <paramref name="toolId"/> when given. When the notch cannot show it, a Windows notification is used instead.
+	/// </summary>
+	public static void ShowToast(string title, string message, Action onClick = null, ActivityType type = ActivityType.CompanionMessage, string toolId = null)
+	{
+		string shownTitle = string.IsNullOrWhiteSpace(title) ? "Ayn" : title;
+		string shownMessage = message ?? "";
+		WindowsBuddy.BuddyCapsule.Activity.ReminderDelivery.Deliver(type, delegate
+		{
+			PillActivityArbiter.Instance.PublishNudge("alert", type, shownTitle, shownMessage,
+				WindowsBuddy.Extras.AynNudgeRouting.GlyphFor(type), toolId ?? WindowsBuddy.Extras.AynNudgeRouting.ToolFor(type),
+				TimeSpan.FromSeconds(8));
+		}, shownTitle, shownMessage, onClick, alwaysToast: false);
 	}
 
 	/// <summary>

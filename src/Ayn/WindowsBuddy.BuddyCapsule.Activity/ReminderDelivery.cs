@@ -85,7 +85,7 @@ public static class ReminderDelivery
 			}
 			else
 			{
-				CapsuleWindow.ShowToast(toastTitle, toastBody, toastClick);
+				CapsuleWindow.ShowWindowsNotification(toastTitle, toastBody, toastClick);
 			}
 		}
 		catch (Exception ex2)

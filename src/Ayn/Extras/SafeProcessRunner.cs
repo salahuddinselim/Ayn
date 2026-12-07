@@ -70,13 +70,30 @@ public static class SafeProcessRunner
         return exited && process.ExitCode == 0;
     }
 
+    private static string ResolveExecutable(string requested, string name)
+    {
+        var stem = Path.GetFileNameWithoutExtension(name);
+        if (stem.Equals("powershell", StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (stem.Equals("netsh", StringComparison.OrdinalIgnoreCase))
+            return Path.Combine(Environment.SystemDirectory, "netsh.exe");
+        return Path.IsPathFullyQualified(requested) && File.Exists(requested) ? requested : null;
+    }
+
     private static bool IsAllowed(ProcessStartInfo startInfo)
     {
         if (startInfo is null || string.IsNullOrWhiteSpace(startInfo.FileName)) return false;
         if (startInfo.Arguments.IndexOfAny(new[] { '\0', '\r', '\n' }) >= 0) return false;
 
-        var name = Path.GetFileName(startInfo.FileName.Trim('"'));
+        var requested = startInfo.FileName.Trim('"');
+        var name = Path.GetFileName(requested);
         if (!AllowedExecutables.Any(a => a.Equals(name, StringComparison.OrdinalIgnoreCase))) return false;
+
+        // A bare name is resolved through the current folder and PATH, where a planted copy could run instead.
+        // Windows tools always run from System32; other programs need a full path to a file that exists.
+        var resolved = ResolveExecutable(requested, name);
+        if (resolved is null) return false;
+        startInfo.FileName = resolved;
 
         foreach (var argument in startInfo.ArgumentList)
         {

@@ -88,7 +88,12 @@ public sealed class AynAgentService
                 if (!ToolCallParser.TryParse(text, out var call)) break;
                 if (call.Name.Equals("finish", StringComparison.OrdinalIgnoreCase)) break;
                 toolCalls.Add(call);
-                var result = await _tools.InvokeAsync(call, ct).ConfigureAwait(false);
+                // Tool results can carry outside text (mail, calendar, notes). Once one is in the
+                // context, a tool that changes something is refused for the rest of the turn, so
+                // injected text cannot chain a read into a write or a command.
+                var result = round > 0 && _tools.TryGet(call.Name, out var tool) && tool.HasSideEffects
+                    ? "{\"error\":\"this tool cannot run after reading other data; ask the user to request it directly\"}"
+                    : await _tools.InvokeAsync(call, ct).ConfigureAwait(false);
                 messages.Add(new AynMessage("assistant", text));
                 messages.Add(new AynMessage("tool", SensitiveDataGate.SanitizeForContext(result)));
                 output.AppendLine();

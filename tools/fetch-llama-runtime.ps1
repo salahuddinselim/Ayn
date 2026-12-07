@@ -11,10 +11,13 @@ $Url    = "https://github.com/ggml-org/llama.cpp/releases/download/$Tag/$Asset"
 
 $root    = Split-Path -Parent $PSScriptRoot
 $target  = Join-Path $root 'src\Ayn\runtime\llama.cpp'
-$work    = Join-Path $env:TEMP "ayn-llama-$Tag"
+# A fresh, unguessable folder: a fixed name in %TEMP% could be pre-created by another program to swap the files
+# between the checksum and the copy.
+$work    = Join-Path $env:TEMP ("ayn-llama-" + [guid]::NewGuid().ToString("N"))
 $zipPath = Join-Path $work $Asset
 
-New-Item -ItemType Directory -Force $work | Out-Null
+New-Item -ItemType Directory $work | Out-Null
+try {
 Invoke-WebRequest -Uri $Url -OutFile $zipPath
 
 $actual = (Get-FileHash $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -28,5 +31,9 @@ Remove-Item $extract -Recurse -Force -ErrorAction SilentlyContinue
 Expand-Archive $zipPath -DestinationPath $extract
 New-Item -ItemType Directory -Force $target | Out-Null
 Copy-Item (Join-Path $extract '*') $target -Recurse -Force
+}
+finally {
+    Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Output "llama.cpp $Tag installed to $target (SHA-256 verified)."

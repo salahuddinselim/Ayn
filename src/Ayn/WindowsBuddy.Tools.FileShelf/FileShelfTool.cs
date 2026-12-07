@@ -3065,6 +3065,12 @@ public class FileShelfTool : IBuddyTool, IFileDropTarget, IEscapeAware
 	{
 		try
 		{
+			// Programs and scripts that came from another device (Drop, downloads) are shown, not run.
+			if (WindowsBuddy.Services.UntrustedFiles.IsRunnable(f.FullPath) && WindowsBuddy.Services.UntrustedFiles.HasInternetZone(f.FullPath))
+			{
+				WindowsBuddy.Services.UntrustedFiles.Reveal(f.FullPath);
+				return;
+			}
 			ProcessStartInfo processStartInfo = new ProcessStartInfo(f.FullPath);
 			processStartInfo.UseShellExecute = true;
 			Process.Start(processStartInfo);

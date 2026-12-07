@@ -28,7 +28,7 @@ public sealed class RuntimeInferenceProvider : IInferenceProvider
     {
         string modelPath = _rules.Validate(_selectModel());
         Uri address = await _runtime.EnsureLoadedAsync(modelPath, _contextTokens, _preferred(), ct).ConfigureAwait(false);
-        using var inner = new LlamaCppInferenceProvider(address, Path.GetFileNameWithoutExtension(modelPath));
+        using var inner = new LlamaCppInferenceProvider(address, Path.GetFileNameWithoutExtension(modelPath), apiKey: _runtime.ApiKey);
         await foreach (var piece in inner.StreamChatAsync(messages, options, ct).ConfigureAwait(false))
         {
             yield return piece;

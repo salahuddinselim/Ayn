@@ -53,30 +53,34 @@ public static class GoogleAuth
             "state=" + state);
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-        // Wait for the browser to come back to 127.0.0.1 (up to 3 minutes).
-        var contextTask = listener.GetContextAsync();
-        var finished = await Task.WhenAny(contextTask, Task.Delay(TimeSpan.FromMinutes(3), ct));
-        if (finished != contextTask) throw new TimeoutException("Sign-in was not finished in the browser.");
-        var ctx = await contextTask;
-
-        var query = ctx.Request.QueryString;
-        string page;
-        string code = query["code"];
-        if (query["state"] != state || string.IsNullOrEmpty(code))
+        // Wait for the browser to come back to 127.0.0.1 (up to 3 minutes). Another local program can hit the port
+        // first, so requests without the right state are answered and ignored until the real redirect arrives.
+        var deadline = Task.Delay(TimeSpan.FromMinutes(3), ct);
+        string code;
+        while (true)
         {
-            page = "Sign-in was cancelled or did not match. You can close this tab.";
-        }
-        else
-        {
-            page = "Ayn is connected. You can close this tab.";
-        }
-        var bytes = Encoding.UTF8.GetBytes("<html><body style='font-family:Segoe UI;padding:40px'><h2>" + page + "</h2></body></html>");
-        ctx.Response.ContentType = "text/html";
-        ctx.Response.ContentLength64 = bytes.Length;
-        await ctx.Response.OutputStream.WriteAsync(bytes, ct);
-        ctx.Response.Close();
+            var contextTask = listener.GetContextAsync();
+            var finished = await Task.WhenAny(contextTask, deadline);
+            if (finished != contextTask) throw new TimeoutException("Sign-in was not finished in the browser.");
+            var ctx = await contextTask;
 
-        if (string.IsNullOrEmpty(code) || query["state"] != state) return false;
+            var query = ctx.Request.QueryString;
+            bool stateMatches = string.Equals(query["state"], state, StringComparison.Ordinal);
+            code = stateMatches ? query["code"] : null;
+            string page = !stateMatches
+                ? "This sign-in link did not come from Ayn. You can close this tab."
+                : string.IsNullOrEmpty(code)
+                    ? "Sign-in was cancelled. You can close this tab."
+                    : "Ayn is connected. You can close this tab.";
+            var bytes = Encoding.UTF8.GetBytes("<html><body style='font-family:Segoe UI;padding:40px'><h2>" + page + "</h2></body></html>");
+            ctx.Response.ContentType = "text/html";
+            ctx.Response.ContentLength64 = bytes.Length;
+            await ctx.Response.OutputStream.WriteAsync(bytes, ct);
+            ctx.Response.Close();
+            if (stateMatches) break;
+        }
+
+        if (string.IsNullOrEmpty(code)) return false;
 
         var form = new Dictionary<string, string>
         {

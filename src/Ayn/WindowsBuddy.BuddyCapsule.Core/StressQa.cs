@@ -460,7 +460,14 @@ public static class StressQa
 	private static void RaiseSystemEvent(string keyField, EventArgs args)
 	{
 		Type typeFromHandle = typeof(SystemEvents);
-		object value = typeFromHandle.GetField(keyField, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+		// .NET Framework named the key fields "OnPowerModeChangedEvent"; .NET 8 names them "s_onPowerModeChangedEvent".
+		FieldInfo field = typeFromHandle.GetField(keyField, BindingFlags.Static | BindingFlags.NonPublic)
+			?? typeFromHandle.GetFields(BindingFlags.Static | BindingFlags.NonPublic).FirstOrDefault((FieldInfo f) => f.Name.EndsWith(keyField, StringComparison.OrdinalIgnoreCase));
+		if (field == null)
+		{
+			throw new MissingFieldException(typeFromHandle.FullName, keyField);
+		}
+		object value = field.GetValue(null);
 		if (_raise == null)
 		{
 			_raise = typeFromHandle.GetMethods(BindingFlags.Static | BindingFlags.NonPublic).First((MethodInfo m) => m.Name == "RaiseEvent" && m.GetParameters().Length == 2 && m.GetParameters()[0].ParameterType == typeof(object));

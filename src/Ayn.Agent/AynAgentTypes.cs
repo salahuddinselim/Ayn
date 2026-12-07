@@ -9,7 +9,8 @@ public sealed record AynTool(
     string Name,
     string Description,
     JsonElement ParametersSchema,
-    Func<JsonElement, CancellationToken, Task<string>> Invoke);
+    Func<JsonElement, CancellationToken, Task<string>> Invoke,
+    bool HasSideEffects = false);
 
 public sealed record ToolCall(string Name, JsonElement Arguments);
 
@@ -86,12 +87,13 @@ public sealed class ToolCallParser
     public static bool TryParse(string text, out ToolCall call)
     {
         call = default!;
-        var start = text.IndexOf('{');
-        var end = text.LastIndexOf('}');
-        if (start < 0 || end <= start) return false;
+        // The whole reply must be the call (bare, or one fenced block). A call buried inside prose,
+        // or quoted from injected content, stays text.
+        var json = Unfence(text.Trim());
+        if (json.Length < 2 || json[0] != '{' || json[^1] != '}') return false;
         try
         {
-            using var doc = JsonDocument.Parse(text[start..(end + 1)]);
+            using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return false;
             if (!root.TryGetProperty("tool", out var name) || name.ValueKind != JsonValueKind.String) return false;
@@ -103,6 +105,19 @@ public sealed class ToolCallParser
         {
             return false;
         }
+    }
+
+    private static string Unfence(string text)
+    {
+        if (!text.StartsWith("```", StringComparison.Ordinal) || !text.EndsWith("```", StringComparison.Ordinal) || text.Length < 6)
+            return text;
+        var inner = text[3..^3];
+        var newline = inner.IndexOf('\n');
+        if (newline < 0) return inner.Trim();
+        var info = inner[..newline].Trim();
+        return info.Length == 0 || info.Equals("json", StringComparison.OrdinalIgnoreCase)
+            ? inner[(newline + 1)..].Trim()
+            : text;
     }
 }
 

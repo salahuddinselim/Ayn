@@ -92,6 +92,51 @@ public class DropHostTests : IDisposable
     }
 
     [Fact]
+    public void Receive_SavedFileIsMarkedAsFromAnotherDevice()
+    {
+        var events = new ConcurrentQueue<IDictionary<string, object>>();
+        var session = Start(Receive(), events);
+        var (status, _, _) = Http(session.Port, "POST", PathOf(session) + "upload", Encoding.UTF8.GetBytes("x"),
+            new Dictionary<string, string> { { "X-Name", "setup.exe" } });
+
+        Assert.Equal(200, status);
+        var path = (string)WaitFor(events, "received")["path"];
+        Assert.Contains("ZoneId=3", File.ReadAllText(path + ":Zone.Identifier"));
+        Assert.True(WindowsBuddy.Services.UntrustedFiles.HasInternetZone(path));
+    }
+
+    [Theory]
+    [InlineData("invoice\u202Efdp.exe", "invoice_fdp.exe")]
+    [InlineData("a\u200Bb.txt", "a_b.txt")]
+    [InlineData("CON .txt", "_CON .txt")]
+    public void SafeFileName_RemovesHiddenFormattingCharacters(string raw, string expected) =>
+        Assert.Equal(expected, DropHostSession.SafeFileName(raw));
+
+    [Theory]
+    [InlineData(@"C:\x\setup.exe", true)]
+    [InlineData(@"C:\x\run.ps1.", true)]
+    [InlineData(@"C:\x\link.lnk", true)]
+    [InlineData(@"C:\x\photo.jpg", false)]
+    [InlineData(@"C:\x\notes.txt", false)]
+    public void UntrustedFiles_KnowsWhichTypesRunCode(string path, bool runnable) =>
+        Assert.Equal(runnable, WindowsBuddy.Services.UntrustedFiles.IsRunnable(path));
+
+    [Fact]
+    public void StalledConnection_IsClosedWithoutAHeader()
+    {
+        var session = Start(Receive(), new ConcurrentQueue<IDictionary<string, object>>());
+        using var client = new TcpClient();
+        client.Connect("127.0.0.1", session.Port);
+        var stream = client.GetStream();
+        stream.ReadTimeout = 20000;
+        // Send nothing. The host must give up on its own instead of holding a connection slot forever.
+        var buffer = new byte[1024];
+        int total = 0, read;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) total += read;
+        Assert.True(total >= 0);
+    }
+
+    [Fact]
     public void SameNameTwice_KeepsBothFiles()
     {
         var events = new ConcurrentQueue<IDictionary<string, object>>();

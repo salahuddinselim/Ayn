@@ -56,7 +56,10 @@ public sealed class ModelInstaller
         Directory.CreateDirectory(_folder);
         string final = FinalPath(spec);
         string partial = PartialPath(spec);
-        if (File.Exists(final) && new FileInfo(final).Length == spec.ExpectedBytes)
+        // A file of the right size may still have been swapped; only a matching hash counts as installed.
+        // A mismatch is quarantined and the download starts again below.
+        if (File.Exists(final) && new FileInfo(final).Length == spec.ExpectedBytes
+            && await VerifyInstalledAsync(spec, ct).ConfigureAwait(false))
         {
             return final;
         }

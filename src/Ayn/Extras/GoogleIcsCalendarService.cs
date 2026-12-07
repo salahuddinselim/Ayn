@@ -57,7 +57,7 @@ public static class CalendarReminderRules
 public sealed class GoogleIcsCalendarService
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-    private static readonly ProductInfoHeaderValue UserAgent = new("Ayn", "1.0.9");
+    private static readonly ProductInfoHeaderValue UserAgent = new("Ayn", "1.1.0");
     private readonly HttpClient _http;
     private readonly CredentialVaultService _vault;
     private readonly string _cachePath;
@@ -173,7 +173,7 @@ public sealed class GoogleIcsCalendarService
         if (string.IsNullOrWhiteSpace(url)) throw new InvalidOperationException("No calendar address is configured.");
         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
-        var ics = await response.Content.ReadAsStringAsync(ct);
+        var ics = await CalendarFeed.ReadCappedAsync(response, ct);
         var events = Parse(ics, DateTime.Now.Date, DateTime.Now.Date.AddDays(7));
         return new CalendarSnapshot(events, DateTimeOffset.UtcNow);
     }

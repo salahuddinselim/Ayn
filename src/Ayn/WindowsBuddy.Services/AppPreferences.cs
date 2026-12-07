@@ -414,6 +414,26 @@ public sealed class AppPreferences : IShutdownParticipant
 		}
 	}
 
+	public bool BackupIncludeClipboardHistory
+	{
+		get
+		{
+			return Read((AppPreferencesModel m) => m.BackupIncludeClipboardHistory);
+		}
+		set
+		{
+			Mutate("BackupIncludeClipboardHistory", delegate(AppPreferencesModel m)
+			{
+				if (m.BackupIncludeClipboardHistory == value)
+				{
+					return false;
+				}
+				m.BackupIncludeClipboardHistory = value;
+				return true;
+			});
+		}
+	}
+
 	public bool BackupIncludeShelfFiles
 	{
 		get

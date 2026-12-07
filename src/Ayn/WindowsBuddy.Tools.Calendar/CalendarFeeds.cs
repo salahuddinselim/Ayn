@@ -147,7 +147,7 @@ public sealed class CalendarFeeds
 			{
 				try
 				{
-					arg = Publish(key, File.ReadAllText(path, Encoding.UTF8), File.GetLastWriteTimeUtc(path));
+					arg = Publish(key, WindowsBuddy.Extras.ProtectedFile.DecryptText(File.ReadAllText(path, Encoding.UTF8)), File.GetLastWriteTimeUtc(path));
 				}
 				catch
 				{
@@ -172,7 +172,8 @@ public sealed class CalendarFeeds
 					{
 						if (Fence.IsCurrent(token))
 						{
-							PersistenceHelper.WriteCacheText(path, fetchResult.Text);
+							// Private feeds hold meeting links and dial-in codes, so the cache is encrypted like the Google ICS cache.
+							PersistenceHelper.WriteCacheText(path, WindowsBuddy.Extras.ProtectedFile.EncryptText(fetchResult.Text));
 						}
 						arg = Publish(key, fetchResult.Text, DateTime.UtcNow);
 					}
@@ -316,7 +317,8 @@ public sealed class CalendarFeeds
 		{
 			return null;
 		}
-		if (result.Scheme != Uri.UriSchemeHttps && result.Scheme != Uri.UriSchemeHttp)
+		// The feed address is a bearer secret, so it is only fetched over https.
+		if (result.Scheme != Uri.UriSchemeHttps)
 		{
 			return null;
 		}

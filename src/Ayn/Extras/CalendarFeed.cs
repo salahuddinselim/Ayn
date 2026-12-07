@@ -21,8 +21,34 @@ public static class CalendarFeed
     public static async Task<List<CalendarEvent>> FetchAsync(string url)
     {
         if (string.IsNullOrWhiteSpace(url)) return new List<CalendarEvent>();
-        var text = await Http.GetStringAsync(url.Trim());
-        return Parse(text);
+        var address = url.Trim();
+        // The address is a bearer secret, so it is never sent over plain http.
+        if (!address.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The calendar address must be an https:// URL.", nameof(url));
+        using var response = await Http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        return Parse(await ReadCappedAsync(response, System.Threading.CancellationToken.None));
+    }
+
+    /// <summary>Largest feed read, the same limit as the calendar subscriptions (8 MB).</summary>
+    public const int MaxFeedBytes = 8 * 1024 * 1024;
+
+    /// <summary>Reads a feed body as UTF-8, failing once it grows past <see cref="MaxFeedBytes"/>.</summary>
+    public static async Task<string> ReadCappedAsync(HttpResponseMessage response, System.Threading.CancellationToken ct)
+    {
+        if (response.Content.Headers.ContentLength > MaxFeedBytes)
+            throw new System.IO.InvalidDataException("The calendar feed is too large.");
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new System.IO.MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            if (buffer.Length + read > MaxFeedBytes)
+                throw new System.IO.InvalidDataException("The calendar feed is too large.");
+            buffer.Write(chunk, 0, read);
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     /// <summary>Parses VEVENT blocks. Handles folded lines, escaped text, UTC (Z) times, and all-day dates.</summary>

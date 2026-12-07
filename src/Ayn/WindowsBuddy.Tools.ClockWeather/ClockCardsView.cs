@@ -276,7 +276,7 @@ internal sealed class ClockCardsView : IDisposable
 				_focusRemainingSeconds = 0;
 				_focusRunning = false;
 				string title = _focusModeLabel + " complete";
-				CapsuleWindow.ShowToast(title, "Time to take a break.");
+				CapsuleWindow.ShowToast(title, "Time to take a break.", null, WindowsBuddy.BuddyCapsule.Activity.ActivityType.BreakReminder, "clock");
 				NotchStatus.Pulse(ThemeTokens.Target(ThemeTokens.Success));
 			}
 		}

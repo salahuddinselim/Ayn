@@ -1768,7 +1768,8 @@ internal static class SettingsPages
 					ctx.Window.IsEnabled = false;
 					bool images = AppPreferences.Instance.BackupIncludeClipboardImages;
 					bool copies = AppPreferences.Instance.BackupIncludeShelfFiles;
-					long size = await Task.Run(() => UserBackupService.Export(dialog.FileName, images, copies));
+					bool clipboardText = AppPreferences.Instance.BackupIncludeClipboardHistory;
+					long size = await Task.Run(() => UserBackupService.Export(dialog.FileName, images, copies, clipboardText));
 					if (ctx.CanUpdateUi)
 					{
 						status.Text = "Backup saved · " + SettingsData.FormatBytes(size);
@@ -1830,7 +1831,10 @@ internal static class SettingsPages
 				SUI.Confirm(ctx.Window, "Couldn’t restore backup", "Your data has been preserved. " + ex.Message, "OK", danger: false);
 			}
 		};
-		page.Children.Add(SUI.Group(SUI.ToggleRow("Include clipboard images", "Text history is always included; password-manager exclusions still apply", AppPreferences.Instance.BackupIncludeClipboardImages, delegate(bool v)
+		page.Children.Add(SUI.Group(SUI.ToggleRow("Include clipboard text history", "Saved unencrypted in the backup file: copied passwords or codes would be readable", AppPreferences.Instance.BackupIncludeClipboardHistory, delegate(bool v)
+		{
+			AppPreferences.Instance.BackupIncludeClipboardHistory = v;
+		}, null, "setting-backup-clipboard-text", () => AppPreferences.Instance.BackupIncludeClipboardHistory), SUI.ToggleRow("Include clipboard images", "Saved unencrypted in the backup file; password-manager exclusions still apply", AppPreferences.Instance.BackupIncludeClipboardImages, delegate(bool v)
 		{
 			AppPreferences.Instance.BackupIncludeClipboardImages = v;
 		}, null, "setting-backup-images", () => AppPreferences.Instance.BackupIncludeClipboardImages), SUI.ToggleRow("Include copies of shelf files", "Otherwise only the list is saved; original files may be unavailable on another PC", AppPreferences.Instance.BackupIncludeShelfFiles, delegate(bool v)

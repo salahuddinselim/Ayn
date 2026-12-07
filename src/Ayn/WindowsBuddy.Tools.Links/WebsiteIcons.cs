@@ -23,9 +23,9 @@ public static class WebsiteIcons
 {
 	private static readonly ConcurrentDictionary<string, Task<ImageSource>> Pending = new ConcurrentDictionary<string, Task<ImageSource>>();
 
-	private static readonly Regex Links = new Regex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+	private static readonly Regex Links = new Regex("<link\\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
-	private static readonly Regex Attributes = new Regex("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", RegexOptions.Compiled);
+	private static readonly Regex Attributes = new Regex("([\\w:-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))", RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
 	public static string CacheFolder => Path.Combine(AppPaths.DataDir, "links", "icons");
 
@@ -95,7 +95,9 @@ public static class WebsiteIcons
 			List<KeyValuePair<Uri, int>> list = new List<KeyValuePair<Uri, int>>();
 			try
 			{
-				string @string = Encoding.UTF8.GetString(Fetch(site, site, stopwatch, 524288));
+				// Icon links live in <head>; scanning only the first 64 KB keeps a hostile page from stalling the parser.
+				byte[] page = Fetch(site, site, stopwatch, 524288);
+				string @string = Encoding.UTF8.GetString(page, 0, Math.Min(page.Length, 65536));
 				foreach (Match item in Links.Matches(@string))
 				{
 					Dictionary<string, string> dictionary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -116,6 +118,9 @@ public static class WebsiteIcons
 				}
 			}
 			catch (WebException)
+			{
+			}
+			catch (RegexMatchTimeoutException)
 			{
 			}
 			list.Add(new KeyValuePair<Uri, int>(new Uri(site.GetLeftPart(UriPartial.Authority) + "/favicon.ico"), int.MinValue));

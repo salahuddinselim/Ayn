@@ -1148,7 +1148,7 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 		textBlock.TextWrapping = TextWrapping.Wrap;
 		textBlock.TextTrimming = TextTrimming.None;
 		stackPanel.Children.Add(textBlock);
-		TextBlock textBlock2 = BuddyTheme.Text(receive ? "Scan the code, then pick photos or files to send to this PC." : "Same Wi-Fi as this PC. Nothing leaves your network.", 11.5, BuddyTheme.Text50, FontWeights.Normal);
+		TextBlock textBlock2 = BuddyTheme.Text(receive ? "Scan the code, then pick files to send. Use only on Wi-Fi you trust: transfers are not encrypted." : "Same Wi-Fi as this PC. Use only on Wi-Fi you trust: transfers are not encrypted.", 11.5, BuddyTheme.Text50, FontWeights.Normal);
 		textBlock2.TextWrapping = TextWrapping.Wrap;
 		textBlock2.TextTrimming = TextTrimming.None;
 		textBlock2.Margin = new Thickness(0.0, 4.0, 0.0, 0.0);
@@ -2320,9 +2320,10 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 				UpdateProgress(Convert.ToInt32(dictionary["percent"]), Number(dictionary, "bytes"), Number(dictionary, "total"), Number(dictionary, "rate"), Number(dictionary, "eta"), dictionary.ContainsKey("name") ? (dictionary["name"] as string) : null, (int)Number(dictionary, "file"), (int)Number(dictionary, "files"));
 				break;
 			case "received":
-				latestReceived = (string)dictionary["path"];
-				// Never trust a helper-supplied path: enforce containment and reparse-point checks.
-				if (!IsSafeReceivedPath(latestReceived)) break;
+				string receivedPath = (string)dictionary["path"];
+				// Never trust a helper-supplied path: enforce containment and reparse-point checks before keeping it.
+				if (!IsSafeReceivedPath(receivedPath)) break;
+				latestReceived = receivedPath;
 				received.Add(latestReceived);
 				incomingPercent = -1;
 				FileShelfService.Instance.AddFiles(new string[1] { latestReceived });
@@ -2397,6 +2398,12 @@ public sealed class DropTool : IBuddyTool, IFileDropTarget, IEscapeAware
 			if (folder)
 			{
 				Process.Start("explorer.exe", "/select,\"" + latestReceived + "\"");
+				return;
+			}
+			// A file from the phone that would run code is shown in Explorer instead of being run.
+			if (UntrustedFiles.IsRunnable(latestReceived))
+			{
+				UntrustedFiles.Reveal(latestReceived);
 				return;
 			}
 			ProcessStartInfo processStartInfo = new ProcessStartInfo(latestReceived);

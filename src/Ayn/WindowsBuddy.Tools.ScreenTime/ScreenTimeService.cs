@@ -807,7 +807,7 @@ public class ScreenTimeService
 		{
 			try
 			{
-				CapsuleWindow.ShowToast("Daily limit reached", text);
+				CapsuleWindow.ShowWindowsNotification("Daily limit reached", text);
 			}
 			catch
 			{

@@ -95,17 +95,32 @@ public sealed class InferenceRuntimeManager : IDisposable
     /// <summary>The address of the running server. Only meaningful while <see cref="State"/> is Ready.</summary>
     public Uri BaseAddress => new("http://127.0.0.1:" + _port.ToString(CultureInfo.InvariantCulture) + "/");
 
+    /// <summary>
+    /// A random key for this run, passed to llama-server as --api-key. Loopback is reachable by every local process and,
+    /// through fetch(), by web pages, so requests without the key are refused. /health stays open for the readiness probe.
+    /// </summary>
+    public string ApiKey { get; } = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+
     /// <summary>The command-line arguments for a model. Each value is its own argument, so no shell parses them.</summary>
-    public static IReadOnlyList<string> BuildArguments(string modelPath, int port, int contextTokens, int threads, int gpuLayers = 0) => new[]
+    public static IReadOnlyList<string> BuildArguments(string modelPath, int port, int contextTokens, int threads, int gpuLayers = 0, string? apiKey = null)
     {
-        "-m", modelPath,
-        "--host", "127.0.0.1",
-        "--port", port.ToString(CultureInfo.InvariantCulture),
-        "-c", contextTokens.ToString(CultureInfo.InvariantCulture),
-        "-t", threads.ToString(CultureInfo.InvariantCulture),
-        "-ngl", gpuLayers.ToString(CultureInfo.InvariantCulture),
-        "--no-webui",
-    };
+        var args = new List<string>
+        {
+            "-m", modelPath,
+            "--host", "127.0.0.1",
+            "--port", port.ToString(CultureInfo.InvariantCulture),
+            "-c", contextTokens.ToString(CultureInfo.InvariantCulture),
+            "-t", threads.ToString(CultureInfo.InvariantCulture),
+            "-ngl", gpuLayers.ToString(CultureInfo.InvariantCulture),
+            "--no-webui",
+        };
+        if (!string.IsNullOrEmpty(apiKey))
+        {
+            args.Add("--api-key");
+            args.Add(apiKey);
+        }
+        return args;
+    }
 
     /// <summary>A port that was free a moment ago on the loopback address. The OS picks it, so no fixed port can clash.</summary>
     public static int ChooseFreePort()
@@ -245,7 +260,7 @@ public sealed class InferenceRuntimeManager : IDisposable
             RedirectStandardError = true,
             WorkingDirectory = directory,
         };
-        foreach (var argument in BuildArguments(modelPath, _port, contextTokens, ThreadCount(), gpuLayers))
+        foreach (var argument in BuildArguments(modelPath, _port, contextTokens, ThreadCount(), gpuLayers, ApiKey))
         {
             startInfo.ArgumentList.Add(argument);
         }

@@ -107,7 +107,7 @@ public sealed class VoiceAssistant : IDisposable
         try
         {
             // The same inference stack as the chat window: one runtime, one provider, loaded on demand.
-            var system = VoiceSystemPrompt + " " + VoiceLanguageRules.ReplyRule(AynExtrasService.Instance.Config.VoiceLanguage);
+            var system = VoiceSystemPrompt + " " + VoiceLanguageRules.ReplyRuleFor(AynExtrasService.Instance.Config.VoiceLanguage, text);
             var reply = await AppInference.AskAsync(system, text, ReplyTokenBudget, ct);
             if (AppInference.Runtime.FallbackReason is { } fallback) VoiceLog.Info("Voice reply used the CPU: " + fallback);
             VoiceLog.Info("Reply from the chat model (" + reply.Length + " characters).");

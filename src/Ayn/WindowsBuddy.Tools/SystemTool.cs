@@ -776,8 +776,9 @@ public class SystemTool : IBuddyTool
 			_batLabel.Text = "Power";
 			_batHero.Text = "AC power";
 			_batBolt.Visibility = Visibility.Collapsed;
-			_batSub.Text = "No battery";
-			_batSub.Visibility = Visibility.Visible;
+			// "AC power" says it already. A "No battery" line next to it ran under the usage half of the card.
+			_batSub.Text = string.Empty;
+			_batSub.Visibility = Visibility.Collapsed;
 			_batHealth.Visibility = Visibility.Collapsed;
 			_batBar.Visibility = Visibility.Collapsed;
 			return;

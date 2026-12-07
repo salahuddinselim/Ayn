@@ -21,6 +21,15 @@ public static class VoiceLanguageRules
     /// The reply-language rule added to the system prompt. Bangla and English lock the reply to that language, so a
     /// reply never switches language partway through. Auto keeps the user's own language.
     /// </summary>
+    /// <summary>
+    /// The reply rule for one spoken request. With Auto, a request heard as Bangla or Banglish gets a Bengali-script
+    /// reply: Banglish has no Bengali letters, so it would otherwise be read aloud by the English voice.
+    /// </summary>
+    public static string ReplyRuleFor(string language, string heard) =>
+        Normalize(language) == Auto && (SpeechText.HasBengali(heard) || Ayn.Agent.BanglishNormalizer.IsLikelyBanglish(heard))
+            ? ReplyRule(Bangla)
+            : ReplyRule(language);
+
     public static string ReplyRule(string language) => Normalize(language) switch
     {
         Bangla => "Reply only in Bengali script, even when the user writes in Banglish or English. Never switch language partway through a reply, and do not translate the user's words into English.",

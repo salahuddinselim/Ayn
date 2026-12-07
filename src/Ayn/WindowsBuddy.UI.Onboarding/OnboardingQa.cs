@@ -229,7 +229,7 @@ public static class OnboardingQa
 				onboardingWindow.Go(4);
 				Pump(500);
 				string aiText = PageText(onboardingWindow);
-				check(aiText.Contains("Local AI model") && aiText.Contains("Download Now") && aiText.Contains("Skip for Later"), "AI model step offers Download Now and Skip for Later (" + aiText.Replace("\n", " | ") + ")");
+				check(aiText.Contains("Local AI model") && (aiText.Contains("Download") || aiText.Contains("Use this model")) && aiText.Contains("Skip for Later"), "AI model step offers Download and Skip for Later (" + aiText.Replace("\n", " | ") + ")");
 				onboardingWindow.Go(7);
 
 				Pump(500);

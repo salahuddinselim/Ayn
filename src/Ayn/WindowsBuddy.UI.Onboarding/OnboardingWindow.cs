@@ -678,7 +678,7 @@ internal sealed class OnboardingWindow : Window
 		return trackedText;
 	}
 
-	private static Grid Frame(string title, string subtitle, UIElement content, UIElement under = null)
+	private static Grid Frame(string title, string subtitle, UIElement content, UIElement under = null, bool scroll = false)
 	{
 		Grid grid = new Grid();
 		grid.RowDefinitions.Add(new RowDefinition
@@ -711,6 +711,39 @@ internal sealed class OnboardingWindow : Window
 			frameworkElement.VerticalAlignment = VerticalAlignment.Top;
 			frameworkElement.HorizontalAlignment = HorizontalAlignment.Center;
 			frameworkElement.Margin = new Thickness(0.0, 8.0, 0.0, 0.0);
+		}
+		if (scroll)
+		{
+			// Tall pages (AI model, Gmail, Calendar) are taller than the space above the footer. Without a scroll
+			// area their lower rows (the Download buttons, the voice downloads, Status) were cut off and unreachable.
+			ScrollViewer scrollViewer = new ScrollViewer
+			{
+				Content = content,
+				VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+				HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+				Focusable = false,
+				Padding = new Thickness(0.0, 0.0, 0.0, 12.0)
+			};
+			// The app's scrollbars stay hidden until used, so a soft fade at the bottom edge shows there is more below.
+			Color bg = (ThemeTokens.Bg as SolidColorBrush)?.Color ?? Colors.Black;
+			Border fade = new Border
+			{
+				Height = 36.0,
+				VerticalAlignment = VerticalAlignment.Bottom,
+				IsHitTestVisible = false,
+				Visibility = Visibility.Collapsed,
+				Background = new LinearGradientBrush(Color.FromArgb(0, bg.R, bg.G, bg.B), bg, 90.0)
+			};
+			scrollViewer.ScrollChanged += delegate
+			{
+				fade.Visibility = (scrollViewer.ScrollableHeight - scrollViewer.VerticalOffset > 1.0) ? Visibility.Visible : Visibility.Collapsed;
+			};
+			Grid scrollHost = new Grid();
+			scrollHost.Children.Add(scrollViewer);
+			scrollHost.Children.Add(fade);
+			Grid.SetRow(scrollHost, 1);
+			grid.Children.Add(scrollHost);
+			return grid;
 		}
 		Grid.SetRow(content, 1);
 		grid.Children.Add(content);
@@ -1537,7 +1570,7 @@ internal sealed class OnboardingWindow : Window
 				"Bangla voice", "Speaks Bengali replies. About 8 MB. Female or male, chosen in Settings."));
 
 			ShowChosen();
-			return new Page { View = Frame("Local AI model", "Optional. Pick what fits this PC", stack) };
+			return new Page { View = Frame("Local AI model", "Optional. Pick what fits this PC", stack, scroll: true) };
 		}
 
 		/// <summary>One optional model download with its own status: used for the speech model and the natural voice.</summary>
@@ -1620,20 +1653,20 @@ internal sealed class OnboardingWindow : Window
 		status.TextWrapping = TextWrapping.Wrap;
 		status.MaxWidth = 316.0;
 		status.Margin = new Thickness(0.0, 6.0, 0.0, 0.0);
-		var passwordLine = new StackPanel { Orientation = Orientation.Horizontal };
-		// The label must fit whole: no fixed width, and at least 130 px so "Test & Connect" is never cut.
+		// The password box and the button do not fit side by side in the row's control column (about 276 px), which
+		// cut "Test & Connect" in half. The button goes on its own line under the password box, at its natural width.
 		connect.Width = double.NaN;
 		connect.MinWidth = 130.0;
-		connect.Margin = new Thickness(12.0, 0.0, 0.0, 0.0);
-		passwordLine.Children.Add(PasswordFrame(password, "16-character App Password", 170.0));
-		passwordLine.Children.Add(connect);
+		connect.HorizontalAlignment = HorizontalAlignment.Left;
+		connect.Margin = new Thickness(0.0, 8.0, 0.0, 0.0);
 		var passwordControls = new StackPanel();
-		passwordControls.Children.Add(passwordLine);
+		passwordControls.Children.Add(PasswordFrame(password, "16-character App Password", 270.0));
+		passwordControls.Children.Add(connect);
 		passwordControls.Children.Add(status);
 		stack.Children.Add(SUI.Group(
 			SUI.Row("Gmail address", "Your Google sign-in address", address),
 			SUI.Row("App Password", "2-Step Verification first, then create one for Mail. Stored encrypted on this PC only.", passwordControls)));
-		return new Page { View = Frame("Connect Gmail", "Optional — no Google sign-in or client ID needed", stack) };
+		return new Page { View = Frame("Connect Gmail", "Optional — no Google sign-in or client ID needed", stack, scroll: true) };
 	}
 
 	/// <summary>Optional, skippable: connect a private Google Calendar iCal address.</summary>
@@ -1696,7 +1729,7 @@ internal sealed class OnboardingWindow : Window
 		icsNote.TextWrapping = TextWrapping.Wrap;
 		icsNote.Margin = new Thickness(24.0, 12.0, 24.0, 16.0);
 		stack.Children.Add(icsNote);
-		return new Page { View = Frame("Connect Google Calendar", "Optional — a private iCal link is enough", stack) };
+		return new Page { View = Frame("Connect Google Calendar", "Optional — a private iCal link is enough", stack, scroll: true) };
 	}
 
 	private Page ReadyPage()

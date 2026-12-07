@@ -18,6 +18,7 @@ public static class SpeechText
     private static readonly Regex Markup = new(@"[*_`~#>|]+", RegexOptions.Compiled);
     private static readonly Regex Symbols = new(@"[\p{So}\p{Cs}]", RegexOptions.Compiled);
     private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
+    private static readonly Regex Degrees = new(@"([0-9০-৯])\s*°\s*([CcFf])?", RegexOptions.Compiled);
     private static readonly Regex BengaliScript = new(@"[\u0980-\u09FF]", RegexOptions.Compiled);
 
     public static bool HasBengali(string text) => !string.IsNullOrEmpty(text) && BengaliScript.IsMatch(text);
@@ -30,6 +31,11 @@ public static class SpeechText
         s = Url.Replace(s, " ");
         s = Bullet.Replace(s, "");
         s = Markup.Replace(s, " ");
+        // The degree sign is a symbol and would be dropped, leaving "31 C" read as a letter.
+        bool bengali = HasBengali(s);
+        s = Degrees.Replace(s, m => m.Groups[1].Value + (m.Groups[2].Value.ToUpperInvariant() == "F"
+            ? (bengali ? " ডিগ্রি ফারেনহাইট" : " degrees Fahrenheit")
+            : (bengali ? " ডিগ্রি সেলসিয়াস" : " degrees Celsius")));
         s = Symbols.Replace(s, " ");
         s = Spaces.Replace(s, " ").Trim();
         return Cap(s);

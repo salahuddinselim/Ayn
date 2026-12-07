@@ -36,6 +36,18 @@ public class InferenceRuntimeTests
     }
 
     [Fact]
+    public void Server_RequiresAPerRunApiKey()
+    {
+        using var a = new InferenceRuntimeManager(Path.GetTempPath());
+        using var b = new InferenceRuntimeManager(Path.GetTempPath());
+        Assert.Equal(64, a.ApiKey.Length);
+        Assert.NotEqual(a.ApiKey, b.ApiKey);
+
+        var args = InferenceRuntimeManager.BuildArguments("m.gguf", 50123, 2048, 3, apiKey: a.ApiKey).ToList();
+        Assert.Equal(a.ApiKey, args[args.IndexOf("--api-key") + 1]);
+    }
+
+    [Fact]
     public void FreePort_IsAUsablePortNumber()
     {
         int port = InferenceRuntimeManager.ChooseFreePort();
