@@ -9,6 +9,8 @@ public static class AynSafeShutdown
     {
         var watch = Stopwatch.StartNew();
         Invoke(() => AynExtrasService.Instance.Dispose(), watch);
+        // Declining the agreement must leave the profile as it was: nothing was set up, so there is nothing to save.
+        if (!WindowsBuddy.Services.EulaAgreement.IsAccepted) return;
         Invoke(() => AynExtrasService.Instance.Config.Save(), watch);
     }
 

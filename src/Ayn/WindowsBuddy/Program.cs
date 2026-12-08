@@ -343,6 +343,22 @@ public class Program
 					msgApp.Run(msgWin);
 					return 0;
 				}
+				if (command == "resting-layout-qa")
+				{
+					ToolRegistry.Instance.ForceEnableCapsule();
+					Application qaAppR = new Application();
+					AttachDispatcherExceptionBoundary(qaAppR);
+					CapsuleWindow qaWinR = new CapsuleWindow();
+					qaWinR.ContentRendered += delegate
+					{
+						qaAppR.Dispatcher.BeginInvoke(DispatcherPriority.Background, (Action)delegate
+						{
+							RestingLayoutQa.Run(qaWinR, (args.Length > 1) ? args[1] : null);
+						});
+					};
+					qaAppR.Run(qaWinR);
+					return 1;
+				}
 				if (command == "run-notch-qa" || command == "test-live-notch")
 				{
 					ToolRegistry.Instance.ForceEnableCapsule();
@@ -414,7 +430,7 @@ public class Program
 				string firstRunFile = Path.Combine(localAppData, AppPaths.FolderName, "firstrun.done");
 				bool hasLaunchedBefore = StartupService.HasLaunchedBefore;
 				bool flag2 = (!File.Exists(firstRunFile) && !hasLaunchedBefore && command != "capsule" && command != "reset-notch" && command != "relaunch") || command == "firstrun" || command == "setup";
-				bool eulaAccepted = true;
+				bool eulaAccepted = EulaAgreement.IsAccepted;
 				bool initFirstLaunch = flag || command == "firstrun" || command == "setup";
 				if (initFirstLaunch && eulaAccepted)
 				{
@@ -722,6 +738,7 @@ public class Program
 		case "drop-ring-qa":
 		case "test-live-notch":
 		case "run-notch-qa":
+		case "resting-layout-qa":
 		case "run-message-qa":
 		case "message-qa":
 			return true;

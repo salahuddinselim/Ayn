@@ -461,34 +461,28 @@ internal sealed class SettingsWindow : Window
 		var cfg = WindowsBuddy.Extras.AynExtrasService.Instance.Config;
 		var fill = ThemeTokens.Target(ThemeTokens.GlassFill);
 		var deep = ThemeTokens.Target(ThemeTokens.Bg);
-		// "Outer frame opacity" (0-40% slider) drives the window frost: 0% -> 80%, 40% -> 100%.
-		// A 55% floor still applies when "Settings window" transparency is pushed toward 100%,
-		// so Settings text never becomes unreadable over busy wallpapers.
-		// Glass uses a real acrylic blur behind the window, so its frost is thinner and the blur shows through.
-		// Other themes keep the solid-ish frost.
-		var glass = IsGlassTheme();
-		var t = Math.Clamp(cfg.GlassOuterOpacity / 0.40, 0.0, 1.0);
-		var frame = glass ? 0.40 + 0.10 * t : 0.80 + 0.20 * t;
-		var visible = Math.Max(glass ? 0.35 : 0.45, frame * (1.0 - cfg.SettingsTransparency / 100.0));
+		// Dark themes keep a light frost (84%) so a hint of the wallpaper shows. The White theme is solid, so it reads
+		// as white rather than a grey wash. The "Settings window" transparency slider still applies to both, with a
+		// 45% floor so Settings text never becomes unreadable over busy wallpapers.
+		var frame = ThemeTokens.Current?.IsLight == true ? 1.0 : 0.84;
+		var visible = Math.Max(0.45, frame * (1.0 - cfg.SettingsTransparency / 100.0));
 		var alpha = (byte)Math.Round(255.0 * Math.Min(1.0, visible));
-		_contentFill.Color = System.Windows.Media.Color.FromArgb(alpha, fill.R, fill.G, fill.B);
-		_sidebarFill.Color = System.Windows.Media.Color.FromArgb(glass ? (byte)Math.Min(255, alpha + 25) : alpha, deep.R, deep.G, deep.B);
+		var content = ThemeTokens.Current?.IsLight == true ? System.Windows.Media.Colors.White : fill;
+		_contentFill.Color = System.Windows.Media.Color.FromArgb(alpha, content.R, content.G, content.B);
+		_sidebarFill.Color = System.Windows.Media.Color.FromArgb(alpha, deep.R, deep.G, deep.B);
 		if (_contentGrid != null) _contentGrid.Background = _contentFill;
 		if (_sidebarBorder != null) _sidebarBorder.Background = _sidebarFill;
 		ApplyAcrylicForTheme();
 	}
 
-	private static bool IsGlassTheme() => string.Equals(ThemeTokens.Current?.Id, "Glass", StringComparison.OrdinalIgnoreCase);
-
-	/// <summary>Frosted acrylic blur behind the window for the Glass theme; off for every other theme.</summary>
+	/// <summary>Turns off the acrylic blur behind the window. Only the removed Glass appearance used it.</summary>
 	private void ApplyAcrylicForTheme()
 	{
 		try
 		{
 			IntPtr handle = new WindowInteropHelper(this).Handle;
 			if (handle == IntPtr.Zero) return;
-			// ABGR tint: about 35% white frost for Glass.
-			SetAcrylic(handle, IsGlassTheme() ? 0x59FFFFFFu : 0u, IsGlassTheme());
+			SetAcrylic(handle, 0u, false);
 		}
 		catch
 		{
@@ -549,10 +543,9 @@ internal sealed class SettingsWindow : Window
 			ApplyAcrylicForTheme();
 			int value = 2;
 			DwmSetWindowAttribute(handle, 33, ref value, 4);
-			bool glass = string.Equals(NotchConfig.Instance.AppTheme, "Glass", StringComparison.OrdinalIgnoreCase);
-			int backdrop = glass ? 2 : 0;
+			int backdrop = 0;
 			DwmSetWindowAttribute(handle, 38, ref backdrop, 4);
-			int value2 = glass ? 14205408 : 2236962;
+			int value2 = 2236962;
 			DwmSetWindowAttribute(handle, 34, ref value2, 4);
 		}
 		catch

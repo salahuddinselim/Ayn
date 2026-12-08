@@ -185,7 +185,10 @@ public sealed class HomeWidgetCard : WidgetCard
 			}));
 			transport.Children.Add(Transport("Play or pause", "play", delegate
 			{
+				// Show the new state at once; Windows reports the change a moment later and the card refreshes then.
+				bool wasPlaying = MediaService.Instance.View?.Playing ?? false;
 				MediaService.Instance.TogglePlayPause();
+				ShowPlayState((Button)transport.Children[1], !wasPlaying);
 			}));
 			transport.Children.Add(Transport("Next", "next", delegate
 			{
@@ -237,9 +240,20 @@ public sealed class HomeWidgetCard : WidgetCard
 		Set(Name(id), "Add to Home for a quick glance", null);
 	}
 
+	/// <summary>
+	/// Shows pause while playing and play while paused. The glyph is filled: outlined 14 px play and pause glyphs
+	/// looked alike, so people could not tell whether music was playing.
+	/// </summary>
+	private static void ShowPlayState(Button button, bool playing)
+	{
+		button.Content = FluentIcons.Create(playing ? "pause" : "play", 14.0, ThemeTokens.Text, filled: true);
+		button.ToolTip = BuddyTooltip.Create(playing ? "Pause" : "Play");
+		AutomationProperties.SetName(button, "Now Playing " + (playing ? "Pause" : "Play"));
+	}
+
 	private Button Transport(string name, string icon, Action run)
 	{
-		FrameworkElement frameworkElement = FluentIcons.Create((icon == "previous") ? "next" : icon, 14.0, ThemeTokens.Text, filled: false);
+		FrameworkElement frameworkElement = FluentIcons.Create((icon == "previous") ? "next" : icon, 14.0, ThemeTokens.Text, filled: icon == "play");
 		if (icon == "previous")
 		{
 			frameworkElement.RenderTransformOrigin = new Point(0.5, 0.5);
@@ -560,7 +574,7 @@ public sealed class HomeWidgetCard : WidgetCard
 			case "music":
 			{
 				MediaViewState view = MediaService.Instance.View;
-				Set(view.Present ? view.Title : "Nothing playing", view.Present ? view.Artist : "Play music in any app", null, empty: true);
+				Set(view.Present ? view.Title : "Nothing playing", view.Present ? WindowsBuddy.BuddyCapsule.UI.MediaControlsView.Subtitle(view.Playing, view.Artist) : "Play music in any app", null, empty: true);
 				transport.Visibility = Visibility.Visible;
 				// The buttons are always shown. They are enabled only when Windows reports a media session to control.
 				transport.IsEnabled = true;
@@ -569,8 +583,7 @@ public sealed class HomeWidgetCard : WidgetCard
 					hero.Opacity = 1.0;
 					hero.Margin = new Thickness(48.0, 24.0, 0.0, 0.0);
 					secondary.Margin = new Thickness(48.0, 45.0, 0.0, 0.0);
-					Button button = (Button)transport.Children[1];
-					button.Content = FluentIcons.Create(view.Playing ? "pause" : "play", 14.0, ThemeTokens.Text, filled: false);
+					ShowPlayState((Button)transport.Children[1], view.Playing);
 					Border border = new Border();
 					border.Width = 40.0;
 					border.Height = 40.0;

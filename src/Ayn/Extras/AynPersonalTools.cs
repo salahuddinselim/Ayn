@@ -276,38 +276,34 @@ public sealed class BreaksTool : AynPersonalToolBase
             BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.Hand
         };
+        // The active button is filled with the text colour, so its label uses the inverse colour: black on a dark
+        // theme's white fill, white on the White theme's dark fill. A fixed black label vanished on light themes.
         button.Style = SurfaceStyle(
             active ? ThemeTokens.Text : ThemeTokens.Surface2,
-            active ? System.Windows.Media.Brushes.Black : ThemeTokens.Text,
+            active ? ThemeTokens.Inverse : ThemeTokens.Text,
             ThemeTokens.Border);
         button.Template = RoundedButtonTemplate();
         button.Click += (_, _) => action();
         return button;
     }
 
-    /// <summary>Disabled buttons keep a dark surface with muted text. The default disabled look turned them solid white.</summary>
-    internal static readonly System.Windows.Media.Brush DisabledSurface = Frozen(0x1A, 0x1A, 0x1A);
-    internal static readonly System.Windows.Media.Brush DisabledBorder = Frozen(0x2E, 0x2E, 0x2E);
-    internal static readonly System.Windows.Media.Brush DisabledText = Frozen(0x66, 0x66, 0x66);
-
-    private static System.Windows.Media.Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
-
     /// <summary>A button style with an explicit disabled state, so IsEnabled=false never shows a white fill.</summary>
+    /// <remarks>
+    /// The colours are bound (<see cref="ThemeTokens.Ref"/>), never set directly: WPF freezes a brush placed in a
+    /// style when the style seals, and these are the shared theme brushes. Setting them froze Text, Surface2, Border
+    /// and Selection for the whole app the first time Breaks or Salat opened, so later theme changes left white text
+    /// on the light theme. The disabled look also follows the theme instead of fixed dark greys.
+    /// </remarks>
     internal static Style SurfaceStyle(System.Windows.Media.Brush background, System.Windows.Media.Brush foreground, System.Windows.Media.Brush border)
     {
         var style = new Style(typeof(Button));
-        style.Setters.Add(new Setter(Control.BackgroundProperty, background));
-        style.Setters.Add(new Setter(Control.ForegroundProperty, foreground));
-        style.Setters.Add(new Setter(Control.BorderBrushProperty, border));
+        style.Setters.Add(new Setter(Control.BackgroundProperty, ThemeTokens.Ref(background)));
+        style.Setters.Add(new Setter(Control.ForegroundProperty, ThemeTokens.Ref(foreground)));
+        style.Setters.Add(new Setter(Control.BorderBrushProperty, ThemeTokens.Ref(border)));
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
-        disabled.Setters.Add(new Setter(Control.BackgroundProperty, DisabledSurface));
-        disabled.Setters.Add(new Setter(Control.ForegroundProperty, DisabledText));
-        disabled.Setters.Add(new Setter(Control.BorderBrushProperty, DisabledBorder));
+        disabled.Setters.Add(new Setter(Control.BackgroundProperty, ThemeTokens.Ref(ThemeTokens.Surface3)));
+        disabled.Setters.Add(new Setter(Control.ForegroundProperty, ThemeTokens.Ref(ThemeTokens.TextDisabled)));
+        disabled.Setters.Add(new Setter(Control.BorderBrushProperty, ThemeTokens.Ref(ThemeTokens.Border)));
         style.Triggers.Add(disabled);
         return style;
     }
@@ -465,7 +461,8 @@ public sealed class SalatTool : AynPersonalToolBase
             Padding = new Thickness(8, 3, 8, 3),
             FontSize = 11,
             Background = active ? ThemeTokens.Text : ThemeTokens.Selection,
-            Foreground = active ? System.Windows.Media.Brushes.Black : ThemeTokens.Text,
+            // Inverse on the text-coloured fill, so the active label reads on light and dark themes alike.
+            Foreground = active ? ThemeTokens.Inverse : ThemeTokens.Text,
             BorderThickness = new Thickness(0),
             Cursor = System.Windows.Input.Cursors.Hand,
         };

@@ -28,11 +28,6 @@ public sealed class AynExtrasConfig
     public string City { get; set; } = "Dhaka";
     public string Country { get; set; } = "Bangladesh";
 
-    public double GlassOuterOpacity { get; set; } = 0.08;
-    public double GlassCardOpacity { get; set; } = 0.55;
-    public double GlassBlur { get; set; } = 16;
-    public double GlassBorderOpacity { get; set; } = 0.20;
-
     // Google (Calendar + Gmail): signed in through the browser with OAuth (PKCE, loopback redirect).
     // The client ID identifies this app to Google; it is not a secret. The refresh token is DPAPI-encrypted on this PC.
     public string GoogleClientId { get; set; } = "";

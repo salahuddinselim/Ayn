@@ -106,6 +106,18 @@ public static class ModelAdvisor
         return string.Join(" · ", parts);
     }
 
+    /// <summary>
+    /// For Bangla voice: the chat model that answers best in Bengali script. Small models often reply in English or
+    /// Banglish, which the Bangla voice cannot speak.
+    /// </summary>
+    public static LocalModel BanglaChatModel => AiModelCatalog.Qwen3B;
+
+    /// <summary>A hint to show when Bangla is the speech language and the chosen chat model is weak in Bengali. Null when it is fine.</summary>
+    public static string BanglaChatHint(LocalModel chosen) =>
+        chosen == null || chosen.Id == BanglaChatModel.Id
+            ? null
+            : "For Bangla replies, " + BanglaChatModel.Name + " answers in Bengali far more reliably than " + chosen.Name + ".";
+
     private static string Speed(LocalModel m) => m.Id switch
     {
         "qwen2.5-0.5b" => "Speed: fastest of the chat models. Replies come quickly on a CPU, even on older laptops.",

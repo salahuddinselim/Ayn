@@ -130,7 +130,8 @@ public sealed class MediaControlsView : Grid
 		_remaining.HorizontalAlignment = HorizontalAlignment.Right;
 		AynType.Tabular(_elapsed);
 		AynType.Tabular(_remaining);
-		_controls = new MediaTransportControls(BuddyTheme.Text92)
+		// Play/pause is a round button in the text colour with an inverse glyph, like the active dock item.
+		_controls = new MediaTransportControls(BuddyTheme.Text92, 24.0, ThemeTokens.Text, ThemeTokens.Inverse)
 		{
 			HorizontalAlignment = HorizontalAlignment.Center,
 			VerticalAlignment = VerticalAlignment.Center
@@ -156,6 +157,13 @@ public sealed class MediaControlsView : Grid
 		return string.Format(CultureInfo.InvariantCulture, "{0}:{1:00}:{2:00}", (int)timeSpan.TotalHours, timeSpan.Minutes, timeSpan.Seconds);
 	}
 
+	/// <summary>The line under the title: the artist while playing, "Paused · artist" (or "Paused") while paused.</summary>
+	public static string Subtitle(bool playing, string artist)
+	{
+		if (playing) return artist ?? "";
+		return string.IsNullOrWhiteSpace(artist) ? "Paused" : "Paused · " + artist;
+	}
+
 	public void Refresh(MediaViewState state)
 	{
 		_controls.Update(state);
@@ -165,9 +173,11 @@ public sealed class MediaControlsView : Grid
 			{
 				_title.Text = state.Title ?? "Now playing";
 			}
-			if (_artist.Text != (state.Artist ?? ""))
+			// While paused the line says so, so the state reads without looking at the button.
+			string artistLine = Subtitle(state.Playing, state.Artist);
+			if (_artist.Text != artistLine)
 			{
-				_artist.Text = state.Artist ?? "";
+				_artist.Text = artistLine;
 			}
 			if (!object.ReferenceEquals(_artShown, state.Artwork) || (_art.Child == null && state.Artwork == null))
 			{
@@ -176,7 +186,8 @@ public sealed class MediaControlsView : Grid
 				{
 					Stretch = Stretch.UniformToFill
 				} : BuddyTheme.Control);
-				_art.Child = ((state.Artwork != null) ? null : FluentIcons.Create("play", 12.0, BuddyTheme.Text50, filled: false));
+				// A music note, not a play triangle: the triangle here was read as the play state even while music played.
+				_art.Child = ((state.Artwork != null) ? null : FluentIcons.Create("music_note", 14.0, BuddyTheme.Text50, filled: true));
 			}
 			double num = state.Timeline.RemainingSeconds(DateTime.UtcNow);
 			double num2 = state.Timeline.Progress(DateTime.UtcNow);

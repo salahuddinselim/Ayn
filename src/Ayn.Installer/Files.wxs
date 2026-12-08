@@ -122,10 +122,10 @@
       <File Id="fil40" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\MisakiSharp.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp41" Guid="*">
-      <File Id="fil41" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore_amd64_amd64_8.0.3426.52217.dll" KeyPath="yes" />
+      <File Id="fil41" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp42" Guid="*">
-      <File Id="fil42" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore.dll" KeyPath="yes" />
+      <File Id="fil42" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore_amd64_amd64_8.0.3426.52217.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp43" Guid="*">
       <File Id="fil43" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordbi.dll" KeyPath="yes" />
@@ -170,16 +170,16 @@
       <File Id="fil56" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\NumSharp.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp57" Guid="*">
-      <File Id="fil57" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.dll" KeyPath="yes" />
+      <File Id="fil57" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp58" Guid="*">
-      <File Id="fil58" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.lib" KeyPath="yes" />
+      <File Id="fil58" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.lib" KeyPath="yes" />
     </Component>
     <Component Id="cmp59" Guid="*">
-      <File Id="fil59" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.dll" KeyPath="yes" />
+      <File Id="fil59" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp60" Guid="*">
-      <File Id="fil60" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.lib" KeyPath="yes" />
+      <File Id="fil60" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.lib" KeyPath="yes" />
     </Component>
     <Component Id="cmp61" Guid="*">
       <File Id="fil61" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\OpenTK.Audio.OpenAL.dll" KeyPath="yes" />
@@ -2674,179 +2674,189 @@
         <Component Id="cmp910" Guid="*">
           <File Id="fil910" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x64\whisper.dll" KeyPath="yes" />
         </Component>
+        <Directory Id="dir910" Name="native">
+          <Directory Id="dir911" Name="avx">
+          </Directory>
+          <Directory Id="dir912" Name="avx2">
+          </Directory>
+          <Directory Id="dir913" Name="avx512">
+          </Directory>
+          <Directory Id="dir914" Name="noavx">
+          </Directory>
+        </Directory>
       </Directory>
-      <Directory Id="dir910" Name="win-x86">
-        <Component Id="cmp912" Guid="*">
-          <File Id="fil912" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-base-whisper.dll" KeyPath="yes" />
+      <Directory Id="dir915" Name="win-x86">
+        <Component Id="cmp917" Guid="*">
+          <File Id="fil917" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-base-whisper.dll" KeyPath="yes" />
         </Component>
-        <Component Id="cmp913" Guid="*">
-          <File Id="fil913" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-cpu-whisper.dll" KeyPath="yes" />
+        <Component Id="cmp918" Guid="*">
+          <File Id="fil918" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-cpu-whisper.dll" KeyPath="yes" />
         </Component>
-        <Component Id="cmp914" Guid="*">
-          <File Id="fil914" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-whisper.dll" KeyPath="yes" />
+        <Component Id="cmp919" Guid="*">
+          <File Id="fil919" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\ggml-whisper.dll" KeyPath="yes" />
         </Component>
-        <Component Id="cmp915" Guid="*">
-          <File Id="fil915" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\whisper.dll" KeyPath="yes" />
+        <Component Id="cmp920" Guid="*">
+          <File Id="fil920" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\runtimes\win-x86\whisper.dll" KeyPath="yes" />
         </Component>
       </Directory>
     </Directory>
-    <Directory Id="dir915" Name="tr">
-      <Component Id="cmp917" Guid="*">
-        <File Id="fil917" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp918" Guid="*">
-        <File Id="fil918" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationCore.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp919" Guid="*">
-        <File Id="fil919" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationFramework.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp920" Guid="*">
-        <File Id="fil920" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationUI.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp921" Guid="*">
-        <File Id="fil921" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\ReachFramework.resources.dll" KeyPath="yes" />
-      </Component>
+    <Directory Id="dir920" Name="tr">
       <Component Id="cmp922" Guid="*">
-        <File Id="fil922" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
+        <File Id="fil922" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp923" Guid="*">
-        <File Id="fil923" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
+        <File Id="fil923" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationCore.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp924" Guid="*">
-        <File Id="fil924" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
+        <File Id="fil924" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationFramework.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp925" Guid="*">
-        <File Id="fil925" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.resources.dll" KeyPath="yes" />
+        <File Id="fil925" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\PresentationUI.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp926" Guid="*">
-        <File Id="fil926" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
+        <File Id="fil926" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\ReachFramework.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp927" Guid="*">
-        <File Id="fil927" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Xaml.resources.dll" KeyPath="yes" />
+        <File Id="fil927" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp928" Guid="*">
-        <File Id="fil928" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationClient.resources.dll" KeyPath="yes" />
+        <File Id="fil928" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp929" Guid="*">
-        <File Id="fil929" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
+        <File Id="fil929" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp930" Guid="*">
-        <File Id="fil930" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationProvider.resources.dll" KeyPath="yes" />
+        <File Id="fil930" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Forms.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp931" Guid="*">
-        <File Id="fil931" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationTypes.resources.dll" KeyPath="yes" />
+        <File Id="fil931" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp932" Guid="*">
-        <File Id="fil932" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\WindowsBase.resources.dll" KeyPath="yes" />
+        <File Id="fil932" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\System.Xaml.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp933" Guid="*">
-        <File Id="fil933" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
+        <File Id="fil933" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationClient.resources.dll" KeyPath="yes" />
       </Component>
-    </Directory>
-    <Directory Id="dir933" Name="zh-Hans">
+      <Component Id="cmp934" Guid="*">
+        <File Id="fil934" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
+      </Component>
       <Component Id="cmp935" Guid="*">
-        <File Id="fil935" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
+        <File Id="fil935" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationProvider.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp936" Guid="*">
-        <File Id="fil936" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationCore.resources.dll" KeyPath="yes" />
+        <File Id="fil936" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\UIAutomationTypes.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp937" Guid="*">
-        <File Id="fil937" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationFramework.resources.dll" KeyPath="yes" />
+        <File Id="fil937" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\WindowsBase.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp938" Guid="*">
-        <File Id="fil938" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationUI.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp939" Guid="*">
-        <File Id="fil939" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\ReachFramework.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp940" Guid="*">
-        <File Id="fil940" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp941" Guid="*">
-        <File Id="fil941" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp942" Guid="*">
-        <File Id="fil942" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp943" Guid="*">
-        <File Id="fil943" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp944" Guid="*">
-        <File Id="fil944" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp945" Guid="*">
-        <File Id="fil945" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Xaml.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp946" Guid="*">
-        <File Id="fil946" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationClient.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp947" Guid="*">
-        <File Id="fil947" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp948" Guid="*">
-        <File Id="fil948" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationProvider.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp949" Guid="*">
-        <File Id="fil949" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationTypes.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp950" Guid="*">
-        <File Id="fil950" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\WindowsBase.resources.dll" KeyPath="yes" />
-      </Component>
-      <Component Id="cmp951" Guid="*">
-        <File Id="fil951" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
+        <File Id="fil938" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\tr\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
       </Component>
     </Directory>
-    <Directory Id="dir951" Name="zh-Hant">
+    <Directory Id="dir938" Name="zh-Hans">
+      <Component Id="cmp940" Guid="*">
+        <File Id="fil940" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp941" Guid="*">
+        <File Id="fil941" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationCore.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp942" Guid="*">
+        <File Id="fil942" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationFramework.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp943" Guid="*">
+        <File Id="fil943" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\PresentationUI.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp944" Guid="*">
+        <File Id="fil944" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\ReachFramework.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp945" Guid="*">
+        <File Id="fil945" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp946" Guid="*">
+        <File Id="fil946" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp947" Guid="*">
+        <File Id="fil947" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp948" Guid="*">
+        <File Id="fil948" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Forms.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp949" Guid="*">
+        <File Id="fil949" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp950" Guid="*">
+        <File Id="fil950" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\System.Xaml.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp951" Guid="*">
+        <File Id="fil951" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationClient.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp952" Guid="*">
+        <File Id="fil952" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
+      </Component>
       <Component Id="cmp953" Guid="*">
-        <File Id="fil953" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
+        <File Id="fil953" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationProvider.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp954" Guid="*">
-        <File Id="fil954" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationCore.resources.dll" KeyPath="yes" />
+        <File Id="fil954" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\UIAutomationTypes.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp955" Guid="*">
-        <File Id="fil955" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationFramework.resources.dll" KeyPath="yes" />
+        <File Id="fil955" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\WindowsBase.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp956" Guid="*">
-        <File Id="fil956" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationUI.resources.dll" KeyPath="yes" />
+        <File Id="fil956" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hans\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
       </Component>
-      <Component Id="cmp957" Guid="*">
-        <File Id="fil957" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\ReachFramework.resources.dll" KeyPath="yes" />
-      </Component>
+    </Directory>
+    <Directory Id="dir956" Name="zh-Hant">
       <Component Id="cmp958" Guid="*">
-        <File Id="fil958" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
+        <File Id="fil958" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\Microsoft.VisualBasic.Forms.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp959" Guid="*">
-        <File Id="fil959" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
+        <File Id="fil959" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationCore.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp960" Guid="*">
-        <File Id="fil960" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
+        <File Id="fil960" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationFramework.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp961" Guid="*">
-        <File Id="fil961" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.resources.dll" KeyPath="yes" />
+        <File Id="fil961" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\PresentationUI.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp962" Guid="*">
-        <File Id="fil962" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
+        <File Id="fil962" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\ReachFramework.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp963" Guid="*">
-        <File Id="fil963" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Xaml.resources.dll" KeyPath="yes" />
+        <File Id="fil963" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Controls.Ribbon.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp964" Guid="*">
-        <File Id="fil964" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationClient.resources.dll" KeyPath="yes" />
+        <File Id="fil964" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.Design.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp965" Guid="*">
-        <File Id="fil965" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
+        <File Id="fil965" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.Primitives.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp966" Guid="*">
-        <File Id="fil966" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationProvider.resources.dll" KeyPath="yes" />
+        <File Id="fil966" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Forms.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp967" Guid="*">
-        <File Id="fil967" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationTypes.resources.dll" KeyPath="yes" />
+        <File Id="fil967" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Windows.Input.Manipulations.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp968" Guid="*">
-        <File Id="fil968" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\WindowsBase.resources.dll" KeyPath="yes" />
+        <File Id="fil968" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\System.Xaml.resources.dll" KeyPath="yes" />
       </Component>
       <Component Id="cmp969" Guid="*">
-        <File Id="fil969" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
+        <File Id="fil969" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationClient.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp970" Guid="*">
+        <File Id="fil970" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationClientSideProviders.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp971" Guid="*">
+        <File Id="fil971" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationProvider.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp972" Guid="*">
+        <File Id="fil972" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\UIAutomationTypes.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp973" Guid="*">
+        <File Id="fil973" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\WindowsBase.resources.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="cmp974" Guid="*">
+        <File Id="fil974" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\zh-Hant\WindowsFormsIntegration.resources.dll" KeyPath="yes" />
       </Component>
     </Directory>
     </DirectoryRef>
@@ -3708,15 +3718,10 @@
       <ComponentRef Id="cmp908" />
       <ComponentRef Id="cmp909" />
       <ComponentRef Id="cmp910" />
-      <ComponentRef Id="cmp912" />
-      <ComponentRef Id="cmp913" />
-      <ComponentRef Id="cmp914" />
-      <ComponentRef Id="cmp915" />
       <ComponentRef Id="cmp917" />
       <ComponentRef Id="cmp918" />
       <ComponentRef Id="cmp919" />
       <ComponentRef Id="cmp920" />
-      <ComponentRef Id="cmp921" />
       <ComponentRef Id="cmp922" />
       <ComponentRef Id="cmp923" />
       <ComponentRef Id="cmp924" />
@@ -3729,11 +3734,11 @@
       <ComponentRef Id="cmp931" />
       <ComponentRef Id="cmp932" />
       <ComponentRef Id="cmp933" />
+      <ComponentRef Id="cmp934" />
       <ComponentRef Id="cmp935" />
       <ComponentRef Id="cmp936" />
       <ComponentRef Id="cmp937" />
       <ComponentRef Id="cmp938" />
-      <ComponentRef Id="cmp939" />
       <ComponentRef Id="cmp940" />
       <ComponentRef Id="cmp941" />
       <ComponentRef Id="cmp942" />
@@ -3746,11 +3751,11 @@
       <ComponentRef Id="cmp949" />
       <ComponentRef Id="cmp950" />
       <ComponentRef Id="cmp951" />
+      <ComponentRef Id="cmp952" />
       <ComponentRef Id="cmp953" />
       <ComponentRef Id="cmp954" />
       <ComponentRef Id="cmp955" />
       <ComponentRef Id="cmp956" />
-      <ComponentRef Id="cmp957" />
       <ComponentRef Id="cmp958" />
       <ComponentRef Id="cmp959" />
       <ComponentRef Id="cmp960" />
@@ -3763,6 +3768,11 @@
       <ComponentRef Id="cmp967" />
       <ComponentRef Id="cmp968" />
       <ComponentRef Id="cmp969" />
+      <ComponentRef Id="cmp970" />
+      <ComponentRef Id="cmp971" />
+      <ComponentRef Id="cmp972" />
+      <ComponentRef Id="cmp973" />
+      <ComponentRef Id="cmp974" />
     </ComponentGroup>
   </Fragment>
 </Wix>

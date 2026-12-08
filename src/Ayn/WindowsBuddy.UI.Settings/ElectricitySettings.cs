@@ -1,3 +1,4 @@
+using WindowsBuddy.BuddyCapsule.Theme;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,9 +48,10 @@ internal static class ElectricitySettings
             Width = 96.0,
             Height = 28.0,
             Text = initial,
-            Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
-            Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+            Background = ThemeTokens.ControlFill,
+            Foreground = ThemeTokens.Text,
+            CaretBrush = ThemeTokens.Text,
+            BorderBrush = ThemeTokens.BorderStrong,
             BorderThickness = new Thickness(1.0),
             Padding = new Thickness(6.0, 4.0, 6.0, 4.0),
             VerticalContentAlignment = VerticalAlignment.Center,

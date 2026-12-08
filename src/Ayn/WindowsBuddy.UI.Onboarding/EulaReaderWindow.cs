@@ -22,6 +22,20 @@ internal sealed class EulaReaderWindow : Window
 
 	private readonly ScrollViewer _scroll;
 
+	private Border _shell;
+
+	private static readonly System.Collections.Generic.HashSet<Window> OpenIn = new System.Collections.Generic.HashSet<Window>();
+
+	/// <summary>
+	/// True while the agreement is shown as a page of <paramref name="window"/>. The window's own keys (Escape =
+	/// decline and exit, Enter = accept) must not act from behind the page.
+	/// </summary>
+	internal static bool IsOpenIn(Window window) => window != null && OpenIn.Contains(window);
+
+	private SButton _done;
+
+	private SClickable _closeX;
+
 	internal ScrollViewer Scroll => _scroll;
 
 	/// <summary>Set when the reader is hosted inside another window. Replaces closing the reader's own window.</summary>
@@ -151,10 +165,13 @@ internal sealed class EulaReaderWindow : Window
 			MinWidth = 96.0
 		};
 		((FrameworkElement)sButton.Child).HorizontalAlignment = HorizontalAlignment.Center;
+		// Dismiss, not Close: when the reader is a page of another window its own window is never shown, and
+		// Close() did nothing there, so the button looked dead.
 		sButton.Click += delegate
 		{
-			Close();
+			Dismiss();
 		};
+		_done = sButton;
 		Grid.SetColumn(sButton, 1);
 		grid2.Children.Add(sButton);
 		Grid.SetRow(grid2, 2);
@@ -187,7 +204,9 @@ internal sealed class EulaReaderWindow : Window
 		};
 		Grid.SetRowSpan(close, 3);
 		grid.Children.Add(close);
+		_closeX = close;
 		shell.Child = grid;
+		_shell = shell;
 		base.Content = shell;
 		AgreementPanel.FitWindow(this, shell, 680.0, 640.0);
 		shell.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
@@ -283,57 +302,58 @@ internal sealed class EulaReaderWindow : Window
 		return textBlock;
 	}
 
-	/// <summary>Centres <paramref name="window"/> on <paramref name="owner"/>, kept inside the usable screen area.</summary>
-	internal static void PlaceOver(Window window, Window owner)
-	{
-		Rect area = SystemParameters.WorkArea;
-		double w = window.ActualWidth;
-		double h = window.ActualHeight;
-		if (w <= 0 || h <= 0) return;
-		double left = owner.Left + (owner.ActualWidth - w) / 2.0;
-		double top = owner.Top + (owner.ActualHeight - h) / 2.0;
-		window.Left = Math.Max(area.Left, Math.Min(left, area.Right - w));
-		window.Top = Math.Max(area.Top, Math.Min(top, area.Bottom - h));
-	}
-
 	/// <summary>
-	/// Shows the agreement inside <paramref name="owner"/>'s own window: the owner's content is covered by a
-	/// dimmed layer with the reader on top, so no second window appears. Close (or Escape) restores the owner.
+	/// Shows the agreement as a page of <paramref name="owner"/>'s own window: it fills the window with the window's
+	/// own background and corners, with "Back" where the window's main button sits, so reading it feels like moving
+	/// to the next page rather than opening a pop-up. Back, the window's close key (Escape) or Alt+Left return to
+	/// the page it was opened from.
 	/// </summary>
 	public static EulaReaderWindow ShowInline(Window owner)
 	{
-		if (owner == null || !(owner.Content is UIElement original))
+		// Never fall back to a separate pop-up window: find the Ayn setup window the link lives in instead.
+		Window hostWindow = owner ?? FindAgreementHost();
+		if (hostWindow == null || !(hostWindow.Content is UIElement original))
 		{
-			ShowFor(owner);
+			TransactionLogger.Warn("Agreement reader: no Ayn window to show it in.");
 			return null;
 		}
+		if (OpenIn.Contains(hostWindow))
+		{
+			return null; // already showing; a double click must not stack a second copy
+		}
+		Grid host = null;
 		try
 		{
 			var reader = new EulaReaderWindow();
 			UIElement body = reader.DetachBody();
-			if (body is FrameworkElement shell)
-			{
-				// Fit the reader inside the owner window instead of its fixed 680 x 640 size.
-				shell.LayoutTransform = null;
-				shell.Width = Math.Max(320.0, Math.Min(W, owner.ActualWidth - 24.0));
-				shell.Height = Math.Max(300.0, Math.Min(H, owner.ActualHeight - 24.0));
-				shell.HorizontalAlignment = HorizontalAlignment.Center;
-				shell.VerticalAlignment = VerticalAlignment.Center;
-			}
-			var host = new Grid();
-			var scrim = new Border { Background = new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)) };
-			var layer = new Grid { Margin = new Thickness(12.0) };
-			layer.Children.Add(body);
-			owner.Content = null;
+			reader.UseAsPage(original as Border);
+			host = new Grid();
+			hostWindow.Content = null;
+			original.Visibility = Visibility.Hidden;
 			host.Children.Add(original);
-			host.Children.Add(scrim);
-			host.Children.Add(layer);
-			owner.Content = host;
+			host.Children.Add(body);
+			hostWindow.Content = host;
 
+			KeyEventHandler keys = null;
+			keys = delegate(object s, KeyEventArgs e)
+			{
+				if (e.Key == Key.Escape || (e.Key == Key.Left && (Keyboard.Modifiers & ModifierKeys.Alt) != 0)
+					|| (e.Key == Key.System && e.SystemKey == Key.Left))
+				{
+					e.Handled = true;
+					reader.Dismissed?.Invoke();
+				}
+			};
+			hostWindow.PreviewKeyDown += keys;
+			OpenIn.Add(hostWindow);
 			reader.Dismissed = delegate
 			{
+				hostWindow.PreviewKeyDown -= keys;
+				OpenIn.Remove(hostWindow);
+				reader.Dismissed = null;
 				host.Children.Clear();
-				owner.Content = original;
+				original.Visibility = Visibility.Visible;
+				hostWindow.Content = original;
 			};
 			reader.Scroll.Dispatcher.BeginInvoke(DispatcherPriority.Input, (Action)delegate
 			{
@@ -344,35 +364,67 @@ internal sealed class EulaReaderWindow : Window
 		catch (Exception ex)
 		{
 			TransactionLogger.Warn("Agreement reader could not open inline: " + ex.Message);
+			// Put the agreement page back exactly as it was, so the window is never left blank.
+			try
+			{
+				host?.Children.Clear();
+				original.Visibility = Visibility.Visible;
+				if (!ReferenceEquals(hostWindow.Content, original))
+				{
+					hostWindow.Content = original;
+				}
+				OpenIn.Remove(hostWindow);
+			}
+			catch
+			{
+			}
 		}
 		return null;
 	}
 
-	public static void ShowFor(Window owner)
+	/// <summary>The visible Ayn setup or agreement window, preferring the active one.</summary>
+	private static Window FindAgreementHost()
 	{
-		try
+		Application app = Application.Current;
+		if (app == null)
 		{
-			EulaReaderWindow eulaReaderWindow = new EulaReaderWindow();
-			if (owner != null && owner.IsVisible)
-			{
-				// Centre on the Ayn window once the reader has been measured. CenterOwner can run before the
-				// window size is known, which put the reader on the wrong side of the screen.
-				eulaReaderWindow.Owner = owner;
-				eulaReaderWindow.WindowStartupLocation = WindowStartupLocation.Manual;
-				eulaReaderWindow.Loaded += delegate
-				{
-					PlaceOver(eulaReaderWindow, owner);
-				};
-			}
-			else
-			{
-				eulaReaderWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-			}
-			eulaReaderWindow.ShowDialog();
+			return null;
 		}
-		catch (Exception ex)
+		Window best = null;
+		foreach (Window w in app.Windows)
 		{
-			TransactionLogger.Warn("Agreement reader could not open: " + ex.Message);
+			if (!(w is OnboardingWindow) && !(w is AgreementWindow) || !w.IsVisible)
+			{
+				continue;
+			}
+			if (w.IsActive)
+			{
+				return w;
+			}
+			best ??= w;
 		}
+		return best;
+	}
+
+	/// <summary>Restyles the reader to fill its host window like one of that window's pages.</summary>
+	private void UseAsPage(Border ownerRoot)
+	{
+		_shell.LayoutTransform = null;
+		_shell.Width = double.NaN;
+		_shell.Height = double.NaN;
+		_shell.HorizontalAlignment = HorizontalAlignment.Stretch;
+		_shell.VerticalAlignment = VerticalAlignment.Stretch;
+		if (ownerRoot != null)
+		{
+			// Same frame as the window itself, so nothing looks like a second layer.
+			_shell.CornerRadius = ownerRoot.CornerRadius;
+			_shell.Background = ownerRoot.Background ?? ThemeTokens.Bg;
+			_shell.BorderBrush = ownerRoot.BorderBrush;
+			_shell.BorderThickness = ownerRoot.BorderThickness;
+		}
+		_closeX.Visibility = Visibility.Collapsed;
+		_done.Text = "Back";
+		_done.ToolTip = "Back to the agreement";
+		AutomationProperties.SetName(_done, "Back");
 	}
 }

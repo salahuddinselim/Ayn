@@ -30,6 +30,11 @@ public sealed class AynUiTests : IDisposable
         Directory.CreateDirectory(profile);
         File.WriteAllText(Path.Combine(profile, "startup.initialized"), "1");
         File.WriteAllText(Path.Combine(profile, "firstrun.done"), "1");
+        // An existing profile that already accepted the End User License Agreement, so Ayn does not stop on the
+        // one-time agreement screen first. (Version 2.1 is the agreement shipped with 1.1.1.)
+        string settings = Path.Combine(profile, "settings");
+        Directory.CreateDirectory(settings);
+        File.WriteAllText(Path.Combine(settings, "app_preferences.json"), "{\"EulaAcceptedVersion\":\"2.1\"}");
     }
 
     public void Dispose()
@@ -85,7 +90,7 @@ public sealed class AynUiTests : IDisposable
     }
 
     [Fact]
-    public void Appearance_offers_all_five_themes()
+    public void Appearance_offers_four_themes_without_glass()
     {
         LaunchSettings();
         var settings = WaitSettings("Appearance");
@@ -97,8 +102,8 @@ public sealed class AynUiTests : IDisposable
         Assert.True(HasName(settings, "Pure Black"), "Pure Black theme card is missing");
         Assert.True(HasName(settings, "Ember Dark"), "Ember Dark theme card is missing");
         Assert.True(HasName(settings, "Vivid"), "Vivid theme card is missing");
-        Assert.True(HasName(settings, "Silver"), "Silver theme card is missing");
-        Assert.True(HasName(settings, "Glass"), "Glass theme card is missing");
+        Assert.True(HasName(settings, "White"), "White theme card is missing");
+        Assert.False(HasName(settings, "Glass"), "The removed Glass theme card is still shown");
     }
 
     [Fact]

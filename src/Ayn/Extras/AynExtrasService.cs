@@ -15,7 +15,7 @@ namespace WindowsBuddy.Extras;
 
 public sealed class AynExtrasService : IDisposable
 {
-    private readonly System.Threading.Timer _reminderTimer;
+    private System.Threading.Timer? _reminderTimer;
     private readonly AynSalatService _salat = new();
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -43,10 +43,22 @@ public sealed class AynExtrasService : IDisposable
 
     private AynExtrasService()
     {
-        _reminderTimer = new System.Threading.Timer(Tick, null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+        // No timer here. The setup tour reads Config before the agreement is accepted; starting reminders then would
+        // write to the profile (weather, routines) even if the user declines. Start() runs once the app really starts.
     }
 
-    public void Start() { }
+    /// <summary>Starts the reminder loop (breaks, meals, Salat). Called once Ayn starts after the agreement is accepted.</summary>
+    public void Start()
+    {
+        if (_reminderTimer != null) return;
+        var timer = new System.Threading.Timer(Tick, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (Interlocked.CompareExchange(ref _reminderTimer, timer, null) != null)
+        {
+            timer.Dispose();
+            return;
+        }
+        timer.Change(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+    }
 
     public void Save() => Config.Save();
 
@@ -285,7 +297,7 @@ public sealed class AynExtrasService : IDisposable
 
     public void Dispose()
     {
-        _reminderTimer.Dispose();
+        _reminderTimer?.Dispose();
         _http.Dispose();
     }
 }

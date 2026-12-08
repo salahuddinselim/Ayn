@@ -484,6 +484,11 @@ internal sealed class OnboardingWindow : Window
 
 	private void OnKey(object sender, KeyEventArgs e)
 	{
+		// The agreement page handles its own keys (Escape goes back), so this window's keys wait until it closes.
+		if (EulaReaderWindow.IsOpenIn(this))
+		{
+			return;
+		}
 		if (_agreementPending)
 		{
 			if (e.Key == Key.Escape)
@@ -1286,12 +1291,11 @@ internal sealed class OnboardingWindow : Window
 		StackPanel stackPanel = new StackPanel();
 		stackPanel.Width = 680.0;
 		StackPanel stackPanel2 = stackPanel;
-		ChoiceCards choiceCards = new ChoiceCards(new ChoiceCards.Option[3]
+		ChoiceCards choiceCards = new ChoiceCards(new ChoiceCards.Option[2]
 		{
 			new ChoiceCards.Option("PureBlack", "Pure Black", "", SettingsPages.ThemePreview("PureBlack")),
-			new ChoiceCards.Option("Silver", "Silver", "", SettingsPages.ThemePreview("Silver")),
-			new ChoiceCards.Option("Glass", "Glass", "", SettingsPages.ThemePreview("Glass"))
-		}, cfg.AppTheme, "Theme", 3);
+			new ChoiceCards.Option("Silver", "White", "", SettingsPages.ThemePreview("Silver"))
+		}, cfg.AppTheme, "Theme", 2);
 		choiceCards.Changed += delegate(string k)
 		{
 			cfg.AppTheme = k;
@@ -1568,6 +1572,8 @@ internal sealed class OnboardingWindow : Window
 				"Natural reply voice", "A more natural voice for spoken answers. Female or male, chosen in Settings."));
 			stack.Children.Add(OptionalModelRow(WindowsBuddy.Extras.AiModels.SpeechCatalog.BanglaVoice,
 				"Bangla voice", "Speaks Bengali replies. About 8 MB. Female or male, chosen in Settings."));
+			stack.Children.Add(OptionalModelRow(WindowsBuddy.Extras.AiModels.SpeechCatalog.WhisperBanglaLarge,
+				"Bangla speech recognition", "Lets Ayn understand Bangla speech. About 550 MB."));
 
 			ShowChosen();
 			return new Page { View = Frame("Local AI model", "Optional. Pick what fits this PC", stack, scroll: true) };

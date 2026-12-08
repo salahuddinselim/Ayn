@@ -57,7 +57,7 @@ public static class CalendarReminderRules
 public sealed class GoogleIcsCalendarService
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-    private static readonly ProductInfoHeaderValue UserAgent = new("Ayn", "1.1.0");
+    private static readonly ProductInfoHeaderValue UserAgent = new("Ayn", "1.1.1");
     private readonly HttpClient _http;
     private readonly CredentialVaultService _vault;
     private readonly string _cachePath;

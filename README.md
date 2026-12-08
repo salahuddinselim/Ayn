@@ -7,8 +7,8 @@
   <p>A small "eye" at the top of your screen: widgets, routines, private LAN phone transfer, and local AI chat/voice — with no Ayn server, no account, and no telemetry.</p>
 
   <p>
-    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.0.msi">
-      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.1.0_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
+    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.1.msi">
+      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.1.1_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
     </a>
     <a href="https://github.com/salahuddinselim/Ayn/releases">
       <img src="https://img.shields.io/badge/GitHub-Latest_Release-222222?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" />
@@ -21,7 +21,7 @@
   <p>
     <img src="https://img.shields.io/badge/.NET-8.0_WPF-111111?style=flat-square" alt=".NET 8 WPF" />
     <img src="https://img.shields.io/badge/Platform-Windows_10_%2F_11_(x64)-111111?style=flat-square" alt="Windows 10 and 11, x64" />
-    <img src="https://img.shields.io/badge/Version-1.1.0.0-111111?style=flat-square" alt="Version 1.1.0.0" />
+    <img src="https://img.shields.io/badge/Version-1.1.1.0-111111?style=flat-square" alt="Version 1.1.1.0" />
     <img src="https://img.shields.io/badge/License-Non--Commercial_Only-111111?style=flat-square" alt="Non-commercial use only" />
   </p>
 
@@ -31,7 +31,17 @@
     <a href="#models-and-local-engines">Models &amp; Local Engines</a> ·
     <a href="#contributing">Contributing</a> ·
     <a href="#security-and-privacy">Security &amp; Privacy</a> ·
-    <a href="#license">License</a>
+    <a href="#license">License</a> ·
+    <a href="#author">Author</a>
+  </p>
+
+  <p>
+    <a href="https://github.com/salahuddinselim">
+      <img src="https://img.shields.io/badge/GitHub-salahuddinselim-111111?style=flat-square&logo=github&logoColor=white" alt="GitHub: salahuddinselim" />
+    </a>
+    <a href="https://salah-uddin-selim.vercel.app/">
+      <img src="https://img.shields.io/badge/Portfolio-salah--uddin--selim.vercel.app-111111?style=flat-square&logo=vercel&logoColor=white" alt="Portfolio: salah-uddin-selim.vercel.app" />
+    </a>
   </p>
 </div>
 
@@ -43,46 +53,56 @@
 
 <a id="demo-video"></a>
 
-A 52-second launch video for **Ayn (العين) v1.0.9.0** (made with the [`/brag`](https://latent-spaces.github.io/brag/) workflow). It highlights the local-first notch UI, Bangla/Banglish/local AI features, privacy-first architecture, and builder credits (Claude + OpenCode).
+A 21-second promo for **Ayn 1.1.1**. Everything in it was captured from the 1.1.1 build and tested in this release: the notch opening on Home, the four looks (Pure Black, Ember Dark, Vivid, White), the new notch position (left, center or right) and the clearer music player.
 
-The preview below plays automatically right here on this page (no clicking or folder browsing needed). Click it to open the full video with sound:
+The preview below plays automatically on this page. Click it to open the full video with sound:
 
-[![Ayn v1.0.9.0 launch video preview — click for full video with sound](docs/media/ayn-brag-preview.gif)](docs/media/ayn-brag.mp4)
+[![Ayn 1.1.1 promo, click for the full video with sound](docs/media/videos/new-v1.1.1/ayn-1.1.1-promo-preview.gif)](docs/media/videos/new-v1.1.1/ayn-1.1.1-promo.mp4)
 
-Full video file: [`docs/media/ayn-brag.mp4`](docs/media/ayn-brag.mp4)
+Full video (MP4, 1920×1080, with sound): [`docs/media/videos/new-v1.1.1/ayn-1.1.1-promo.mp4`](docs/media/videos/new-v1.1.1/ayn-1.1.1-promo.mp4)
 
-> **Why the video did not play in the README before:** GitHub's README renderer strips the HTML `<video>` tag, and a plain link to an `.mp4` only opens the file page. The animated preview above is the part GitHub renders inline on its own.
+> **Why a GIF preview:** GitHub's README renderer removes the HTML `<video>` tag and only opens a linked `.mp4` on its file page, so the animated preview is what plays inline. The MP4 has the sound.
+
+<details>
+<summary>Earlier videos</summary>
+
+- **v1.0.9.0 launch video (52 s):** [preview](docs/media/videos/old-v1.0.9/ayn-brag-preview.gif) · [MP4 with sound](docs/media/videos/old-v1.0.9/ayn-brag.mp4). Made for 1.0.9; some of what it shows has changed since.
+
+</details>
 
 ## Overview
 
 <a id="overview"></a>
 
-**Ayn** (Arabic *العين*, "the eye") is a small notch at the top centre of the Windows screen. Hover or click it to open a panel with widgets, daily routines (water, breaks, meals, Salat prayer times), mail/calendar glances, system/power readouts, and a **local AI chat and voice assistant** that runs on your PC.
+**Ayn** (Arabic *العين*, "the eye") is a small notch at the top of the Windows screen (left, centre or right). Hover or click it to open a panel with widgets, daily routines (water, breaks, meals, Salat prayer times), mail/calendar glances, system/power readouts, and a **local AI chat and voice assistant** that runs on your PC.
 
 ### Key features
 
 | Area | What Ayn does |
 |---|---|
-| **Notch UI** | Monochrome/glass WPF notch (`#000000` / `#FFFFFF` / Glass theme options), hover/click to expand, alerts shown on the notch pill (tap to open the right page; a Windows notification only when the notch can't show it), Home grid (up to six widgets you arrange). |
-| **Assistant** | Sticky left chat rail, local AI chat, push-to-talk voice (`Alt + V`) in English and Bangla (on Auto, a Bangla or Banglish request gets a Bengali reply read by the Bangla voice), deterministic voice commands (open pages, log water, start/skip break) that work without any model, grounded/read-only agent tools with notch approval for the command tool. |
+| **Notch UI** | Monochrome WPF notch with four appearances (Pure Black, Ember Dark, Vivid and White), placed at the top-left, top-centre or top-right of the screen, hover/click to expand, alerts shown on the notch pill (tap to open the right page; a Windows notification only when the notch can't show it), Home grid (up to six widgets you arrange). |
+| **Assistant** | Sticky left chat rail, local AI chat, push-to-talk voice (`Alt + V`) in English, deterministic voice commands (open pages, log water, start/skip break) that work without any model, grounded/read-only agent tools with notch approval for the command tool. |
 | **Routines** | Break timer (presets 2/5/10/15 min; 1–120 min), water log (default 2500 ml target), lunch/dinner reminders, Salat times computed on-device (no web API). |
 | **Productivity** | Clipboard history, Notes, To-Do, Clock/Weather, Shelf, Links, Units, Screen Time, System, Files, QR & Wi‑Fi sharing, AI Coding launcher. |
 | **Phone transfer (Drop)** | LAN Drop (`Ayn.exe --drop-host`) for sending files from a phone on the same private network via QR + 4-digit PIN (runs only while active). |
 | **Local-first memory** | User memory is stored locally (`%LOCALAPPDATA%\Ayn\memory\user-memory.json`) and is only saved when the user states/edits it. |
-| **Install/deploy** | Per-user MSI, no admin rights required. Silent deploy supported: `msiexec /i Ayn-Setup-v1.1.0.msi /qn /norestart DISABLEROLLBACK=1`. |
+| **Install/deploy** | Per-user MSI, no admin rights required. On first run you read and accept the End User License Agreement inside the setup window; nothing starts until you accept. Silent deploy supported: `msiexec /i Ayn-Setup-v1.1.1.msi /qn /norestart DISABLEROLLBACK=1`. |
 
 **Network use (only when used/enabled):** weather (Open-Meteo, wttr.in fallback), model/runtime downloads (with consent), Gmail/calendar sync, and Drop while running. No Ayn server, no account, no telemetry, no cloud AI.
 
-### What's new in 1.1.0
+### What's new in 1.1.1
 
-- **Notifications stay on the notch.** Break, voice and reminder alerts no longer open the whole widget panel; they show on the notch pill.
-- **Bangla voice.** Banglish requests get Bengali replies spoken by the Bangla voice instead of the English one; temperatures are read as words; Ayn tells you once if the Bangla voice isn't downloaded.
-- **Setup tour.** The AI model, Gmail and Calendar steps scroll, so their download buttons (including the Bangla voice) are reachable; the Gmail "Test & Connect" button is shown in full.
-- **System widget.** On PCs without a battery the power card shows just "AC power".
-- **Security hardening.** Twelve audit findings fixed: stricter agent sandbox, a per-launch key for the local AI server, a hardened Drop host, encrypted calendar caches, safer backups and more.
-- **Behaviour changes.** Calendar links must be `https://` or `webcal://`; backups leave out clipboard text unless you turn it on; received programs and scripts are shown in Explorer instead of run.
+- **Notch position.** Settings > Notch > Position puts the notch at the top-left, top-centre or top-right of the screen. It opens fully on screen from any of the three.
+- **Clearer music player.** Play/pause is a filled round button: two bars while playing, a triangle while paused, and the line under the title says "Paused" when it is.
+- **White appearance.** The light appearance is now pure white with near-black text, and every text colour is checked for contrast against white. It was called Silver; a saved Silver setting opens as White.
+- **Glass appearance removed.** The Glass theme and its Glass studio sliders are gone. If Glass was your theme, Ayn opens in White.
+- **Text colours fixed on the light theme.** Opening Breaks & Meals or Salat Times used to lock the shared text colours, so switching to the light theme afterwards left white text on white. Text boxes on those pages now follow the theme too.
+- **Agreement opens in the same window.** On first run, and on the one-time screen existing users see when the agreement changes, the End User License Agreement link opens the agreement as a page of the same window, with a Back button, instead of a pop-up. Back, Escape and Alt+Left return to the agreement; Escape no longer exits Ayn.
+- **The agreement is shown again.** Startup treated the End User License Agreement as already accepted, so a new install skipped it and went straight to the tour. It now opens on the agreement, and existing users who never accepted it see a one-time "Before you continue" screen.
+- **Nothing starts before you accept.** The notch, reminders (breaks, meals, Salat) and clipboard history start only after you accept. Declining leaves no settings or data behind, only Ayn's log files.
+- **Resting layout explained.** "Resting layout" (Corners or Center) arranges the time and battery inside the notch; it was easy to mistake for the notch's position, which is now its own setting.
 
-Full notes: [`1.1.0.md`](1.1.0.md).
+Full notes: [`1.1.1.md`](1.1.1.md). Previous release: [`1.1.0.md`](1.1.0.md).
 
 ## Architecture (at a glance)
 
@@ -92,7 +112,7 @@ Ayn is a **.NET 8 WPF** app for **Windows 10 (build 19041+) and Windows 11, x64*
 Ayn.exe (WPF notch UI, widgets, settings)
  ├─ Ayn.Agent                 chat agent, tool registry, SQLite history, model install/import
  ├─ llama-server.exe          out-of-process llama.cpp, bound to 127.0.0.1 on a free port, tied to Ayn lifetime
- ├─ espeak-ng.exe             out-of-process phonemizer for Bangla voice (GPL-3.0), short-lived per request
+ ├─ espeak-ng.exe             out-of-process phonemizer for the experimental voice components (GPL-3.0), short-lived per request
  ├─ Ayn.exe --drop-host       out-of-process phone-transfer helper (LAN HTTP server, QR + PIN)
  └─ Whisper.net / Kokoro      in-process speech-to-text / text-to-speech (with System.Speech fallback)
 ```
@@ -109,14 +129,17 @@ Ayn's local runtime integration and orchestration are separate from upstream mod
 |---|---|---|---|
 | **llama.cpp** (`llama-server.exe`) | Local LLM inference server started by Ayn for chat/agent runtime | Bound to `127.0.0.1` on a free port; tied to Ayn's lifetime; bundled/runtime-managed by Ayn | MIT (`LICENSE-llama.cpp.txt`) |
 | **Qwen2.5 chat models** (GGUF, user-downloaded/imported) | Local chat model options | Downloaded/imported with consent; stored under Ayn app data (see storage paths below) | Apache-2.0 (per upstream model terms) |
-| **tiny-swara** Bangla voice model | Bangla TTS voice model used with local TTS pipeline | Used locally; model/runtime assets managed by Ayn | Apache-2.0 |
-| **espeak-ng** (`espeak-ng.exe`) | Out-of-process phonemizer for Bangla voice | Short-lived per request; shipped with GPL license/source-offer notices | GPL-3.0 (`LICENSE-GPL-3.0.txt`, `SOURCE-OFFER.txt`) |
+| **tiny-swara** voice model | Experimental text-to-speech voice (not yet fully tested) | Used locally; model/runtime assets managed by Ayn | Apache-2.0 |
+| **espeak-ng** (`espeak-ng.exe`) | Out-of-process phonemizer for the experimental voice | Short-lived per request; shipped with GPL license/source-offer notices | GPL-3.0 (`LICENSE-GPL-3.0.txt`, `SOURCE-OFFER.txt`) |
 | **Whisper.net / whisper.cpp runtime** | Local speech-to-text (push-to-talk / voice input) | Runs locally on PC | MIT (Whisper.net / whisper.cpp) |
-| **Whisper tiny model** | Speech-to-text model | Downloaded/used locally as configured by Ayn | Upstream model license (see upstream notice) |
+| **Whisper tiny model** | Speech-to-text model (English and first listen) | Downloaded/used locally as configured by Ayn | Upstream model license (see upstream notice) |
+| **Whisper large-v3-turbo (5-bit)** | Optional, experimental speech-to-text model (not yet fully tested) | Downloaded only with consent; size and SHA-256 pinned; runs locally | MIT (OpenAI Whisper weights, ggml conversion by whisper.cpp) |
 | **KokoroSharp / Kokoro** | Local text-to-speech (used on AC power; System.Speech fallback on battery) | Runs locally on PC | Upstream licenses |
 | **Local user memory** | Remembers only what user explicitly asks/edits | `%LOCALAPPDATA%\Ayn\memory\user-memory.json` | N/A (local user data) |
 | **Ayn app data** | Settings, vault, caches, model/runtime data | `%LOCALAPPDATA%\SabrWare\Ayn\` | N/A (local app data) |
 
+> **Experimental components:** some optional voice components ship with Ayn (and are listed here for their licenses) but are not yet fully tested, so they are not listed as features.
+>
 > **Accuracy note:** Ayn orchestrates these local components; it does not claim ownership of upstream model/engine licenses. Gemma 3 model options (if used/downloaded) are subject to Gemma terms of use.
 
 ## Contributing
@@ -143,7 +166,7 @@ Expected verification standard for code changes: build succeeds and tests pass w
 - Do not leak secrets/tokens/passwords into logs, settings, or git.
 - Preserve process-safety guards (`AynProcessWrapper` / validated start info) for child processes.
 - Add/update tests for behavior changes (especially parser/routing/state/security-sensitive logic).
-- Keep the notch UI consistent with the existing monochrome/glass design language.
+- Keep the notch UI consistent with the existing monochrome design language.
 - **Do not run `git commit` or `git push`** unless explicitly requested.
 
 ## Security and Privacy
@@ -169,14 +192,16 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 
 ## Install
 
-1. Download the latest MSI: [Ayn-Setup-v1.1.0.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.0.msi).
+1. Download the latest MSI: [Ayn-Setup-v1.1.1.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.1.msi).
 2. Run it (per-user install, no admin required).
 3. Launch Ayn from the Start Menu.
+4. Accept the End User License Agreement. The **End User License Agreement** link opens the full text in the same window, and **Back** returns to the checkbox. Then follow the short welcome tour (you can replay it from Settings > About > Welcome tour).
+5. Hover the notch at the top of the screen to open it. To move it, use Settings > Notch > Position (Left, Center or Right).
 
 Silent install:
 
 ```powershell
-msiexec /i Ayn-Setup-v1.1.0.msi /qn /norestart DISABLEROLLBACK=1
+msiexec /i Ayn-Setup-v1.1.1.msi /qn /norestart DISABLEROLLBACK=1
 ```
 
 ## Build / Installer / Storage / CLI
@@ -216,6 +241,15 @@ The script stages the app, generates `AynSetup/Files.wxs` (do not hand-edit gene
 
 </details>
 
+## Author
+
+<a id="author"></a>
+
+Ayn is built by **Salah Uddin Selim** for SabrWare.
+
+- GitHub: [github.com/salahuddinselim](https://github.com/salahuddinselim)
+- Portfolio: [salah-uddin-selim.vercel.app](https://salah-uddin-selim.vercel.app/)
+
 ## License
 
 <a id="license"></a>
@@ -232,7 +266,7 @@ The script stages the app, generates `AynSetup/Files.wxs` (do not hand-edit gene
 - `llama.cpp` (`llama-server.exe`) — MIT
 - `Qwen2.5` chat models — Apache-2.0 (upstream model terms); `tiny-swara` — Apache-2.0
 - `espeak-ng` 1.52.0 — GPL-3.0 (separate program; see `LICENSE-GPL-3.0.txt` and `SOURCE-OFFER.txt`; source: https://github.com/espeak-ng/espeak-ng/tree/1.52.0)
-- Whisper.net / whisper.cpp — MIT; Whisper tiny model — upstream license
+- Whisper.net / whisper.cpp — MIT; Whisper tiny and large-v3-turbo models — MIT (OpenAI Whisper)
 - KokoroSharp / Kokoro — upstream licenses
 - Geist / Inter fonts — SIL OFL 1.1
 - Fluent Emoji / Fluent UI System Icons — MIT

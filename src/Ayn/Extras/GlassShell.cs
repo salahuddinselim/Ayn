@@ -40,17 +40,12 @@ public static class GlassShell
 
     public static void RefreshAll()
     {
-        var cfg = AynExtrasService.Instance.Config;
+        // The frame frost and edge use the theme's own strength. The Glass appearance and its Glass studio sliders
+        // were removed, so there is no per-user multiplier any more.
         var source = ThemeTokens.Target(ThemeTokens.GlassFill);
         var edge = ThemeTokens.Target(ThemeTokens.GlassEdge);
-        // Clamp before casting: at larger slider values the raw product exceeds 255 and a plain (byte) cast wraps.
-        // Glass draws its frost and acrylic blur in the Settings window itself, so this overlay stays clear there;
-        // otherwise it would paint an opaque white sheet over the blur.
-        var isGlass = string.Equals(ThemeTokens.Current?.Id, "Glass", StringComparison.OrdinalIgnoreCase);
-        var fillAlpha = isGlass ? 0.0 : Math.Clamp(source.A * cfg.GlassOuterOpacity / 0.08, 0.0, 255.0);
-        var edgeAlpha = Math.Clamp(edge.A * cfg.GlassBorderOpacity / 0.2, 0.0, 255.0);
-        Fill.Color = Color.FromArgb((byte)Math.Round(fillAlpha), source.R, source.G, source.B);
-        Edge.Color = Color.FromArgb((byte)Math.Round(edgeAlpha), edge.R, edge.G, edge.B);
+        Fill.Color = source;
+        Edge.Color = edge;
 
         for (var i = Windows.Count - 1; i >= 0; i--)
             if (!Windows[i].TryGetTarget(out _)) Windows.RemoveAt(i);

@@ -64,7 +64,7 @@ public static class AiModelCatalog
     public static IReadOnlyList<LocalModel> All { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B };
 
     /// <summary>Every model the app knows about: the chat models and the speech model.</summary>
-    public static IReadOnlyList<LocalModel> Everything { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B, SpeechCatalog.WhisperTiny, SpeechCatalog.KokoroVoice, SpeechCatalog.BanglaVoice };
+    public static IReadOnlyList<LocalModel> Everything { get; } = new[] { Qwen25Small, Qwen05Tiny, Gemma1B, Qwen3B, SpeechCatalog.WhisperTiny, SpeechCatalog.WhisperBanglaLarge, SpeechCatalog.KokoroVoice, SpeechCatalog.BanglaVoice };
 
     public static string ModelsFolder => Path.Combine(AppPaths.DataDir, "models");
 

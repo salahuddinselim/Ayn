@@ -748,6 +748,35 @@ public class NotchConfig
 		}
 	}
 
+	/// <summary>Where the notch sits at the top of the screen: "Left", "Center" (default) or "Right".</summary>
+	public string Position
+	{
+		get
+		{
+			string value = _model.Position;
+			if (string.Equals(value, "Left", StringComparison.OrdinalIgnoreCase))
+			{
+				return "Left";
+			}
+			if (string.Equals(value, "Right", StringComparison.OrdinalIgnoreCase))
+			{
+				return "Right";
+			}
+			return "Center";
+		}
+		set
+		{
+			lock (_saveLock)
+			{
+				if (_model.Position != value)
+				{
+					_model.Position = value;
+					SaveAndNotify();
+				}
+			}
+		}
+	}
+
 	public string MusicColor
 	{
 		get

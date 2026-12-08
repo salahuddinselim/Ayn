@@ -102,6 +102,17 @@ public static class SettingsQa
 				SettingsWindow current = SettingsWindow.Current;
 				Pump();
 				report.AppendLine($"Window opened in {stopwatch.ElapsedMilliseconds} ms ({current.ActualWidth:0}x{current.ActualHeight:0})");
+				// Names the step that first froze a theme brush, so the "no theme token frozen" check points at its cause.
+				int frozenSeen = 0;
+				Action<string> noteFrozen = delegate(string where)
+				{
+					if (ThemeTokens.FrozenTokenCount > frozenSeen)
+					{
+						frozenSeen = ThemeTokens.FrozenTokenCount;
+						report.AppendLine("  theme brushes frozen after " + where + ": " + ThemeTokens.FrozenTokenNames);
+					}
+				};
+				noteFrozen("opening the window");
 				check(Math.Abs(current.ActualWidth - 960.0) < 2.0 && current.ActualHeight >= 640.0 && current.ActualHeight <= 900.0, "fixed width 960px (sidebar 248 + content 712), height 640-900");
 				List<string> list = ContrastScan.Scan(current, "settings/" + ThemeTokens.Current.Id);
 				foreach (string item in list)
@@ -129,6 +140,7 @@ public static class SettingsQa
 					current.Navigate(item2);
 					Pump();
 					long elapsedMilliseconds = stopwatch.ElapsedMilliseconds;
+					noteFrozen("page " + item2);
 					bool arg = current.CurrentPage == item2;
 					check(arg, $"page {item2} shows ({elapsedMilliseconds} ms)");
 					ValidatePageLayout(current, item2, check);
@@ -193,7 +205,7 @@ public static class SettingsQa
 				instance2.OpenOn = "click";
 				check(instance2.OpensOnClick, "opens-on click");
 				instance2.OpenOn = "hover";
-				check(PageInfo.All.Length == 15, "sidebar has 15 pages");
+				check(PageInfo.All.Length == 17, "sidebar has 17 pages (" + PageInfo.All.Length + ")");
 				current.Navigate("updates");
 				Pump();
 				check(current.CurrentPage == "updates", "old updates page opens Updates");
@@ -258,13 +270,13 @@ public static class SettingsQa
 				instance2.CapsuleEnabled = capsuleEnabled;
 				at("module rename migration");
 				check(ModuleCatalog.Get("converter") != null && ModuleCatalog.Get("converter").Name == "Units", "legacy 'converter' maps to Units");
-				check(ModuleCatalog.Get("file_converter") != null && ModuleCatalog.Get("file_converter").Name == "File Converter", "legacy 'file_converter' maps to File Converter");
+				check(ModuleCatalog.Get("file_converter") != null && ModuleCatalog.Get("file_converter").Name == "Convert", "legacy 'file_converter' maps to Convert");
 				check(PageInfo.Normalize("module:converter") == "module:units", "PageInfo.Normalize module:converter -> module:units");
 				check(PageInfo.Normalize("module:file_converter") == "module:files", "PageInfo.Normalize module:file_converter -> module:files");
 				IBuddyTool tool = instance2.GetTool("converter");
 				check(tool != null && tool.DisplayName == "Units", "reg.GetTool('converter') returns Units tool");
 				IBuddyTool tool2 = instance2.GetTool("file_converter");
-				check(tool2 != null && tool2.DisplayName == "File Converter", "reg.GetTool('file_converter') returns File Converter tool");
+				check(tool2 != null && tool2.DisplayName == "Convert", "reg.GetTool('file_converter') returns the Convert tool");
 				at("popup clamping");
 				BuddyCustomColorPickerWindow buddyCustomColorPickerWindow = new BuddyCustomColorPickerWindow(Colors.White, delegate
 				{

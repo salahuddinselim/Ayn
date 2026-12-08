@@ -2576,6 +2576,7 @@ public class CapsuleWindow : Window, INotchSurface
 		_notchSettingsHandler = delegate(object s, NotchSettingsChangedEventArgs e)
 		{
 			ApplySettings(e.Area);
+			ApplyNotchPosition();
 		};
 		NotchSettings.Instance.Changed += _notchSettingsHandler;
 		_notchVisibilityHandler = delegate(object s, VisibilityChangeEventArgs args)
@@ -3702,6 +3703,7 @@ public class CapsuleWindow : Window, INotchSurface
 		RenderOptions.SetClearTypeHint(_capsuleCard, ClearTypeHint.Enabled);
 		_capsuleCard.SizeChanged += delegate(object s, SizeChangedEventArgs e)
 		{
+			UpdatePositionShift(MorphProgress);
 			if (IsRestingSurface && e.NewSize.Width > 0.0 && e.NewSize.Height > 0.0)
 			{
 				UpdateNotchSilhouette(double.IsNaN(_capsuleCard.Width) ? e.NewSize.Width : _capsuleCard.Width, double.IsNaN(_capsuleCard.Height) ? e.NewSize.Height : _capsuleCard.Height);
@@ -6328,6 +6330,7 @@ public class CapsuleWindow : Window, INotchSurface
 	public void UpdateMorphState(double progress)
 	{
 		progress = Math.Max(0.0, Math.Min(1.0, progress));
+		UpdatePositionShift(progress);
 		UpdatePanelFill(progress);
 		if (progress <= 0.001 || _cachedRestingFillGeometry == null)
 		{
@@ -8989,9 +8992,54 @@ public class CapsuleWindow : Window, INotchSurface
 			_rootGrid.Margin = new Thickness(24.0 * num2, 0.0, 24.0 * num2, 36.0 * num2);
 		}
 		int num3 = (int)Math.Round(800.0 * num2 * num);
-		x = rcWork.Left + (rcWork.Right - rcWork.Left - num3) / 2;
+		x = NotchPositionRules.WindowX(NotchConfig.Instance.Position, rcWork.Left, rcWork.Right, num3);
 		y = rcWork.Top;
 		return true;
+	}
+
+	private TranslateTransform _positionShift;
+
+	private string _appliedPosition;
+
+	/// <summary>Moves the notch when the Position setting changes (Left, Center or Right of the screen).</summary>
+	private void ApplyNotchPosition()
+	{
+		string position = NotchConfig.Instance.Position;
+		if (position == _appliedPosition)
+		{
+			return;
+		}
+		_appliedPosition = position;
+		UpdatePosition(initial: false);
+		UpdatePositionShift(MorphProgress);
+	}
+
+	/// <summary>
+	/// At Left or Right the 800 px notch window hugs that screen edge, and the resting card slides toward the edge
+	/// so it sits <see cref="NotchPositionRules.EdgeGap"/> px from it. As the notch opens (morph 0 -> 1) the slide
+	/// fades out, so the open panel fills the window exactly as before and stays on screen. Hit areas are measured
+	/// with TranslatePoint, so hover and clicks follow the slide.
+	/// </summary>
+	private void UpdatePositionShift(double morph)
+	{
+		if (_rootGrid == null || _capsuleCard == null)
+		{
+			return;
+		}
+		if (_positionShift == null)
+		{
+			_positionShift = new TranslateTransform(0.0, 0.0);
+			_rootGrid.RenderTransform = _positionShift;
+		}
+		double cardWidth = (_capsuleCard.ActualWidth > 0.0) ? _capsuleCard.ActualWidth : _capsuleCard.Width;
+		double rootWidth = (_rootGrid.ActualWidth > 0.0) ? _rootGrid.ActualWidth : _rootGrid.Width;
+		double scale = (_panelFitScale > 0.0) ? _panelFitScale : 1.0;
+		double shift = NotchPositionRules.RestingShift(NotchConfig.Instance.Position, rootWidth, cardWidth, _rootGrid.Margin.Left / scale);
+		double x = shift * (1.0 - Math.Max(0.0, Math.Min(1.0, morph)));
+		if (Math.Abs(_positionShift.X - x) > 0.01)
+		{
+			_positionShift.X = x;
+		}
 	}
 
 	public void UpdatePosition(bool initial)
@@ -9013,7 +9061,7 @@ public class CapsuleWindow : Window, INotchSurface
 		Rect workArea = SystemParameters.WorkArea;
 		base.Width = 800.0;
 		base.Height = 388.0;
-		base.Left = Math.Round(workArea.Left + (workArea.Width - 800.0) / 2.0);
+		base.Left = NotchPositionRules.WindowX(NotchConfig.Instance.Position, (int)workArea.Left, (int)workArea.Right, 800);
 		base.Top = workArea.Top;
 	}
 
@@ -9306,6 +9354,12 @@ public class CapsuleWindow : Window, INotchSurface
 		BuddyTypography.SetTabularFigures(textBlock2);
 		CenterCaps(textBlock2);
 		return textBlock2;
+	}
+
+	/// <summary>For resting-layout-qa: the resting row and its left (time) and right (battery and icons) groups.</summary>
+	internal (FrameworkElement Row, FrameworkElement Left, FrameworkElement Right) RestingRowForQa()
+	{
+		return (_defaultCollapsedStack, _restingLeft, _restingRight);
 	}
 
 	private void ApplyRestingLayout()

@@ -19,6 +19,27 @@ public static class SpeechCatalog
         "CPU, any",
         "Multilingual speech recognition, Bengali and English. About 74 MB.");
 
+    /// <summary>
+    /// Bangla speech recognition: Whisper large-v3-turbo (5-bit). Whisper tiny is too small for Bengali and hears it as
+    /// Latin text, so Bangla speech is transcribed again with this model. Downloaded only with the user's consent.
+    /// </summary>
+    public static readonly LocalModel WhisperBanglaLarge = new(
+        "whisper-large-v3-turbo-q5", "Bangla speech recognition (Whisper turbo)", "ggml-large-v3-turbo-q5_0.bin",
+        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        574_041_195L,
+        "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+        "CPU, 8 GB RAM",
+        "Hears Bangla speech as Bengali text. Best accuracy. About 550 MB.");
+
+    /// <summary>
+    /// The Bangla speech models, best first. Whisper small (5-bit) was tried and left out: on Bangla speech it returned
+    /// Hindi script or unrelated words every time.
+    /// </summary>
+    public static readonly LocalModel[] BanglaSpeechModels = { WhisperBanglaLarge };
+
+    /// <summary>The best downloaded Bangla speech model, or null when none is downloaded.</summary>
+    public static LocalModel InstalledBanglaSpeechModel() => BanglaSpeechModels.FirstOrDefault(AiModelCatalog.IsDownloaded);
+
     /// <summary>Natural English voice (Kokoro 82M), male or female. Runs on the CPU. Downloaded only with the user's consent.</summary>
     public static readonly LocalModel KokoroVoice = new(
         "kokoro-82m", "Kokoro 82M (natural voice)", "kokoro.onnx",
@@ -117,10 +138,17 @@ public static class MicRecorder
     }
 }
 
-/// <summary>Speech to text with Whisper. Uses the language the speaker uses (auto-detect between Bengali and English).</summary>
+/// <summary>
+/// Speech to text with Whisper. Whisper tiny handles English and the first pass. Bangla speech goes to a larger
+/// Bangla speech model (<see cref="SpeechCatalog.BanglaSpeechModels"/>) when one is downloaded, because tiny hears
+/// Bengali as Latin text.
+/// </summary>
 public sealed class Transcriber : IDisposable
 {
     private WhisperFactory _factory;
+    private WhisperFactory _banglaFactory;
+    private LocalModel _banglaModel;
+    private static int _toldBanglaSpeechMissing;
 
     public bool Loaded => _factory != null;
 
@@ -130,10 +158,10 @@ public sealed class Transcriber : IDisposable
         _factory = WhisperFactory.FromPath(AiModelCatalog.PathFor(SpeechCatalog.WhisperTiny));
     }, ct);
 
-    /// <summary>Converts 16 kHz mono 16-bit PCM bytes to text.</summary>
     /// <summary>
-    /// Converts speech to text. With the language set to English or Bangla, Whisper is told that language. With Auto it
-    /// detects the language, and audible audio that comes back empty gets a Bangla pass.
+    /// Converts 16 kHz mono 16-bit PCM to text. With the language set to English, tiny is told English. With Bangla,
+    /// the Bangla speech model is told Bengali. With Auto, tiny detects the language first and speech that sounds like
+    /// Bangla is transcribed again with the Bangla speech model.
     /// </summary>
     public async Task<string> TranscribeAsync(byte[] pcm16Mono16k, CancellationToken ct = default, string language = VoiceLanguageRules.Auto)
     {
@@ -146,20 +174,29 @@ public sealed class Transcriber : IDisposable
             samples[i] = s / 32768f;
         }
         var audio = SpeechDiagnostics.Describe(pcm16Mono16k);
+        bool audible = SpeechDiagnostics.Measure(pcm16Mono16k).Peak >= SpeechDiagnostics.SilentPeak;
         string heard;
-        if (language != VoiceLanguageRules.Auto)
+        if (language == VoiceLanguageRules.Bangla)
         {
-            heard = await RunPassAsync(samples, language, ct);
-            VoiceLog.Info("Whisper pass with the language set to " + language + " (" + audio + ").");
+            heard = await RunBanglaPassAsync(samples, ct);
+            VoiceLog.Info("Whisper pass with the language set to bn (" + audio + ").");
+        }
+        else if (language == VoiceLanguageRules.English)
+        {
+            (heard, _) = await RunPassAsync(_factory, samples, language, ct);
+            VoiceLog.Info("Whisper pass with the language set to en (" + audio + ").");
         }
         else
         {
-            heard = await RunPassAsync(samples, "auto", ct);
-            if (heard.Length == 0 && SpeechDiagnostics.Measure(pcm16Mono16k).Peak >= SpeechDiagnostics.SilentPeak)
+            var (first, detected) = await RunPassAsync(_factory, samples, "auto", ct);
+            heard = first;
+            if (VoiceLanguageRules.NeedsBanglaPass(detected, first, audible))
             {
-                // Auto-detect often returns nothing for short Bangla phrases. Audible audio gets one more pass forced to Bangla.
-                VoiceLog.Info("Whisper auto-detect was empty for audible audio (" + audio + "); retrying with Bangla (bn).");
-                heard = await RunPassAsync(samples, "bn", ct);
+                // Tiny hears Bangla as Latin text (or nothing). Speech that sounds like Bangla gets a pass on the Bangla model.
+                VoiceLog.Info("Whisper auto-detect said '" + (detected ?? "?") + "' with " + (SpeechText.HasBengali(first) ? "Bangla" : "Latin")
+                    + " script (" + audio + "); transcribing again as Bangla.");
+                var again = await RunBanglaPassAsync(samples, ct);
+                if (again.Length > 0) heard = again;
             }
         }
 
@@ -175,20 +212,90 @@ public sealed class Transcriber : IDisposable
         return heard;
     }
 
-    private async Task<string> RunPassAsync(float[] samples, string language, CancellationToken ct)
+    /// <summary>Transcribes as Bengali on the best downloaded Bangla speech model, or on tiny when none is downloaded.</summary>
+    private async Task<string> RunBanglaPassAsync(float[] samples, CancellationToken ct)
     {
-        using var processor = _factory.CreateBuilder().WithLanguage(language).Build();
+        var factory = await BanglaFactoryAsync(ct);
+        if (factory == null)
+        {
+            VoiceLog.Info("No Bangla speech model is downloaded; using Whisper tiny for Bangla. Download one in Settings > AI Models.");
+            if (Interlocked.Exchange(ref _toldBanglaSpeechMissing, 1) == 0)
+            {
+                try
+                {
+                    WindowsBuddy.BuddyCapsule.Core.CapsuleWindow.ShowToast("Bangla speech model not installed",
+                        "Download it in Settings > AI Models so Ayn understands Bangla.");
+                }
+                catch (Exception ex)
+                {
+                    // The notice is a courtesy: a notch problem must never stop the transcription.
+                    VoiceLog.Error("Could not show the Bangla speech model notice", ex);
+                }
+            }
+            factory = _factory;
+        }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var (text, _) = factory == _factory
+            ? await RunPassAsync(factory, samples, VoiceLanguageRules.Bangla, ct)
+            : await RunPassAsync(factory, samples, VoiceLanguageRules.Bangla, ct, BanglaAudioContext(samples.Length), BanglaThreads);
+        text = SpeechText.CollapseRepeats(text);
+        VoiceLog.Info("Timing: Bangla pass on " + (factory == _factory ? SpeechCatalog.WhisperTiny.Id : _banglaModel.Id) + " took " + clock.ElapsedMilliseconds + " ms.");
+        return text;
+    }
+
+    /// <summary>Loads the best downloaded Bangla speech model on first use and keeps it. Null when none is downloaded.</summary>
+    private async Task<WhisperFactory> BanglaFactoryAsync(CancellationToken ct)
+    {
+        var model = SpeechCatalog.InstalledBanglaSpeechModel();
+        if (model == null) return null;
+        if (_banglaFactory != null && _banglaModel?.Id == model.Id) return _banglaFactory;
+        var load = System.Diagnostics.Stopwatch.StartNew();
+        var factory = await Task.Run(() => WhisperFactory.FromPath(AiModelCatalog.PathFor(model)), ct);
+        _banglaFactory?.Dispose();
+        _banglaFactory = factory;
+        _banglaModel = model;
+        VoiceLog.Info("Timing: Bangla speech model " + model.Id + " loaded in " + load.ElapsedMilliseconds + " ms.");
+        return _banglaFactory;
+    }
+
+    /// <summary>
+    /// Threads for the Bangla model. Whisper uses 4 by default; on a 12-thread Ryzen 5 7500F, 10 threads took a short
+    /// phrase from about 15 s to about 10 s. Two threads are left for Windows and the app.
+    /// </summary>
+    public static int BanglaThreads => Math.Clamp(Environment.ProcessorCount - 2, 2, 10);
+
+    /// <summary>
+    /// The encoder window for the Bangla model, sized to the recording. Whisper always encodes 30 s (1500 frames),
+    /// which is most of the time for a 3 s question. The recording's own frames plus a margin of 256 took a short phrase
+    /// from about 10 s to about 2.5 s with the same text. A margin of 128 made Whisper repeat itself.
+    /// </summary>
+    public static int BanglaAudioContext(int sampleCount) =>
+        Math.Clamp((int)Math.Ceiling(sampleCount / 16000.0 / 30.0 * 1500) + 256, 384, 1500);
+
+    /// <summary>Runs one Whisper pass. Returns the text and the language Whisper used (detected, with "auto").</summary>
+    private static async Task<(string Text, string Language)> RunPassAsync(WhisperFactory factory, float[] samples, string language, CancellationToken ct,
+        int audioContext = 0, int threads = 0)
+    {
+        var builder = factory.CreateBuilder().WithLanguage(language);
+        if (audioContext > 0) builder = builder.WithAudioContextSize(audioContext);
+        if (threads > 0) builder = builder.WithThreads(threads);
+        using var processor = builder.Build();
         var text = new System.Text.StringBuilder();
+        string detected = null;
         await foreach (var segment in processor.ProcessAsync(samples, ct))
         {
             text.Append(segment.Text);
+            detected ??= segment.Language;
         }
-        return text.ToString().Trim();
+        return (text.ToString().Trim(), detected);
     }
 
     public void Dispose()
     {
         _factory?.Dispose();
         _factory = null;
+        _banglaFactory?.Dispose();
+        _banglaFactory = null;
+        _banglaModel = null;
     }
 }

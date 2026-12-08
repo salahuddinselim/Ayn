@@ -21,13 +21,22 @@ public sealed class MediaTransportControls : StackPanel
 
 	private readonly Brush _ink;
 
+	/// <summary>The play/pause glyph colour: the ink, or the contrasting ink on the round play button.</summary>
+	private readonly Brush _playInk;
+
 	private bool? _playing;
 
 	public MediaViewState State { get; private set; }
 
-	public MediaTransportControls(Brush ink, double size = 22.0)
+	/// <summary>
+	/// Previous, play/pause and next. The play/pause glyph is filled, so pause (two bars) and play (a triangle) read
+	/// apart at a glance; outlined 12 px glyphs looked alike. With <paramref name="playFill"/>, play/pause also sits on a
+	/// round button of that colour with <paramref name="playInk"/> glyphs, so it stands out from previous and next.
+	/// </summary>
+	public MediaTransportControls(Brush ink, double size = 22.0, Brush playFill = null, Brush playInk = null)
 	{
 		_ink = ink;
+		_playInk = (playFill != null) ? (playInk ?? ink) : ink;
 		base.Orientation = Orientation.Horizontal;
 		Canvas canvas = VectorIcons.CreateSkipNextIcon(11.0, ink, ink);
 		canvas.LayoutTransform = new ScaleTransform(-1.0, 1.0);
@@ -35,14 +44,14 @@ public sealed class MediaTransportControls : StackPanel
 		{
 			MediaService.Instance.SkipPrevious(State);
 		};
-		Previous = Make(canvas, "Previous", size, action);
+		Previous = Make(canvas, "Previous", size, null, action);
 		_play = new ContentControl
 		{
 			Width = 12.0,
 			Height = 12.0,
 			IsHitTestVisible = false
 		};
-		PlayPause = Make(_play, "Play or pause", size, delegate
+		PlayPause = Make(_play, "Play or pause", size, playFill, delegate
 		{
 			MediaViewState state = State;
 			if (state != null)
@@ -51,7 +60,7 @@ public sealed class MediaTransportControls : StackPanel
 				MediaService.Instance.TogglePlayPause(state);
 			}
 		});
-		Next = Make(VectorIcons.CreateSkipNextIcon(11.0, ink, ink), "Next", size, delegate
+		Next = Make(VectorIcons.CreateSkipNextIcon(11.0, ink, ink), "Next", size, null, delegate
 		{
 			MediaService.Instance.SkipNext(State);
 		});
@@ -61,14 +70,13 @@ public sealed class MediaTransportControls : StackPanel
 		Update(null);
 	}
 
-	private static Button Make(UIElement icon, string name, double size, Action action)
+	private static Button Make(UIElement icon, string name, double size, Brush fill, Action action)
 	{
 		Button button = new Button
 		{
 			Width = size,
 			Height = size,
 			Padding = new Thickness(0.0),
-			Background = Brushes.Transparent,
 			BorderThickness = new Thickness(0.0),
 			Cursor = Cursors.Hand,
 			Content = icon,
@@ -78,7 +86,11 @@ public sealed class MediaTransportControls : StackPanel
 		frameworkElementFactory.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
 		frameworkElementFactory.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
 		FrameworkElementFactory frameworkElementFactory2 = new FrameworkElementFactory(typeof(Border));
-		frameworkElementFactory2.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+		// Bound, not set: a brush set in a template is frozen when the template seals, and the fill is a live theme
+		// brush that changes colour with the theme.
+		button.Background = fill ?? Brushes.Transparent;
+		frameworkElementFactory2.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+		frameworkElementFactory2.SetValue(Border.CornerRadiusProperty, new CornerRadius(size / 2.0));
 		frameworkElementFactory2.AppendChild(frameworkElementFactory);
 		button.Template = new ControlTemplate(typeof(Button))
 		{
@@ -109,10 +121,12 @@ public sealed class MediaTransportControls : StackPanel
 		if (_playing != flag2)
 		{
 			_playing = flag2;
-			_play.Content = FluentIcons.Create(flag2 ? "pause" : "play", 12.0, _ink, filled: false);
+			_play.Content = FluentIcons.Create(flag2 ? "pause" : "play", 12.0, _playInk, filled: true);
 		}
 		Previous.ToolTip = (Previous.IsEnabled ? "Previous" : "Previous is unavailable for this session");
 		Next.ToolTip = (Next.IsEnabled ? "Next" : "Next is unavailable for this session");
 		PlayPause.ToolTip = ((!PlayPause.IsEnabled) ? "Play/pause is unavailable for this session" : (flag2 ? "Pause" : "Play"));
+		// Screen readers hear what the button will do now, not a fixed "Play or pause".
+		AutomationProperties.SetName(PlayPause, flag2 ? "Pause" : "Play");
 	}
 }

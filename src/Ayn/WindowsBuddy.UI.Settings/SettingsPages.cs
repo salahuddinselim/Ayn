@@ -601,7 +601,10 @@ internal static class SettingsPages
 		Border border = SUI.Group(shapeRow, SUI.SliderRow("Size", "Scales the resting notch", 90.0, 120.0, 5.0, Math.Round(cfg.SizeScale * 100.0), (double v) => $"{v:0}%", delegate(double v)
 		{
 			cfg.SizeScale = v / 100.0;
-		}, 180.0, "setting-size-009", () => Math.Round(cfg.SizeScale * 100.0)), SUI.SegmentedRow("Resting layout", "Time and battery in corners or center", new string[2] { "Corners", "Center" }, new string[2] { "Corners", "Center" }, cfg.RestingLayout, delegate(string k)
+		}, 180.0, "setting-size-009", () => Math.Round(cfg.SizeScale * 100.0)), SUI.SegmentedRow("Position", "Where the notch sits at the top of the screen", new string[3] { "Left", "Center", "Right" }, new string[3] { "Left", "Center", "Right" }, cfg.Position, delegate(string k)
+		{
+			cfg.Position = k;
+		}, "setting-notch-position", () => cfg.Position), SUI.SegmentedRow("Resting layout", "Inside the notch: time and battery at its edges, or together in the middle", new string[2] { "Corners", "Center" }, new string[2] { "Corners", "Center" }, cfg.RestingLayout, delegate(string k)
 		{
 			cfg.RestingLayout = k;
 		}, "setting-resting-layout-010", () => cfg.RestingLayout), SUI.SegmentedRow("Open trigger", "Hover to open with the pointer, click to open on purpose, or both", new string[3] { "Hover", "Click", "Both" }, new string[3] { "hover", "click", "both" }, WindowsBuddy.Tools.NotchOpenTriggerRules.Normalize(reg.OpenOn), delegate(string k)
@@ -1062,14 +1065,13 @@ internal static class SettingsPages
 		StackPanel stackPanel = Page("appearance");
 		NotchConfig cfg = NotchConfig.Instance;
 		stackPanel.Children.Add(SUI.SectionLabel("Theme"));
-		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[5]
+		ChoiceCards themeCards = new ChoiceCards(new ChoiceCards.Option[4]
 		{
 			new ChoiceCards.Option("PureBlack", "Pure Black", "Monochrome on true black", ThemePreview("PureBlack")),
 			new ChoiceCards.Option("EmberDark", "Ember Dark", "Warm dark with an ember accent", ThemePreview("EmberDark")),
 			new ChoiceCards.Option("Vivid", "Vivid", "Saturated accents on dark", ThemePreview("Vivid")),
-			new ChoiceCards.Option("Silver", "Silver", "Light panel; the notch stays black", ThemePreview("Silver")),
-			new ChoiceCards.Option("Glass", "Glass", "Warm frosted glass with soft depth", ThemePreview("Glass"))
-		}, cfg.AppTheme, "Theme", 3);
+			new ChoiceCards.Option("Silver", "White", "Clean white panels; the notch stays black", ThemePreview("Silver"))
+		}, cfg.AppTheme, "Theme", 2);
 		themeCards.Tag = "setting-card-theme";
 		AutomationProperties.SetName(themeCards, "Theme");
 		SSettingBinding.Attach(themeCards, delegate
@@ -1081,18 +1083,6 @@ internal static class SettingsPages
 			cfg.AppTheme = k;
 		};
 		stackPanel.Children.Add(themeCards);
-		if (System.Windows.Application.Current != null)
-		{
-			var glass = AynExtrasService.Instance.Config;
-			var hero = new WindowsBuddy.Tools.Personal.GlassHeroPanel();
-			stackPanel.Children.Add(SUI.SectionLabel("Glass studio"));
-			stackPanel.Children.Add(hero);
-			stackPanel.Children.Add(SUI.Group(
-				SUI.SliderRow("Outer frame opacity", "Frost on the outer frame", 0, 40, 1, Math.Round(glass.GlassOuterOpacity * 100), v => $"{v:0}%", v => { glass.GlassOuterOpacity = v / 100; glass.Save(); hero.ApplyGlass(); SettingsWindow.Current?.ApplyGlobalTransparency(); }, 180, "setting-glass-outer", () => Math.Round(glass.GlassOuterOpacity * 100)),
-				SUI.SliderRow("Action card opacity", "Dark glass card", 55, 95, 1, Math.Round(glass.GlassCardOpacity * 100), v => $"{v:0}%", v => { glass.GlassCardOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-card", () => Math.Round(glass.GlassCardOpacity * 100)),
-				SUI.SliderRow("Glass blur", "Backdrop blur intensity", 0, 32, 1, glass.GlassBlur, v => $"{v:0} px", v => { glass.GlassBlur = v; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-blur", () => glass.GlassBlur),
-				SUI.SliderRow("Border visibility", "Frosted edge highlight", 0, 50, 1, Math.Round(glass.GlassBorderOpacity * 100), v => $"{v:0}%", v => { glass.GlassBorderOpacity = v / 100; glass.Save(); hero.ApplyGlass(); }, 180, "setting-glass-border", () => Math.Round(glass.GlassBorderOpacity * 100))));
-		}
 		stackPanel.Children.Add(SUI.SectionLabel("Window transparency"));
 		var transparency = AynExtrasService.Instance.Config;
 		stackPanel.Children.Add(SUI.Group(
@@ -3048,9 +3038,11 @@ internal static class SettingsPages
 				AcceptsReturn = multiline,
 				TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
 				Height = multiline ? 64.0 : 28.0,
-				Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
-				Foreground = Brushes.White,
-				BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+				// Theme colours, not a fixed dark box with white text, so the box matches the White theme too.
+				Background = ThemeTokens.ControlFill,
+				Foreground = ThemeTokens.Text,
+				CaretBrush = ThemeTokens.Text,
+				BorderBrush = ThemeTokens.BorderStrong,
 				BorderThickness = new Thickness(1),
 				Padding = new Thickness(6, 4, 6, 4)
 			};
@@ -3550,6 +3542,9 @@ internal static class SettingsPages
 	private static StackPanel BanglaVoiceCard(WindowsBuddy.Extras.AynExtrasConfig cfg)
 	{
 	    var card = new StackPanel();
+	    // Hearing Bangla: Whisper tiny hears Bangla as Latin text, so Bangla speech goes to one of these larger models.
+	    foreach (var speech in WindowsBuddy.Extras.AiModels.SpeechCatalog.BanglaSpeechModels)
+	        card.Children.Add(SpeechModelCard(speech));
 	    card.Children.Add(SpeechModelCard(WindowsBuddy.Extras.AiModels.SpeechCatalog.BanglaVoice));
 
 	    var status = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
@@ -3601,19 +3596,29 @@ internal static class SettingsPages
 	    male.Click += delegate { cfg.ReplyVoice = "male"; cfg.Save(); refresh(); };
 	    sample.Click += delegate
 	    {
-	        WindowsBuddy.Extras.AiModels.VoiceSpeaker.Speak("Hi, I'm Ayn. Ask me anything, or tell me what to do next.");
+	        WindowsBuddy.Extras.AiModels.VoiceSpeaker.Speak(cfg.VoiceLanguage == "bn"
+	            ? "আমি আয়ন। আমাকে যেকোনো কিছু জিজ্ঞেস করুন।"
+	            : "Hi, I'm Ayn. Ask me anything, or tell me what to do next.");
 	        status.Text = "Playing a sample.";
 	    };
 
-	    // Speech language. Auto can hear Bangla as Latin text, so a person who speaks Bangla should pick Bangla.
+	    // Speech language. Auto sends speech that sounds like Bangla to the Bangla speech model.
 	    var langAuto = new SButton("Auto");
 	    var langEn = new SButton("English");
 	    var langBn = new SButton("Bangla");
+	    var langHint = SettingsTheme.Text("", 12.0, SettingsTheme.TextSecondary, FontWeights.Normal);
+	    langHint.TextWrapping = TextWrapping.Wrap;
 	    Action refreshLang = delegate
 	    {
 	        langAuto.IsEnabled = cfg.VoiceLanguage != "auto";
 	        langEn.IsEnabled = cfg.VoiceLanguage != "en";
 	        langBn.IsEnabled = cfg.VoiceLanguage != "bn";
+	        var hints = new System.Collections.Generic.List<string>();
+	        if (cfg.VoiceLanguage != "en" && WindowsBuddy.Extras.AiModels.SpeechCatalog.InstalledBanglaSpeechModel() == null)
+	            hints.Add("Download a Bangla speech recognition model above so Ayn understands Bangla.");
+	        if (cfg.VoiceLanguage == "bn" && WindowsBuddy.Extras.AiModels.ModelAdvisor.BanglaChatHint(WindowsBuddy.Extras.AiModels.VoiceAssistant.ChosenChatModel()) is { } chatHint)
+	            hints.Add(chatHint);
+	        langHint.Text = string.Join(" ", hints);
 	    };
 	    langAuto.Click += delegate { cfg.VoiceLanguage = "auto"; cfg.Save(); refreshLang(); };
 	    langEn.Click += delegate { cfg.VoiceLanguage = "en"; cfg.Save(); refreshLang(); };
@@ -3621,7 +3626,8 @@ internal static class SettingsPages
 
 	    card.Children.Add(SUI.Group(
 	        SUI.Row("Reply voice", "Used when you talk to Ayn and it answers aloud", SUI.ButtonBar(female, male)),
-	        SUI.Row("Speech language", "Pick Bangla or English to fix the language. Auto may hear Bangla as Latin text.", SUI.ButtonBar(langAuto, langEn, langBn)),
+	        SUI.Row("Speech language", "Pick Bangla or English to fix the language. Auto sends Bangla speech to the Bangla speech model.", SUI.ButtonBar(langAuto, langEn, langBn)),
+	        SUI.Row("", "", langHint),
 	        SUI.Row("Sample", "", SUI.ButtonBar(sample)),
 	        SUI.Row("Status", "", status)));
 	    refresh();
@@ -3701,9 +3707,10 @@ internal static class SettingsPages
 			Width = 90.0,
 			Height = 28.0,
 			Text = current ?? "",
-			Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
-			Foreground = Brushes.White,
-			BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+			Background = ThemeTokens.ControlFill,
+			Foreground = ThemeTokens.Text,
+			CaretBrush = ThemeTokens.Text,
+			BorderBrush = ThemeTokens.BorderStrong,
 			BorderThickness = new Thickness(1),
 			Padding = new Thickness(6, 4, 6, 4),
 		};
@@ -3746,13 +3753,14 @@ internal static class SettingsPages
 		// surface as the Latitude and Longitude boxes. The hint shows until something is typed.
 		key.Height = 28;
 		key.Background = Brushes.Transparent;
-		key.Foreground = Brushes.White;
+		key.Foreground = ThemeTokens.Text;
+		key.CaretBrush = ThemeTokens.Text;
 		key.BorderThickness = new Thickness(0);
 		key.Padding = new Thickness(6, 4, 6, 4);
 		var keyHint = new TextBlock
 		{
 			Text = "Paste your ck_… key",
-			Foreground = new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)),
+			Foreground = ThemeTokens.Text3,
 			IsHitTestVisible = false,
 			VerticalAlignment = VerticalAlignment.Center,
 			Margin = new Thickness(10, 0, 0, 0),
@@ -3763,8 +3771,8 @@ internal static class SettingsPages
 		keyGrid.Children.Add(keyHint);
 		var keyFrame = new Border
 		{
-			Background = new SolidColorBrush(Color.FromRgb(31, 31, 31)),
-			BorderBrush = new SolidColorBrush(Color.FromArgb(51, 255, 255, 255)),
+			Background = ThemeTokens.ControlFill,
+			BorderBrush = ThemeTokens.BorderStrong,
 			BorderThickness = new Thickness(1),
 			CornerRadius = new CornerRadius(8),
 			MinWidth = 220,

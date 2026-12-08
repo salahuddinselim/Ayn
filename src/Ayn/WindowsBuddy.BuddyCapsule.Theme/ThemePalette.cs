@@ -165,17 +165,21 @@ public sealed class ThemePalette
 		HoverFill = IsLight ? Color.FromArgb(24, 0, 0, 0) : Color.FromArgb(28, byte.MaxValue, byte.MaxValue, byte.MaxValue);
 		CardShadow = true;
 
-		var fillSource = IsLight ? Colors.White : Surface;
-		GlassFill = Color.FromArgb(IsLight ? (byte)168 : (byte)196, fillSource.R, fillSource.G, fillSource.B);
-		GlassEdge = Color.FromArgb(IsLight ? (byte)96 : (byte)44, IsLight ? BorderStrong.R : (byte)255,
-			IsLight ? BorderStrong.G : (byte)255, IsLight ? BorderStrong.B : (byte)255);
-		GlassSheen = Color.FromArgb(IsLight ? (byte)150 : (byte)34, (byte)255, (byte)255, (byte)255);
-
-		if (Id == "Glass")
+		if (IsLight)
 		{
-			CardBorder = BorderStrong;
-			Selection = Color.FromArgb(40, 176, 126, 82);
+			// White: solid white cards with a soft hairline. A see-through fill let each card's drop shadow show
+			// through as a grey wash, and the old 38% black edge drew a heavy outline.
+			GlassFill = Colors.White;
+			GlassEdge = Border;
+			GlassSheen = Colors.Transparent;
 		}
+		else
+		{
+			GlassFill = Color.FromArgb(196, Surface.R, Surface.G, Surface.B);
+			GlassEdge = Color.FromArgb(44, 255, 255, 255);
+			GlassSheen = Color.FromArgb(34, 255, 255, 255);
+		}
+
 		if (Id == "EmberDark")
 		{
 			AccentStrong = Color.FromRgb(194, 65, 12);

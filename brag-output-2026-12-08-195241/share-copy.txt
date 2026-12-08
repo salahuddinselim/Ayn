@@ -1,0 +1,17 @@
+Ayn 1.1.1: a notch for the top of your Windows screen.
+
+Hover it and your widgets open: system, clock, focus timer, clipboard, notes and music.
+New in 1.1.1: a White look, a clearer play/pause button, and you can put the notch left, center or right.
+
+Free for Windows 10 & 11 (non-commercial use). No account needed.
+Download: https://github.com/salahuddinselim/Ayn/releases/latest
+
+Built by Salah Uddin Selim
+GitHub: https://github.com/salahuddinselim
+Portfolio: https://salah-uddin-selim.vercel.app/
+
+#Windows11 #Windows #Productivity #DesktopApp #IndieDev
+
+--- Short (X / Threads) ---
+Ayn puts a notch at the top of your Windows screen. Hover it for your widgets. Four looks, three positions, free.
+https://github.com/salahuddinselim/Ayn

@@ -90,6 +90,36 @@ public static class OnboardingQa
 				onboardingWindow.Activate();
 				Pump(600);
 				check(onboardingWindow.IsAgreementShowing && notchStarts == 0, "first run: the agreement is on screen; no notch and no trial yet");
+				Capture(onboardingWindow, System.IO.Path.Combine(outDir, "eula_0_agreement.png"));
+				{
+					// Click the real "End User License Agreement" link, as a person would on first run.
+					int visibleBefore = System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Count(w => w.IsVisible);
+					SLink eulaLink = FindAll<SLink>(onboardingWindow).FirstOrDefault();
+					check(eulaLink != null, "first run: the agreement link is on the page");
+					eulaLink?.RaiseClick();
+					Pump(600);
+					int visibleAfter = System.Windows.Application.Current.Windows.Cast<System.Windows.Window>().Count(w => w.IsVisible);
+					Capture(onboardingWindow, System.IO.Path.Combine(outDir, "eula_1_reader.png"));
+					CaptureScreen(onboardingWindow, System.IO.Path.Combine(outDir, "eula_1_reader_screen.png"));
+					check(visibleAfter == visibleBefore, "first run: clicking the link opens no second window (" + visibleBefore + " -> " + visibleAfter + ")");
+					Func<ScrollViewer> readerScroll = () => FindAll<ScrollViewer>(onboardingWindow).FirstOrDefault(v => AutomationProperties.GetName(v) == "Agreement text" && v.IsVisible);
+					ScrollViewer shown = readerScroll();
+					FrameworkElement page = shown;
+					while (page != null && !(page is Border b0 && b0.Parent is Grid g0 && g0.Parent == onboardingWindow)) page = VisualTreeHelper.GetParent(page) as FrameworkElement;
+					check(shown != null && page != null && Math.Abs(page.ActualWidth - ((FrameworkElement)onboardingWindow.Content).ActualWidth) < 2.0 && Math.Abs(page.ActualHeight - ((FrameworkElement)onboardingWindow.Content).ActualHeight) < 2.0, "first run: the agreement is a full page of the window, not a pop-up card");
+					string readerText = PageText(onboardingWindow);
+					check(FindAll<SButton>(onboardingWindow).Any(b => b.IsVisible && b.Text == "Back") && !FindAll<SButton>(onboardingWindow).Any(b => b.IsVisible && b.Text == "Close"), "first run: the agreement page has a Back button");
+					SButton back = FindAll<SButton>(onboardingWindow).FirstOrDefault(b => b.IsVisible && b.Text == "Back");
+					back?.RaiseClick();
+					Pump(400);
+					check(readerScroll() == null && onboardingWindow.IsAgreementShowing, "first run: Back returns to the agreement page");
+					eulaLink = FindAll<SLink>(onboardingWindow).FirstOrDefault();
+					eulaLink?.RaiseClick();
+					Pump(500);
+					Press(onboardingWindow, Key.Escape);
+					Pump(400);
+					check(readerScroll() == null && onboardingWindow.IsAgreementShowing && onboardingWindow.IsVisible, "first run: Escape on the agreement page goes back (and does not exit)");
+				}
 				SCheckBox agreementBox = onboardingWindow.AgreementBox;
 				if (agreementBox != null)
 				{
@@ -167,16 +197,15 @@ public static class OnboardingQa
 				onboardingWindow.Go(2);
 				Pump(500);
 				string text4 = PageText(onboardingWindow);
-				check(text4.Contains("Pick a look") && text4.Contains("Pure Black") && text4.Contains("Silver") && text4.Contains("Glass") && !text4.Contains("Ember Dark") && !text4.Contains("Vivid"), "Look: three monochrome theme cards");
+				check(text4.Contains("Pick a look") && text4.Contains("Pure Black") && text4.Contains("White") && !text4.Contains("Glass") && !text4.Contains("Silver") && !text4.Contains("Ember Dark") && !text4.Contains("Vivid"), "Look: two monochrome theme cards (Pure Black, White)");
 				check(text4.Contains("Edge Light") && text4.Contains("Twin comets") && text4.Contains("Comet") && text4.Contains("Breathe"), "Look: Edge Light toggle and its three styles");
 				check(instance.EdgeLightEnabled && instance.EdgeLightStyle == "Twin comets", "Look: Edge Light on with Twin comets by default");
-				string[] array = new string[3] { "Glass", "Silver", "PureBlack" };
+				string[] array = new string[2] { "Silver", "PureBlack" };
 				foreach (string text5 in array)
 				{
 					string text6 = text5 switch
 					{
-						"Silver" => "Silver", 
-						"Glass" => "Glass", 
+						"Silver" => "White", 
 						"EmberDark" => "Ember Dark", 
 						"Vivid" => "Vivid", 
 						_ => "Pure Black", 

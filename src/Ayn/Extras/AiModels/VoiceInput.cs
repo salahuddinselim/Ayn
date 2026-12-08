@@ -30,6 +30,27 @@ public static class VoiceLanguageRules
             ? ReplyRule(Bangla)
             : ReplyRule(language);
 
+    /// <summary>
+    /// Languages Whisper tiny reports for Bangla speech. Tiny often mistakes Bengali for a nearby language.
+    /// </summary>
+    public static readonly System.Collections.Generic.IReadOnlySet<string> BanglaLikeLanguages =
+        new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bn", "as", "hi", "ur", "ne", "or", "sa" };
+
+    /// <summary>
+    /// With Auto, whether a first pass on Whisper tiny should be transcribed again as Bangla on the Bangla speech model:
+    /// tiny detected a Bangla-like language, returned Bengali letters (tiny's Bengali is poor), returned Banglish, or
+    /// returned nothing for audible audio.
+    /// </summary>
+    public static bool NeedsBanglaPass(string detectedLanguage, string heard, bool audible)
+    {
+        if (string.IsNullOrWhiteSpace(heard)) return audible;
+        if (!string.IsNullOrEmpty(detectedLanguage) && BanglaLikeLanguages.Contains(detectedLanguage)) return true;
+        return SpeechText.HasBengali(heard) || Ayn.Agent.BanglishNormalizer.IsLikelyBanglish(heard);
+    }
+
+    /// <summary>True when the reply rule for this request asks for Bengali script.</summary>
+    public static bool WantsBengaliReply(string language, string heard) => ReplyRuleFor(language, heard) == ReplyRule(Bangla);
+
     public static string ReplyRule(string language) => Normalize(language) switch
     {
         Bangla => "Reply only in Bengali script, even when the user writes in Banglish or English. Never switch language partway through a reply, and do not translate the user's words into English.",

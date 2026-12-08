@@ -439,6 +439,28 @@ internal static class EulaQa
 			check(agreementWindow.IsVisible && !agreementWindow.Accepted && !EulaAgreement.IsAccepted, "one-time screen: Enter / Accept without ticking does nothing");
 			check(TabOrder(agreementWindow, agreementWindow.CheckBox, 7) == text3, "one-time screen: same Tab order");
 			Peer(check, agreementWindow.CheckBox, AutomationControlType.CheckBox, "I have read and agree to the Ayn End User License Agreement");
+			// The real link: the agreement must open as a page of this same window, never as a pop-up.
+			AgreementPanel.OpenEula = openEula;
+			int visibleBefore = Application.Current.Windows.Cast<Window>().Count((Window w) => w.IsVisible);
+			OnboardingQa.FindAll<SLink>(agreementWindow).FirstOrDefault((SLink l) => OnboardingQa.PageText(l).Contains("End User License Agreement"))?.RaiseClick();
+			OnboardingQa.Pump(500);
+			int visibleAfter = Application.Current.Windows.Cast<Window>().Count((Window w) => w.IsVisible);
+			string readerText = OnboardingQa.PageText(agreementWindow);
+			check(visibleAfter == visibleBefore && EulaReaderWindow.IsOpenIn(agreementWindow) && readerText.Contains("1. About this agreement"), "one-time screen: the link opens the agreement in the same window (" + visibleBefore + " -> " + visibleAfter + " windows)");
+			SButton back = OnboardingQa.FindAll<SButton>(agreementWindow).FirstOrDefault((SButton b) => b.Text == "Back" && b.IsVisible);
+			check(back != null, "one-time screen: the agreement page has a Back button");
+			OnboardingQa.Press(agreementWindow, Key.Escape);
+			OnboardingQa.Pump(300);
+			check(agreementWindow.IsVisible && !EulaReaderWindow.IsOpenIn(agreementWindow) && OnboardingQa.PageText(agreementWindow).Contains("Before you continue"), "one-time screen: Escape goes back to the agreement (and does not exit)");
+			OnboardingQa.FindAll<SLink>(agreementWindow).FirstOrDefault()?.RaiseClick();
+			OnboardingQa.Pump(400);
+			OnboardingQa.FindAll<SButton>(agreementWindow).FirstOrDefault((SButton b) => b.Text == "Back" && b.IsVisible)?.RaiseClick();
+			OnboardingQa.Pump(300);
+			check(!EulaReaderWindow.IsOpenIn(agreementWindow) && OnboardingQa.PageText(agreementWindow).Contains("Before you continue"), "one-time screen: Back returns to the agreement");
+			AgreementPanel.OpenEula = delegate
+			{
+				readerOpened++;
+			};
 			agreementWindow.DeclineButton.RaiseClick();
 			OnboardingQa.Pump(400);
 			check(!agreementWindow.IsVisible && !agreementWindow.Accepted, "one-time screen: Decline and exit closes it (not accepted)");

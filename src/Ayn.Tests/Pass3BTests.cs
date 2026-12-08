@@ -13,7 +13,8 @@ public class Pass3BTests
     [InlineData("EmberDark", "EmberDark")]
     [InlineData("vivid", "Vivid")]
     [InlineData("Silver", "Silver")]
-    [InlineData("glass", "Glass")]
+    [InlineData("glass", "Silver")]   // the removed Glass appearance opens as White
+    [InlineData("Glass", "Silver")]
     [InlineData("", "PureBlack")]
     [InlineData(null, "PureBlack")]
     [InlineData("SomethingNew", "PureBlack")]
@@ -23,9 +24,9 @@ public class Pass3BTests
     }
 
     [Fact]
-    public void AllFiveAppearancesAreListed_InOriginalOrder()
+    public void FourAppearancesAreListed_WithoutGlass()
     {
-        Assert.Equal(new[] { "PureBlack", "EmberDark", "Vivid", "Silver", "Glass" }, ThemeIdRules.Listed);
+        Assert.Equal(new[] { "PureBlack", "EmberDark", "Vivid", "Silver" }, ThemeIdRules.Listed);
     }
 
 

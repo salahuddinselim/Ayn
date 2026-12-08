@@ -84,6 +84,9 @@ public class NotchConfigModel
 
 	public string RestingLayout { get; set; }
 
+	/// <summary>Where the notch sits at the top of the screen: Left, Center or Right.</summary>
+	public string Position { get; set; }
+
 	public string MusicColor { get; set; }
 
 	public string MusicCustomColor { get; set; }
@@ -150,6 +153,7 @@ public class NotchConfigModel
 		EdgeLightIntensity = 0.8;
 		EdgeLightAnimationMode = "Events";
 		RestingLayout = "Corners";
+		Position = "Center";
 		MusicColor = "Adaptive";
 		MusicCustomColor = "#FF453A";
 		Reminders = "Notch";
@@ -280,12 +284,13 @@ public class NotchConfigModel
 		ShadowStrength = Choice("ShadowStrength", ShadowStrength, notchConfigModel.ShadowStrength, "None", "Subtle", "Medium", "Deep");
 		CornerRadiusMode = Choice("CornerRadiusMode", CornerRadiusMode, notchConfigModel.CornerRadiusMode, "Auto", "Custom");
 		ThemeAccent = Choice("ThemeAccent", ThemeAccent, notchConfigModel.ThemeAccent, "Auto", "Dark", "Light", "Blue", "Purple", "Green", "Orange", "Pink");
-		AppTheme = Choice("AppTheme", AppTheme, ThemeIdRules.Normalize(notchConfigModel.AppTheme), ThemeIdRules.PureBlack, ThemeIdRules.EmberDark, ThemeIdRules.Vivid, ThemeIdRules.Silver, ThemeIdRules.Glass);
+		AppTheme = Choice("AppTheme", AppTheme, ThemeIdRules.Normalize(notchConfigModel.AppTheme), ThemeIdRules.PureBlack, ThemeIdRules.EmberDark, ThemeIdRules.Vivid, ThemeIdRules.Silver);
 		EdgeLightColor = Choice("EdgeLightColor", EdgeLightColor, notchConfigModel.EdgeLightColor, "White", "Gold", "Ivory", "Emerald", "Indigo", "Rose", "Bronze", "Sapphire", "Sage", "Plum", "Copper", "Slate", "Blush", "Custom", "Arctic White", "Champagne Gold", "Amber", "Teal", "Azure", "Violet", "Coral", "Ice Blue", "Adaptive", "Wallpaper", "Auto");
 		EdgeLightStyle = Choice("EdgeLightStyle", EdgeLightStyle, notchConfigModel.EdgeLightStyle, "Comet", "Twin comets", "Breathe", "Soft Sweep", "Sharp Sweep", "Dual Sweep", "Dotted Trail", "Pulse", "Breathing", "Continuous Flow");
 		EdgeLightSpeed = Choice("EdgeLightSpeed", EdgeLightSpeed, notchConfigModel.EdgeLightSpeed, "Slow", "Normal", "Fast", "Very Slow", "Very Fast");
 		EdgeLightAnimationMode = Choice("EdgeLightAnimationMode", EdgeLightAnimationMode, notchConfigModel.EdgeLightAnimationMode, "Always", "Events", "Always On", "On Activity", "Off");
 		RestingLayout = Choice("RestingLayout", RestingLayout, notchConfigModel.RestingLayout, "Corners", "Center");
+		Position = Choice("Position", Position, "Center", "Left", "Center", "Right");
 		// Must list every value the settings picker (MusicSwatches) can write, or a saved pick is
 		// rejected on every load. Older names stay so existing settings keep loading.
 		MusicColor = Choice("MusicColor", MusicColor, notchConfigModel.MusicColor, "Adaptive", "White", "Silver", "Graphite", "Pure Black", "Album Monochrome", "Custom", "Red", "Pink", "Purple", "Blue", "Teal", "Green", "Yellow");

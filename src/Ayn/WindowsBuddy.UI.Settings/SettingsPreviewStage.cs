@@ -27,14 +27,14 @@ internal static class SettingsPreviewStage
 		{
 			"Vivid" => "#141B28", 
 			"EmberDark" => "#211C18", 
-			"Silver" => "#E7E9ED", 
+			"Silver" => "#EDEDF0", 
 			_ => "#151517", 
 		});
 		AppSurface.Color = SettingsTheme.Hex(id switch
 		{
 			"Vivid" => "#222F44", 
 			"EmberDark" => "#30251E", 
-			"Silver" => "#F7F8FA", 
+			"Silver" => "#FFFFFF", 
 			_ => "#232326", 
 		});
 	}

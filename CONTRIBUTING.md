@@ -23,7 +23,7 @@ Expected result: build succeeds and tests pass with **0 failures**.
 
 - **Local-first:** no telemetry, no Ayn cloud backend, no hidden network calls. New network behavior must be explicit, user-visible, and justified.
 - **Privacy/security:** keep secrets in DPAPI-protected storage (`vault.dat` patterns), not in settings/logs. Preserve `AynProcessWrapper` / validated child-process start rules.
-- **UI:** keep the notch experience consistent with Ayn's existing monochrome/glass WPF design.
+- **UI:** keep the notch experience consistent with Ayn's existing monochrome WPF design (four appearances: Pure Black, Ember Dark, Vivid and White).
 - **Tests:** add or update tests for behavior changes (parsing/routing/state/security-sensitive logic especially).
 - **Accuracy:** do not claim unverified benchmarks, certifications, or third-party license terms.
 

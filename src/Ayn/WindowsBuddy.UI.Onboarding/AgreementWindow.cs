@@ -218,6 +218,11 @@ internal sealed class AgreementWindow : Window
 
 	private void OnKey(object sender, KeyEventArgs e)
 	{
+		// The agreement page handles its own keys (Escape goes back), so this window's keys wait until it closes.
+		if (EulaReaderWindow.IsOpenIn(this))
+		{
+			return;
+		}
 		if (e.Key == Key.Escape)
 		{
 			Decide(accept: false);

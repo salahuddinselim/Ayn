@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-08T14:14:57.003Z",
+        "reason": "Claude decided: Geist is Ayn's own bundled UI font (src/Ayn/WindowsBuddy.Fonts.Geist-*.ttf); the promo video matches the app's real UI"
+      }
+    ]
+  }
+}
