@@ -12357,6 +12357,13 @@ public class CapsuleWindow : Window, INotchSurface
 			return new Int32Rect(0, 0, 0, 0);
 		}
 		Rect rect = new Rect(_capsuleCard.TranslatePoint(new System.Windows.Point(0.0, 0.0), this), _capsuleCard.TranslatePoint(new System.Windows.Point(_capsuleCard.ActualWidth, _capsuleCard.ActualHeight), this));
+		// In Line presence the card is tucked up by 60% of its own height, so its bounds
+		// can end above the bottom of the collapsed tab. The window region clips rendering,
+		// so without this the tab (and its chevron) gets cut in half.
+		if (_lineLayer != null && _lineLayer.Visibility == Visibility.Visible && _lineLayer.ActualWidth > 0.0 && _lineLayer.ActualHeight > 0.0)
+		{
+			rect.Union(new Rect(_lineLayer.TranslatePoint(new System.Windows.Point(0.0, 0.0), this), _lineLayer.TranslatePoint(new System.Windows.Point(_lineLayer.ActualWidth, _lineLayer.ActualHeight), this)));
+		}
 		if (_notchSilhouettePath != null && _notchSilhouettePath.IsVisible)
 		{
 			Rect descendantBounds = VisualTreeHelper.GetDescendantBounds(_notchSilhouettePath);

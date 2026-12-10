@@ -3946,7 +3946,7 @@ internal static class SettingsPages
 		if (id == "wifi")
 		{
 			page.Children.Add(SUI.SectionLabel("Wi-Fi QR"));
-			page.Children.Add(SUI.Note("Open the QR & Wi-Fi Share tool, pick your saved network, then press 'Make Wi-Fi QR'. Press 'Share on LAN' to let other devices scan it from http://your-pc:8787."));
+			page.Children.Add(SUI.Note("Open the QR & Wi-Fi Share tool, pick your saved network, then press 'Make Wi-Fi QR'. Then point the other phone's camera at the QR on your screen. The password is never sent over the network."));
 		}
 		else
 		{
