@@ -40,7 +40,11 @@ public sealed record RoutineAlert(
     bool WalkingAnimation = false,
     bool Dismissible = true);
 
-public sealed record PrayerMoment(string Name, DateTime Time);
+public sealed record PrayerMoment(string Name, DateTime Time, bool IsJumuah = false)
+{
+    /// <summary>The name for alerts. <see cref="Name"/> stays the stable key.</summary>
+    public string DisplayName => IsJumuah ? "Jumu'ah" : Name;
+}
 
 /// <summary>
 /// A routine item. Either <see cref="FixedTime"/> is set, or it is anchored to a
@@ -94,6 +98,8 @@ public sealed class RoutineWatchdogConfig
     public int WaterIntervalMinutes { get; set; } = 50;
     public bool FastingMode { get; set; }
     public int PrayerHeadsUpMinutes { get; set; } = 10;
+    /// <summary>Longer than the daily warning: it leaves time for ghusl, the trip to the mosque and the khutbah.</summary>
+    public int JumuahHeadsUpMinutes { get; set; } = 30;
     public bool AutoPauseMediaOnAzan { get; set; } = true;
 
     public RoutineSchedule Breakfast { get; set; } = new(
@@ -123,6 +129,7 @@ public sealed class RoutineWatchdogConfig
         BreakLengthMinutes = Clamp(BreakLengthMinutes, 1, 60);
         WaterIntervalMinutes = Clamp(WaterIntervalMinutes, 5, 240);
         PrayerHeadsUpMinutes = Clamp(PrayerHeadsUpMinutes, 0, 60);
+        JumuahHeadsUpMinutes = Clamp(JumuahHeadsUpMinutes, 0, 120);
     }
 
     private static int Clamp(int value, int min, int max) => Math.Min(max, Math.Max(min, value));

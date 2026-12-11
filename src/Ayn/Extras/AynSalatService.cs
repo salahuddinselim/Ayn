@@ -1,9 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace WindowsBuddy.Extras;
 
-public sealed record AynPrayerTime(string Name, DateTime Time);
+/// <summary>One prayer on one day. <see cref="Name"/> is the stable key; show <see cref="DisplayName"/> to the user.</summary>
+public sealed record AynPrayerTime(string Name, DateTime Time)
+{
+    /// <summary>The name for the screen: Dhuhr reads "Jumu'ah" on a Friday.</summary>
+    public string DisplayName => AynSalatService.DisplayName(Name, Time);
+}
 
 public sealed class AynSalatService
 {
@@ -37,6 +44,46 @@ public sealed class AynSalatService
         if (left < TimeSpan.Zero) left = TimeSpan.Zero;
         return "Fajr tomorrow in " + (int)left.TotalHours + "h " + left.Minutes + "m";
     }
+
+    public const string JumuahName = "Jumu'ah";
+
+    /// <summary>True for the Friday Dhuhr, which is prayed as Jumu'ah.</summary>
+    public static bool IsJumuah(string name, DateTime date) =>
+        date.DayOfWeek == DayOfWeek.Friday && string.Equals(name, "Dhuhr", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The prayer's name for the screen on a given date. Logs and reminder keys keep the plain name.</summary>
+    public static string DisplayName(string name, DateTime date) => IsJumuah(name, date) ? JumuahName : name;
+
+    /// <summary>
+    /// Moves the Friday Dhuhr to the mosque's Jumu'ah time ("HH:mm"). Blank, unreadable, or outside the
+    /// Dhuhr window (before it begins, or once Asr has begun) keeps the calculated time.
+    /// </summary>
+    public static IReadOnlyList<AynPrayerTime> WithJumuahTime(IReadOnlyList<AynPrayerTime> prayers, string jumuahTime)
+    {
+        var dhuhr = prayers.FirstOrDefault(p => IsJumuah(p.Name, p.Time));
+        var asr = prayers.FirstOrDefault(p => p.Name == "Asr");
+        if (dhuhr == null || asr == null || !TryParseTime(jumuahTime, out var time)) return prayers;
+        var at = dhuhr.Time.Date + time.ToTimeSpan();
+        if (at < dhuhr.Time || at >= asr.Time) return prayers;
+        return prayers.Select(p => p == dhuhr ? p with { Time = at } : p).ToList();
+    }
+
+    /// <summary>Reads a 24-hour time such as "13:30" or "9:05".</summary>
+    public static bool TryParseTime(string text, out TimeOnly time) =>
+        TimeOnly.TryParseExact((text ?? "").Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
+
+    /// <summary>
+    /// The prayers to remind about: none while prayer notifications are off, and never sunrise, which only marks
+    /// the end of Fajr. Every prayer alert goes through this, so the Settings switch covers them all.
+    /// </summary>
+    public static IEnumerable<AynPrayerTime> PrayersToRemind(bool enabled, IEnumerable<AynPrayerTime> prayers) =>
+        enabled ? prayers.Where(p => WindowsBuddy.Tools.Timer.SalatLogService.IsPrayer(p.Name)) : [];
+
+    /// <summary>The title and message of the reminder shown when a prayer begins.</summary>
+    public static (string Title, string Message) ReminderText(AynPrayerTime prayer) =>
+        (prayer.DisplayName + " time", IsJumuah(prayer.Name, prayer.Time)
+            ? "It is time for Jumu'ah. Head to the mosque."
+            : prayer.Name + " has begun. It is a good time to pause and pray.");
 
     public static string MethodLabel(string key) =>
         Array.Find(MethodOptions, o => string.Equals(o.Key, key, StringComparison.OrdinalIgnoreCase)).Label ?? MethodOptions[0].Label;

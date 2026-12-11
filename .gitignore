@@ -40,3 +40,5 @@ src/Ayn/runtime/llama.cpp/*
 *.zip
 runtime-packages/
 *.staging-*
+# Brag video working files (frames, raw renders); the finished brag.mp4/jpg stay tracked
+brag-output-*/work/

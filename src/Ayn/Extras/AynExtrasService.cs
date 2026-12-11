@@ -98,13 +98,12 @@ public sealed class AynExtrasService : IDisposable
             FireOnce("dinner", Config.DinnerTime, "Dinner time", "You are still at the computer. Take a moment to eat.");
         }
 
-        if (Config.SalatEnabled)
+        foreach (var prayer in AynSalatService.PrayersToRemind(Config.SalatEnabled, GetPrayers(today)))
         {
-            foreach (var prayer in GetPrayers(today))
+            if (DateTime.Now >= prayer.Time && DateTime.Now < prayer.Time.AddMinutes(30))
             {
-                if (DateTime.Now >= prayer.Time && DateTime.Now < prayer.Time.AddMinutes(30))
-                    FireOnce("salat-" + prayer.Name, prayer.Time.ToString("HH:mm"),
-                        prayer.Name + " time", $"{prayer.Name} has begun. It is a good time to pause and pray.");
+                var (title, message) = AynSalatService.ReminderText(prayer);
+                FireOnce("salat-" + prayer.Name, prayer.Time.ToString("HH:mm"), title, message);
             }
         }
     }
@@ -287,11 +286,13 @@ public sealed class AynExtrasService : IDisposable
     {
         var key = SharedLocation.Latitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +
                   Config.Longitude.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + "|" +
-                  Config.SalatMethod + "|" + Config.TimezoneId;
+                  Config.SalatMethod + "|" + Config.TimezoneId + "|" + Config.JumuahTime;
         if (_prayerDate == date && _prayerKey == key) return _prayers;
         _prayerDate = date;
         _prayerKey = key;
-        _prayers = _salat.GetTimes(date, SharedLocation.Latitude, SharedLocation.Longitude, Config.SalatMethod, Config.TimezoneId);
+        _prayers = AynSalatService.WithJumuahTime(
+            _salat.GetTimes(date, SharedLocation.Latitude, SharedLocation.Longitude, Config.SalatMethod, Config.TimezoneId),
+            Config.JumuahTime);
         return _prayers;
     }
 

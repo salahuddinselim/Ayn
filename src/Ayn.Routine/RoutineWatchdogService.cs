@@ -249,18 +249,19 @@ public sealed class RoutineWatchdogService
         List<RoutineAlert> alerts)
     {
         if (prayers is null) return;
-        var headsUp = TimeSpan.FromMinutes(_config.PrayerHeadsUpMinutes);
         foreach (var prayer in prayers)
         {
-            var head = prayer.Time - headsUp;
+            var headsUpMinutes = prayer.IsJumuah ? _config.JumuahHeadsUpMinutes : _config.PrayerHeadsUpMinutes;
+            var head = prayer.Time.AddMinutes(-headsUpMinutes);
             if (now >= head && now < head + delta && Once($"salat-headup-{prayer.Name}"))
                 alerts.Add(new RoutineAlert(RoutineAlertKind.PrayerHeadsUp,
-                    $"salat-headup-{prayer.Name}", $"{prayer.Name} in {_config.PrayerHeadsUpMinutes} minutes",
-                    "Wrap up what you are doing.", RoutinePriority.Salat));
+                    $"salat-headup-{prayer.Name}", $"{prayer.DisplayName} in {headsUpMinutes} minutes",
+                    prayer.IsJumuah ? "Get ready and head to the mosque." : "Wrap up what you are doing.", RoutinePriority.Salat));
 
             if (now >= prayer.Time && now < prayer.Time + delta && Once($"salat-{prayer.Name}"))
                 alerts.Add(new RoutineAlert(RoutineAlertKind.PrayerAzan, $"salat-{prayer.Name}",
-                    $"{prayer.Name} — Azan", "It is time to pray.", RoutinePriority.Salat,
+                    $"{prayer.DisplayName} — Azan",
+                    prayer.IsJumuah ? "It is time for Jumu'ah. Head to the mosque." : "It is time to pray.", RoutinePriority.Salat,
                     Sticky: true, Dismissible: false));
         }
     }

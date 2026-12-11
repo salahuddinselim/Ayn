@@ -3109,12 +3109,14 @@ internal static class SettingsPages
 			});
 		};
 		page.Children.Add(SUI.Group(
-			SUI.ToggleRow("Prayer notifications", "Notify when each prayer time begins.", cfg.SalatEnabled, delegate(bool v)
+			SUI.ToggleRow("Prayer notifications", "Notify 10 minutes before each prayer (30 before Jumu'ah) and when it begins.", cfg.SalatEnabled, delegate(bool v)
 			{
 				cfg.SalatEnabled = v;
 				cfg.Save();
 			}, null, "setting-extras-salat", () => cfg.SalatEnabled),
 			SUI.DropdownRow("Method", "Calculation method; the Asr madhab follows it", AynSalatMethodItems(), cfg.SalatMethod, delegate(string k) { cfg.SalatMethod = k; cfg.Save(); }, 320, "setting-salat-method", () => cfg.SalatMethod),
+			SUI.Row("Jumu'ah time", "Your mosque's Friday time between Dhuhr and Asr, for example 13:30. Leave blank to use the calculated time.",
+				MealTimeEditor(cfg.JumuahTime, delegate(string v) { cfg.JumuahTime = v; cfg.Save(); }, allowBlank: true)),
 			SUI.Row("City / area", "Prayer times follow this location", cityBox),
 			SUI.Row("Find location", "", SUI.ButtonBar(detectButton, findButton)),
 			SUI.Row("Detected", "", locationStatus),
@@ -3149,7 +3151,7 @@ internal static class SettingsPages
 			row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 			var weight = isNext ? FontWeights.SemiBold : FontWeights.Normal;
 			var ink = isNext ? SettingsTheme.TextPrimary : SettingsTheme.TextSecondary;
-			row.Children.Add(SettingsTheme.Text(p.Name, 14.0, ink, weight));
+			row.Children.Add(SettingsTheme.Text(p.DisplayName, 14.0, ink, weight));
 			var right = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
 			if (isNext)
 			{
@@ -3700,7 +3702,7 @@ internal static class SettingsPages
 	/// A meal time (HH:mm, 24-hour) with an explicit Save button. Nothing is saved until the button is pressed, and
 	/// an invalid time is refused with a message.
 	/// </summary>
-	private static StackPanel MealTimeEditor(string current, Action<string> save)
+	private static StackPanel MealTimeEditor(string current, Action<string> save, bool allowBlank = false)
 	{
 		var box = new System.Windows.Controls.TextBox
 		{
@@ -3718,6 +3720,13 @@ internal static class SettingsPages
 		var saveButton = new SButton("Save", SButtonKind.Primary);
 		saveButton.Click += delegate
 		{
+			if (allowBlank && box.Text.Trim().Length == 0)
+			{
+				save("");
+				status.Text = "Saved. Using the calculated time.";
+				status.Foreground = SettingsTheme.TextSecondary;
+				return;
+			}
 			if (!TimeOnly.TryParseExact(box.Text.Trim(), "H:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time))
 			{
 				status.Text = "Use 24-hour time, for example 12:30.";

@@ -304,7 +304,7 @@ internal sealed class ClockCardsView : IDisposable
 			return;
 		}
 		int minutes = Math.Max(1, (int)Math.Ceiling((next.Time - now).TotalMinutes));
-		Set(_prayer, next.Name + " in " + minutes.ToString(Invariant) + "m");
+		Set(_prayer, next.DisplayName + " in " + minutes.ToString(Invariant) + "m");
 	}
 
 	private void UpdateWorld(DateTime now)

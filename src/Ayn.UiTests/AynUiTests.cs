@@ -130,4 +130,36 @@ public sealed class AynUiTests : IDisposable
 
         Assert.True(HasName(settings, "16-character App Password"), "The App Password field has no visible placeholder, so it looks missing");
     }
+
+    [Fact]
+    public void Jumuah_time_box_saves_a_time_rejects_nonsense_and_can_be_cleared()
+    {
+        LaunchSettings();
+        var settings = WaitSettings("Salat Times");
+        Activate(ByName(settings, "Salat Times").First());
+        System.Threading.Thread.Sleep(900);
+
+        // The first text box and Save button below the "Jumu'ah time" label belong to that row.
+        var all = settings.FindAllDescendants().ToList();
+        int label = all.FindIndex(e => e.Properties.Name.ValueOrDefault == "Jumu'ah time");
+        Assert.True(label >= 0, "The Jumu'ah time row is missing");
+        var box = all.Skip(label).First(e => e.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Edit);
+        var save = all.Skip(label).First(e => e.Properties.ControlType.ValueOrDefault == FlaUI.Core.Definitions.ControlType.Button
+            && e.Properties.Name.ValueOrDefault == "Save");
+
+        void Enter(string text)
+        {
+            box.Patterns.Value.Pattern.SetValue(text);
+            Activate(save);
+            System.Threading.Thread.Sleep(400);
+        }
+
+        Enter("13:30");
+        Assert.True(HasName(settings, "Saved."));
+        Enter("half one");
+        Assert.True(HasName(settings, "Use 24-hour time, for example 12:30."));
+        Enter("");
+        Assert.True(HasName(settings, "Saved. Using the calculated time."));
+
+    }
 }

@@ -144,6 +144,25 @@ public sealed class RoutineWatchdogServiceTests
     }
 
     [Fact]
+    public void Jumuah_WarnsThirtyMinutesAhead_AndNamesTheFridayPrayer()
+    {
+        var s = New();
+        var prayers = new[] { new PrayerMoment("Dhuhr", Start.AddMinutes(45), IsJumuah: true) };
+
+        Assert.DoesNotContain(Advance(s, 14, prayers: prayers), a => a.Kind == RoutineAlertKind.PrayerHeadsUp);
+        var headsUp = Advance(s, 1, prayers: prayers, from: Start.AddMinutes(14))
+            .Single(a => a.Kind == RoutineAlertKind.PrayerHeadsUp);
+        Assert.Equal("Jumu'ah in 30 minutes", headsUp.Title);
+
+        var later = Advance(s, 30, prayers: prayers, from: Start.AddMinutes(15));
+        Assert.DoesNotContain(later, a => a.Kind == RoutineAlertKind.PrayerHeadsUp);
+        var azan = later.Single(a => a.Kind == RoutineAlertKind.PrayerAzan);
+        Assert.StartsWith("Jumu'ah", azan.Title);
+        // The key stays the same as the other salat reminder's, so the two replace each other instead of stacking.
+        Assert.Equal("salat-Dhuhr", azan.Key);
+    }
+
+    [Fact]
     public void FoodAndGym_UseFixedTimesAndPrayerRelativeOffsets()
     {
         var cfg = new RoutineWatchdogConfig

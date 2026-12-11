@@ -54,9 +54,8 @@ public sealed class RoutineWatchdogHost : IDisposable
         {
             while (await _timer.WaitForNextTickAsync(_cts.Token).ConfigureAwait(false))
             {
-                var prayers = AynExtrasService.Instance.TodayPrayers()
-                    .Select(p => new PrayerMoment(p.Name, p.Time))
-                    .ToArray();
+                var extras = AynExtrasService.Instance;
+                var prayers = PrayerMoments(extras.Config.SalatEnabled, extras.TodayPrayers());
                 var inputs = new WatchdogInputs(
                     DateTime.Now,
                     IsYouTubeActive(),
@@ -72,6 +71,12 @@ public sealed class RoutineWatchdogHost : IDisposable
             TransactionLogger.Warn("Routine watchdog stopped: " + ex.GetType().Name);
         }
     }
+
+    /// <summary>The prayers the watchdog may alert about. Empty while prayer notifications are off.</summary>
+    public static PrayerMoment[] PrayerMoments(bool enabled, IEnumerable<AynPrayerTime> prayers) =>
+        AynSalatService.PrayersToRemind(enabled, prayers)
+            .Select(p => new PrayerMoment(p.Name, p.Time, AynSalatService.IsJumuah(p.Name, p.Time)))
+            .ToArray();
 
     private static void Publish(RoutineAlert alert)
     {

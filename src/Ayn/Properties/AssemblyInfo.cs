@@ -2,9 +2,9 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyInformationalVersion("1.1.1")]
+[assembly: AssemblyInformationalVersion("1.1.2")]
 [assembly: Guid("8B8F7B5E-3D2A-4D78-9892-2E7E44265A10")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
 [assembly: InternalsVisibleTo("NotchOpacityQA")]
 [assembly: AssemblyMetadata("BuildNumber", "2101")]
 [assembly: AssemblyMetadata("Commit", "8915205")]
@@ -39,4 +39,4 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("Release158QA")]
 [assembly: InternalsVisibleTo("Release159QA")]
 [assembly: InternalsVisibleTo("EyesQA")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]

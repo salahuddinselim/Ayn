@@ -267,9 +267,7 @@ public static class AssistantTools
         lines.Add(await UnreadMailAsync(3, ct));
         lines.Add(OpenTasks());
 
-        var next = AynExtrasService.Instance.TodayPrayers()
-            .Where(p => p.Time > DateTime.Now).OrderBy(p => p.Time).FirstOrDefault();
-        lines.Add(next is null ? "Salat: no prayer left today." : "Next Salat: " + next.Name + " at " + next.Time.ToString("h:mm tt"));
+        lines.Add(NextSalat(AynExtrasService.Instance.TodayPrayers(), DateTime.Now));
 
         var weather = WeatherService.Existing?.Current;
         lines.Add(weather != null && weather.IsConfigured && !weather.IsOffline
@@ -296,10 +294,10 @@ public static class AssistantTools
     /// <summary>The next prayer after <paramref name="now"/>, or a plain "none left today" line.</summary>
     public static string NextSalat(IEnumerable<AynPrayerTime> prayers, DateTime now)
     {
-        var next = prayers.Where(p => p.Time > now).OrderBy(p => p.Time).FirstOrDefault();
+        var next = prayers.Where(p => p.Time > now && p.Name != "Sunrise").OrderBy(p => p.Time).FirstOrDefault();
         return next is null
             ? "No prayer left today."
-            : "Next Salat: " + next.Name + " at " + next.Time.ToString("h:mm tt");
+            : "Next Salat: " + next.DisplayName + " at " + next.Time.ToString("h:mm tt");
     }
 
     public static string WeatherSummary(WindowsBuddy.Tools.Weather.WeatherData weather)

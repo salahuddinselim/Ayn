@@ -122,10 +122,10 @@
       <File Id="fil40" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\MisakiSharp.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp41" Guid="*">
-      <File Id="fil41" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore_amd64_amd64_8.0.3426.52217.dll" KeyPath="yes" />
+      <File Id="fil41" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp42" Guid="*">
-      <File Id="fil42" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore.dll" KeyPath="yes" />
+      <File Id="fil42" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordaccore_amd64_amd64_8.0.3426.52217.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp43" Guid="*">
       <File Id="fil43" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\mscordbi.dll" KeyPath="yes" />
@@ -170,16 +170,16 @@
       <File Id="fil56" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\NumSharp.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp57" Guid="*">
-      <File Id="fil57" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.dll" KeyPath="yes" />
+      <File Id="fil57" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp58" Guid="*">
-      <File Id="fil58" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.lib" KeyPath="yes" />
+      <File Id="fil58" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.lib" KeyPath="yes" />
     </Component>
     <Component Id="cmp59" Guid="*">
-      <File Id="fil59" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.dll" KeyPath="yes" />
+      <File Id="fil59" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.dll" KeyPath="yes" />
     </Component>
     <Component Id="cmp60" Guid="*">
-      <File Id="fil60" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime.lib" KeyPath="yes" />
+      <File Id="fil60" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\onnxruntime_providers_shared.lib" KeyPath="yes" />
     </Component>
     <Component Id="cmp61" Guid="*">
       <File Id="fil61" Source="C:\Users\User\Desktop\Ayn\Ayn\AynSetup\app\OpenTK.Audio.OpenAL.dll" KeyPath="yes" />

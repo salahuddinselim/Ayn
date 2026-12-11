@@ -119,7 +119,7 @@ public sealed class SalatLogService
 
     /// <summary>One line per missed prayer, e.g. "Dec 1: Asr missed".</summary>
     public IReadOnlyList<string> MissedLines(int days = 30) =>
-        RecentMissed(days).Select(m => m.Date.ToString("MMM d", CultureInfo.InvariantCulture) + ": " + m.Prayer + " missed").ToList();
+        RecentMissed(days).Select(m => m.Date.ToString("MMM d", CultureInfo.InvariantCulture) + ": " + WindowsBuddy.Extras.AynSalatService.DisplayName(m.Prayer, m.Date) + " missed").ToList();
 
     public static bool IsPrayer(string name) => Prayers.Any(p => string.Equals(p, name, StringComparison.OrdinalIgnoreCase));
 

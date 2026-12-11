@@ -21,6 +21,8 @@ public sealed class AynExtrasConfig
     /// <summary>0 = saved before the reminder policy; 1 = break, prayer and water reminders are off by default.</summary>
     public int ReminderPolicyVersion { get; set; }
     public string SalatMethod { get; set; } = AynSalatService.DefaultMethod;
+    /// <summary>The mosque's Jumu'ah time ("HH:mm"), used on Fridays. Blank means the calculated Dhuhr time.</summary>
+    public string JumuahTime { get; set; } = "";
     public double Latitude { get; set; } = 23.8103;
     public double Longitude { get; set; } = 90.4125;
     public string TimezoneId { get; set; } = "Asia/Dhaka";
@@ -96,6 +98,8 @@ public sealed class AynExtrasConfig
         BreakMinutes = Math.Clamp(BreakMinutes, 1, 60);
         SettingsTransparency = Math.Clamp(SettingsTransparency, 0, 100);
         NotchTransparency = Math.Clamp(NotchTransparency, 0, 100);
+        JumuahTime = AynSalatService.TryParseTime(JumuahTime, out var jumuah)
+            ? jumuah.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) : "";
         if (ReplyVoice != "male") ReplyVoice = "female";
         VoiceLanguage = WindowsBuddy.Extras.AiModels.VoiceLanguageRules.Normalize(VoiceLanguage);
         if (BanglaVoice != "male") BanglaVoice = "female";

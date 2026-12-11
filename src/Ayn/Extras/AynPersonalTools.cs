@@ -404,7 +404,7 @@ public sealed class SalatTool : AynPersonalToolBase
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var label = new TextBlock { Text = name, FontSize = 13, Foreground = ThemeTokens.Text, VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = AynSalatService.DisplayName(name, _selected), FontSize = 13, Foreground = ThemeTokens.Text, VerticalAlignment = VerticalAlignment.Center };
             var time = new TextBlock
             {
                 Text = times.TryGetValue(name, out var t) ? t.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture) : "—",
