@@ -493,14 +493,16 @@ public sealed class HomeWidgetCard : WidgetCard
 		var hyd = HydrationService.Instance;
 		var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
 
-		var bar = new Grid { Width = 120.0, Height = 4.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 8.0, 0.0) };
+		// Short enough that -250 ends before the +250 action button in the card's bottom-right corner.
+		const double barWidth = 80.0;
+		var bar = new Grid { Width = barWidth, Height = 4.0, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0.0, 0.0, 8.0, 0.0) };
 		bar.Children.Add(new Border { Background = ThemeTokens.Selection, CornerRadius = new CornerRadius(2.0) });
 		bar.Children.Add(new Border
 		{
 			Background = ThemeTokens.Text,
 			CornerRadius = new CornerRadius(2.0),
 			HorizontalAlignment = HorizontalAlignment.Left,
-			Width = Math.Max(0.0, 120.0 * hyd.Progress),
+			Width = Math.Clamp(barWidth * hyd.Progress, 0.0, barWidth),
 		});
 		row.Children.Add(bar);
 		row.Children.Add(HydrationButton("-250", () => hyd.Remove(HydrationService.GlassMl)));
@@ -519,6 +521,7 @@ public sealed class HomeWidgetCard : WidgetCard
 			BorderThickness = new Thickness(0.0),
 			Cursor = Cursors.Hand,
 			Focusable = false,
+			Template = WindowsBuddy.Tools.Personal.BreaksTool.RoundedButtonTemplate(),
 		};
 		button.Click += delegate { action(); };
 		// Stop the click here, so the card's own click handler does not also act on it.

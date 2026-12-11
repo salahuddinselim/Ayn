@@ -1,0 +1,2 @@
+Your PC thinks it's just Friday. Ayn knows it's Jumu'ah.
+A notch for the top of your Windows screen that counts down to your mosque's time, keeps your prayer streak, and holds your notes, to-dos, clipboard and focus timer. Free for personal use: https://github.com/salahuddinselim/Ayn

@@ -241,12 +241,12 @@ public sealed class BreaksTool : AynPersonalToolBase
         FontWeight = FontWeights.SemiBold
     };
 
-    /// <summary>A button template with 8 px rounded corners that follows the button's own colors.</summary>
-    private static System.Windows.Controls.ControlTemplate RoundedButtonTemplate()
+    /// <summary>A button template with 8 px rounded corners that follows the button's own colors and padding.</summary>
+    internal static System.Windows.Controls.ControlTemplate RoundedButtonTemplate()
     {
         var border = new System.Windows.FrameworkElementFactory(typeof(System.Windows.Controls.Border));
         border.SetValue(System.Windows.Controls.Border.CornerRadiusProperty, new System.Windows.CornerRadius(8));
-        foreach (var property in new[] { System.Windows.Controls.Border.BackgroundProperty, System.Windows.Controls.Border.BorderBrushProperty, System.Windows.Controls.Border.BorderThicknessProperty })
+        foreach (var property in new[] { System.Windows.Controls.Border.BackgroundProperty, System.Windows.Controls.Border.BorderBrushProperty, System.Windows.Controls.Border.BorderThicknessProperty, System.Windows.Controls.Border.PaddingProperty })
         {
             var binding = new System.Windows.Data.Binding(property.Name)
             {
@@ -481,6 +481,8 @@ public sealed class SalatTool : AynPersonalToolBase
             Cursor = System.Windows.Input.Cursors.Hand,
         };
         button.Style = BreaksTool.SurfaceStyle(ThemeTokens.Selection, ThemeTokens.Text, ThemeTokens.Border);
+        // Without its own template, a disabled button takes the Windows default look: a white box on a dark theme.
+        button.Template = BreaksTool.RoundedButtonTemplate();
         button.Click += delegate { onClick(); };
         return button;
     }

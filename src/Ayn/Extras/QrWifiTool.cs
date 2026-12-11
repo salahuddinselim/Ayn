@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -30,6 +31,9 @@ public sealed class QrWifiTool : AynPersonalToolBase
     /// <summary>Shown under the Wi-Fi controls: how to share the code without sending the password anywhere.</summary>
     public const string ScanNotice =
         "Point the other phone's camera at this QR to join. The password stays on this screen and is never sent over the network.";
+
+    /// <summary>The first entry in the network list. No saved network is shown until the user opens the list.</summary>
+    public const string ChooseNetwork = "Choose a network";
 
     public override string Id => "qr";
     public override string DisplayName => "QR & Wi-Fi Share";
@@ -199,7 +203,7 @@ public sealed class QrWifiTool : AynPersonalToolBase
 
     private void LoadProfiles()
     {
-        _profiles.Items.Clear();
+        var names = new List<string>();
         try
         {
             foreach (var line in RunNetsh(new[] { "wlan", "show", "profiles" }).Split('\n'))
@@ -207,11 +211,22 @@ public sealed class QrWifiTool : AynPersonalToolBase
                 var idx = line.IndexOf(':');
                 if (idx < 0) continue;
                 var name = line.Substring(idx + 1).Trim();
-                if (IsSafeProfileName(name)) _profiles.Items.Add(name);
+                if (IsSafeProfileName(name)) names.Add(name);
             }
-            if (_profiles.Items.Count > 0) _profiles.SelectedIndex = 0;
         }
         catch { }
+        ShowProfiles(names);
+    }
+
+    /// <summary>
+    /// Lists the networks with none picked, so opening this page (or sharing the screen) never shows a network name.
+    /// </summary>
+    private void ShowProfiles(IEnumerable<string> names)
+    {
+        _profiles.Items.Clear();
+        _profiles.Items.Add(ChooseNetwork);
+        foreach (var name in names) _profiles.Items.Add(name);
+        _profiles.SelectedIndex = 0;
     }
 
     private static bool IsSafeProfileName(string name) =>
@@ -223,7 +238,7 @@ public sealed class QrWifiTool : AynPersonalToolBase
     private void UseProfile()
     {
         var name = _profiles.SelectedItem as string;
-        if (!IsSafeProfileName(name)) { _status.Text = "Choose a valid saved Wi-Fi profile."; return; }
+        if (_profiles.SelectedIndex <= 0 || !IsSafeProfileName(name)) { _status.Text = "Choose a saved Wi-Fi network first."; return; }
         try
         {
             var detail = RunNetsh(new[] { "wlan", "show", "profile", $"name={name}", "key=clear" });

@@ -35,7 +35,7 @@ Please report security issues responsibly by email:
 - **contact@modistudio.online**
 
 Include:
-- affected version (e.g., `1.1.2.0`, shown at the bottom of the Settings sidebar)
+- affected version (e.g., `1.1.3.0`, shown at the bottom of the Settings sidebar)
 - impact and threat scenario
 - reproduction steps / proof of concept
 - any suggested fix
