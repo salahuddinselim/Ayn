@@ -27,6 +27,10 @@ Expected result: build succeeds and tests pass with **0 failures**.
 - **Tests:** add or update tests for behavior changes (parsing/routing/state/security-sensitive logic especially).
 - **Accuracy:** do not claim unverified benchmarks, certifications, or third-party license terms.
 
+## Contact
+
+For contributor questions, commercial permission requests, or private coordination, email **sabrware@gmail.com**.
+
 ## Pull request checklist
 
 - [ ] Change is scoped and explained

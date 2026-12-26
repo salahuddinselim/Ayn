@@ -47,6 +47,6 @@ public static class EulaDocument
 		new EulaBlock(EulaBlockKind.H2, "10. Governing law"),
 		new EulaBlock(EulaBlockKind.P, "10.1 This EULA is governed by the laws of India. The courts at Dewas, Madhya Pradesh, India have jurisdiction, subject to any mandatory consumer rights where you live."),
 		new EulaBlock(EulaBlockKind.H2, "11. Contact"),
-		new EulaBlock(EulaBlockKind.P, "SabrWare, Dewas, Madhya Pradesh, India · contact@modistudio.online"),
+		new EulaBlock(EulaBlockKind.P, "SabrWare, Dewas, Madhya Pradesh, India · sabrware@gmail.com"),
 	};
 }

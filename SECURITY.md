@@ -32,7 +32,7 @@ Ayn is designed to run locally on Windows:
 
 Please report security issues responsibly by email:
 
-- **contact@modistudio.online**
+- **sabrware@gmail.com**
 
 Include:
 - affected version (e.g., `1.1.3.0`, shown at the bottom of the Settings sidebar)

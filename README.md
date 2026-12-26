@@ -47,7 +47,7 @@
 
 ---
 
-> **License note (important):** Ayn (العين) by SabrWare is licensed for **personal, educational, and other non-commercial use only**. It may **not** be used, distributed, hosted, or sold for commercial purposes without prior written permission from SabrWare (`contact@modistudio.online`). See [License](#license) and [`LICENSE`](LICENSE).
+> **License note (important):** Ayn (العين) by SabrWare is licensed for **personal, educational, and other non-commercial use only**. It may **not** be used, distributed, hosted, or sold for commercial purposes without prior written permission from SabrWare (`sabrware@gmail.com`). See [License](#license) and [`LICENSE`](LICENSE).
 
 ## Demo Video
 
@@ -215,7 +215,7 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 | **User memory** | Stored locally at `%LOCALAPPDATA%\Ayn\memory\user-memory.json`; saved only when user explicitly asks/edits; sensitive-data filtering applies. |
 | **Voice/commands** | Voice audio is processed locally (Whisper/System.Speech paths as configured). Deterministic commands do not require a model. |
 
-**Report vulnerabilities responsibly:** email `contact@modistudio.online` with a clear description, impact, and reproduction steps. Please do not open public issues for sensitive security reports.
+**Report vulnerabilities responsibly:** email `sabrware@gmail.com` with a clear description, impact, and reproduction steps. Please do not open public issues for sensitive security reports.
 
 ## Install
 
@@ -289,7 +289,7 @@ Ayn is built by **Salah Uddin Selim** for SabrWare.
 
 - ✅ Personal, educational, and other non-commercial use (per license terms)
 - ❌ Commercial use, commercial distribution, selling, paid hosting/SaaS, or bundling in a paid product/service **without prior written permission from SabrWare**
-- 📩 Commercial permission: `contact@modistudio.online`
+- 📩 Commercial permission: `sabrware@gmail.com`
 - 🕰️ **Clause 6:** copies of Ayn published before this license (including earlier 1.0.x releases) remain available under the MIT License as published with that MIT notice.
 
 ### Third-party components (keep their own licenses)

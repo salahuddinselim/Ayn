@@ -119,7 +119,7 @@ internal static class EulaQa
 
 	private static string AynRegistryKey()
 	{
-		return "Software\\ModiStudio\\Ayn" + AppPaths.InstanceSuffix;
+		return "Software\\SabrWare\\Ayn" + AppPaths.InstanceSuffix;
 	}
 
 	internal static bool AynRegistryExists()
@@ -148,7 +148,7 @@ internal static class EulaQa
 			check(list.Count == blocks.Length && num < 0, string.Format("EULA text in the app matches the approved document word for word ({0} blocks in the app, {1} in the document{2})", blocks.Length, list.Count, (num < 0) ? "" : (", first difference at block " + num + ": '" + ((num < blocks.Length) ? blocks[num].Text : "-") + "'")));
 			check(blocks.Length > 0 && blocks[0].Kind == EulaBlockKind.H1 && blocks[0].Text == "Ayn End User License Agreement" && blocks.Any((EulaBlock b) => b.Text.StartsWith("Version 2.0 ")), "EULA starts with its title and the Version 1.0 line");
 			check(!blocks.Any((EulaBlock b) => b.Text.Contains("drafting aid") || b.Text.Contains("Part 2") || b.Text.Contains("for the developer")), "drafting note and Part 2 (developer notes) are not shown to users");
-			check(blocks.Last().Text.Contains("contact@modistudio.online") && blocks.Count((EulaBlock b) => b.Kind == EulaBlockKind.H2) == 11, "all 11 sections, ending with 11. Contact");
+			check(blocks.Last().Text.Contains("sabrware@gmail.com") && blocks.Count((EulaBlock b) => b.Kind == EulaBlockKind.H2) == 11, "all 11 sections, ending with 11. Contact");
 		}
 		check(EulaDocument.Version == "2.1", "agreement version is " + EulaDocument.Version);
 		check(EulaAgreement.NeedsAgreement(null, EulaDocument.Version) && EulaAgreement.NeedsAgreement("", EulaDocument.Version), "no record: agreement needed");

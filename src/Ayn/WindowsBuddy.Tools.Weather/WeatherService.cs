@@ -1321,7 +1321,7 @@ public class WeatherService
 	{
 		int lifetime = _callbacks.Capture();
 		SafeWebClient client = new SafeWebClient(timeoutMs);
-		client.Headers[HttpRequestHeader.UserAgent] = "Ayn/" + AppVersionForUserAgent + " (contact@modistudio.online)";
+		client.Headers[HttpRequestHeader.UserAgent] = "Ayn/" + AppVersionForUserAgent + " (sabrware@gmail.com)";
 		client.Encoding = Encoding.UTF8;
 		client.DownloadStringCompleted += delegate(object s, DownloadStringCompletedEventArgs e)
 		{

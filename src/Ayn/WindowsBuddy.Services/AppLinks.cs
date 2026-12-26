@@ -12,7 +12,7 @@ public static class AppLinks
 
 
 
-	public const string SupportEmail = "contact@modistudio.online";
+	public const string SupportEmail = "sabrware@gmail.com";
 
 	public const string StoreProductId = "9PJ5B1HXNSKV";
 

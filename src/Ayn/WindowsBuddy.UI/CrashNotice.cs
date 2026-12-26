@@ -8,13 +8,13 @@ namespace WindowsBuddy.UI;
 
 public static class CrashNotice
 {
-	public const string SupportAddress = "contact@modistudio.online";
+	public const string SupportAddress = "sabrware@gmail.com";
 
 	private const int MailBodyLimit = 1500;
 
 	internal static Func<string, bool> OpenMailForQa;
 
-	public static string SupportUri => "mailto:contact@modistudio.online";
+	public static string SupportUri => "mailto:sabrware@gmail.com";
 
 	public static bool CopyDiagnostics()
 	{
@@ -80,7 +80,7 @@ public static class CrashNotice
 			{
 				return "Try again";
 			}
-			return "Copied — email contact@modistudio.online";
+			return "Copied — email sabrware@gmail.com";
 		}
 		return "Email opened";
 	}
