@@ -7,8 +7,8 @@
   <p>A small "eye" at the top of your screen: widgets, routines, private LAN phone transfer, and local AI chat/voice — with no Ayn server, no account, and no telemetry.</p>
 
   <p>
-    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.3.msi">
-      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.1.3_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
+    <a href="https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.4.msi">
+      <img src="https://img.shields.io/badge/Download_for_Windows-Ayn_v1.1.4_(.msi)-000000?style=for-the-badge&logo=windows11&logoColor=white" alt="Download Ayn MSI" />
     </a>
     <a href="https://github.com/salahuddinselim/Ayn/releases">
       <img src="https://img.shields.io/badge/GitHub-Latest_Release-222222?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases" />
@@ -21,7 +21,7 @@
   <p>
     <img src="https://img.shields.io/badge/.NET-8.0_WPF-111111?style=flat-square" alt=".NET 8 WPF" />
     <img src="https://img.shields.io/badge/Platform-Windows_10_%2F_11_(x64)-111111?style=flat-square" alt="Windows 10 and 11, x64" />
-    <img src="https://img.shields.io/badge/Version-1.1.3.0-111111?style=flat-square" alt="Version 1.1.3.0" />
+    <img src="https://img.shields.io/badge/Version-1.1.4.0-111111?style=flat-square" alt="Version 1.1.4.0" />
     <img src="https://img.shields.io/badge/License-Non--Commercial_Only-111111?style=flat-square" alt="Non-commercial use only" />
   </p>
 
@@ -53,7 +53,7 @@
 
 <a id="demo-video"></a>
 
-A 23-second promo for **Ayn 1.1.2**, the Friday release. It shows the notch opening on Home, the countdown to Jumu'ah, setting your mosque's time, the Salat tracker and its streak, and the notes, to-do, clipboard and focus timer pages. The panels are captured from the 1.1.2 build, with made-up example data. 1.1.3 is a small fix release, so this is still the current video.
+A 23-second promo for **Ayn 1.1.2**, the Friday release. It shows the notch opening on Home, the countdown to Jumu'ah, setting your mosque's time, the Salat tracker and its streak, and the notes, to-do, clipboard and focus timer pages. The panels are captured from the 1.1.2 build, with made-up example data. 1.1.3 and 1.1.4 are small fix releases, so this is still the current video.
 
 The preview below plays automatically on this page. Click it to open the full video with sound:
 
@@ -87,11 +87,18 @@ Full video (MP4, 1920×1080, with sound): [`docs/media/videos/new-v1.1.2/ayn-1.1
 | **Productivity** | Clipboard history, Notes, To-Do, Clock/Weather, Shelf, Links, Units, Screen Time, System, Files, QR & Wi‑Fi sharing, AI Coding launcher. |
 | **Phone transfer (Drop)** | LAN Drop (`Ayn.exe --drop-host`) for sending files from a phone on the same private network via QR + 4-digit PIN (runs only while active). |
 | **Local-first memory** | User memory is stored locally (`%LOCALAPPDATA%\Ayn\memory\user-memory.json`) and is only saved when the user states/edits it. |
-| **Install/deploy** | Per-user MSI, no admin rights required. On first run you read and accept the End User License Agreement inside the setup window; nothing starts until you accept. Silent deploy supported: `msiexec /i Ayn-Setup-v1.1.3.msi /qn /norestart DISABLEROLLBACK=1`. |
+| **Install/deploy** | Per-user MSI, no admin rights required. On first run you read and accept the End User License Agreement inside the setup window; nothing starts until you accept. Silent deploy supported: `msiexec /i Ayn-Setup-v1.1.4.msi /qn /norestart DISABLEROLLBACK=1`. |
 
 **Network use (only when used/enabled):** weather (Open-Meteo, wttr.in fallback), model/runtime downloads (with consent), Gmail/calendar sync, and Drop while running. No Ayn server, no account, no telemetry, no cloud AI.
 
-### What's new in 1.1.3
+### What's new in 1.1.4
+
+- **Contact address updated.** The license, EULA, crash notice, settings link, weather user-agent, README and security report address now use `sabrware@gmail.com`. The old ModiStudio contact and registry name are gone.
+
+Full notes: [`1.1.4.md`](1.1.4.md).
+
+<details>
+<summary>What was new in 1.1.3</summary>
 
 - **Water card.** The -250 and +250 buttons on Home no longer overlap.
 - **Salat tracker.** "Next day" no longer turns into a white box on dark themes when it is disabled.
@@ -99,6 +106,8 @@ Full video (MP4, 1920×1080, with sound): [`docs/media/videos/new-v1.1.2/ayn-1.1
 - **QR & Wi-Fi.** No saved network is picked when the page opens, so a network name is not on screen until you open the list.
 
 Full notes: [`1.1.3.md`](1.1.3.md).
+
+</details>
 
 <details>
 <summary>What was new in 1.1.2</summary>
@@ -219,7 +228,7 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 
 ## Install
 
-1. Download the latest MSI: [Ayn-Setup-v1.1.3.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.3.msi).
+1. Download the latest MSI: [Ayn-Setup-v1.1.4.msi](https://github.com/salahuddinselim/Ayn/releases/latest/download/Ayn-Setup-v1.1.4.msi).
 2. Run it (per-user install, no admin required).
 3. Launch Ayn from the Start Menu.
 4. Accept the End User License Agreement. The **End User License Agreement** link opens the full text in the same window, and **Back** returns to the checkbox. Then follow the short welcome tour (you can replay it from Settings > About > Welcome tour).
@@ -228,7 +237,7 @@ Ayn is designed to be local-first. See [`SECURITY.md`](SECURITY.md) for vulnerab
 Silent install:
 
 ```powershell
-msiexec /i Ayn-Setup-v1.1.3.msi /qn /norestart DISABLEROLLBACK=1
+msiexec /i Ayn-Setup-v1.1.4.msi /qn /norestart DISABLEROLLBACK=1
 ```
 
 ## Build / Installer / Storage / CLI
@@ -249,7 +258,7 @@ dotnet test Ayn.sln -c Release
 # Run from the repository root. Needs the WiX command-line tool (wix).
 dotnet publish src\Ayn\Ayn.csproj -c Release -r win-x64 --self-contained -o AynSetup\app
 powershell -ExecutionPolicy Bypass -File src\Ayn.Installer\generate-files.ps1
-wix build src\Ayn.Installer\Product.wxs src\Ayn.Installer\Files.wxs -arch x64 -o releases\Ayn-Setup-v1.1.3.msi
+wix build src\Ayn.Installer\Product.wxs src\Ayn.Installer\Files.wxs -arch x64 -o releases\Ayn-Setup-v1.1.4.msi
 ```
 
 Publish into an empty `AynSetup\app`, because everything in that folder goes into the MSI. `generate-files.ps1` writes `src\Ayn.Installer\Files.wxs` (do not hand-edit it); its two paths at the top are absolute, so change them to match your checkout.
